@@ -552,6 +552,14 @@ implementation, with two limits: it understands only the `captions` setting of
 `\labsetup` (`furniture` is accepted and ignored), and it can lag behind the full
 package. Where they disagree, the full package is right.
 
+### Use `irspec.sty` in a LaTeX document
+
+Run `irspec tex link` to make `\usepackage{irspec}` available through your TeX
+user tree. If TeX already finds the same or a newer version outside `TEXMFHOME`,
+the command leaves that copy in use. Run `irspec tex link --status` from your
+document's directory to see which style file TeX finds. Run
+`irspec tex link --unlink` to remove a link created by `irspec`.
+
 ## The other commands
 
 `session` is what most people want; the others are its steps, for when one step is

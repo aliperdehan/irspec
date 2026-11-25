@@ -19,6 +19,7 @@
     irspec tlc ...      turn TLC plate images or PDF pages into black-line contour PNGs (tlc_contour)
     irspec gel ...      measure synthetic or photographed gels, calibrate band masses and write labelled figures (gel_tool)
     irspec scan ...      straighten and clean page photos into PNGs and size-budgeted JPEGs (scan_clean)
+    irspec tex link      make irspec.sty available to TeX through TEXMFHOME
 
 `session` is the command most people want; the others are its steps, for when
 one step is all that is needed (`irspec jdx convert X.jdx`). Each takes its
@@ -49,6 +50,7 @@ COMMANDS = {
     "gel": "gel_tool",
     "tlc": "tlc_contour",
     "spectrum": "spectrum_digitize",
+    "tex": "tex_link",
 }
 
 

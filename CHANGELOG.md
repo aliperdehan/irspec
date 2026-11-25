@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.1 (2026-11-25)
+
+- Added `irspec tex link` to make `irspec.sty` available through `TEXMFHOME`.
+  Use `--status` to see which copy TeX finds and `--unlink` to remove an
+  irspec-managed link.
+
 ## 0.4.0 (2026-11-25)
 
 - Added `irspec.sty` as a standalone LaTeX package for CSV plots, stacks,
