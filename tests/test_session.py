@@ -101,7 +101,7 @@ class Folder(unittest.TestCase):
 
     def test_running_again_leaves_what_a_latex_build_wrote(self):
         # 0.2.0 filed --build latex's ir_29-09.tex into other/ on the next run (found 2026-11-11)
-        built = ("ir_29-09.tex", "irspec-ir.sty", "ir_29-09.aux", "ir_29-09.log")
+        built = ("ir_29-09.tex", "irspec.sty", "ir_29-09.aux", "ir_29-09.log")
         with tempfile.TemporaryDirectory() as d:
             f = synthetic(d)
             with_gas_manifest(f)

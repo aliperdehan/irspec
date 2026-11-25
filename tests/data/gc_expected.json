@@ -236,7 +236,7 @@
   "stderr": "",
   "files": {
    "o/csv/gc_lab4.csv": "2d8a2fab6a21cb3151f4e9c56ad3dc563976383e82bc5c05a8ba5bc3116f3cad",
-   "o/gc.md": "4551aa1aa6f17cba110b56677cf36b769d4660df0a2a4994592aab2b4e53503b",
+   "o/gc.md": "81ee4bceb8e567e292c35fca5624d6dc4d59d1501c3375c92d2bc80495860f86",
    "o/plain/gc_lab4_plain.csv": "c38b245d547cfa2f1b232efff07cbd0ecaf4875b8124263da1c876b70a0bd6c7"
   }
  },
@@ -271,7 +271,7 @@
   "stderr": "",
   "files": {
    "o/csv/gc_lab4.csv": "2d8a2fab6a21cb3151f4e9c56ad3dc563976383e82bc5c05a8ba5bc3116f3cad",
-   "o/gc.md": "b1179676c795072b06308d28667e08043ebc2c88b7ece6faaefe6cedced54820",
+   "o/gc.md": "727d0b166702f6a2a492a002acfbbb32e9901dd95d113e5c1a1ae3affb887701",
    "o/plain/gc_lab4_crop.csv": "7903153e0bb627d92fdb0d3652869e4bc8477f917d1d375e12e3047c1a1ee57b",
    "o/plain/gc_lab4_plain.csv": "c38b245d547cfa2f1b232efff07cbd0ecaf4875b8124263da1c876b70a0bd6c7"
   }
@@ -293,7 +293,7 @@
   "stdout": "# gc_lab4  n=7197  peaks=8  ymax=1100000  -> ./plain/gc_lab4_plain.csv\n    name            tR/min   start     end   h/counts  w1/2/min    h*w1/2    tri%     trapz  trapz%\n    -                3.025   2.992   3.128      17416    0.0457     795.9    1.29     868.5    1.22\n    -                3.297   3.260   3.455     461056    0.0407   18760.4   30.43   22450.4   31.49\n    -                3.501   3.455   3.548      32414    0.0527    1707.9    2.77    1789.4    2.51\n    -                3.641   3.600   3.838      37652    0.0656    2470.1    4.01    3132.3    4.39\n    -                5.304   5.250   5.608      40089    0.0939    3765.6    6.11    4460.9    6.26\n    -                7.207   6.990   7.400      16065    0.2274    3652.8    5.93    3433.3    4.82\n    -                9.048   8.622   9.387      83478    0.1010    8428.0   13.67   12050.1   16.90\n    -               11.789  11.677  11.908     241260    0.0915   22064.0   35.79   23108.7   32.41\n\nwrote b.md (1 chromatograms)\nbuild it with pdfmd.py -- never bare pandoc (see nulabreport's CLAUDE.md)\n",
   "stderr": "",
   "files": {
-   "b.md": "773b45dd111d621119b166cf12a45ad765c44de9d7b0509945c443474971fc7d",
+   "b.md": "46ddee8f78db4f7a7f202e363b2bf0298f98a1f05fd2c1c547699c8a5880ffb2",
    "csv/gc_lab4.csv": "2d8a2fab6a21cb3151f4e9c56ad3dc563976383e82bc5c05a8ba5bc3116f3cad",
    "plain/gc_lab4_plain.csv": "c38b245d547cfa2f1b232efff07cbd0ecaf4875b8124263da1c876b70a0bd6c7"
   }
@@ -336,7 +336,7 @@
   "stderr": "",
   "files": {
    "o/csv/gc_lab4.csv": "2d8a2fab6a21cb3151f4e9c56ad3dc563976383e82bc5c05a8ba5bc3116f3cad",
-   "o/gc.md": "302a3a9fa1e2d6e2e747c2b879c509b4633042723690f83be294feb5cff493b0",
+   "o/gc.md": "cf6694b5c3bb76d4a39f1122e3cfb6e12e62832acbf45000ff725f39770bebad",
    "o/plain/gc_lab4_crop.csv": "7903153e0bb627d92fdb0d3652869e4bc8477f917d1d375e12e3047c1a1ee57b",
    "o/plain/gc_lab4_plain.csv": "c38b245d547cfa2f1b232efff07cbd0ecaf4875b8124263da1c876b70a0bd6c7"
   }

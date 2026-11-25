@@ -19,15 +19,10 @@ WHAT THIS IS FOR
       plot      .SPA -> a legacy matplotlib PNG/SVG, for the rare case you
                 need something outside the pandoc/nulabreport pipeline.
       batch     several .SPA files -> CSVs for all of them plus one ready-
-                to-build pandoc Markdown document using nulabreport's
-                peer-share mode (\\labsetup{furniture=false, captions=bare}):
-                one spectrum per landscape page, footer caption, no report
-                chrome. Feed the .md this produces to pdfmd.py to get the
-                actual PDF -- this script does not invoke pandoc/pdfmd
-                itself, on purpose: building the PDF is nulabreport's job
-                (see nulabreport's own CLAUDE.md), this script's job stops
-                at hard, checkable inputs (CSVs, peak lists, a markdown
-                document that already follows every layout rule below).
+                to-build pandoc Markdown document using irspec.sty:
+                one spectrum per landscape page with a footer caption.
+                Build the .md with pdfmd after making irspec.sty available
+                to TeX (irspec tex link).
 
 ===============================================================================
 1. RECOGNISING WHAT YOU'VE GOT
@@ -181,12 +176,9 @@ one real example) or work happening outside nulabreport entirely:
 ===============================================================================
 8. PEER-SHAREABLE SPECTRA: THE BATCH/LANDSCAPE MARKDOWN
 ===============================================================================
-Sometimes the deliverable is not a lab report at all: a clean PDF of just
-the spectra, one per page, full-page, no NU letterhead. nulabreport's own
-\\labsetup has two keys for this (furniture=false suppresses the logo/footer
-badge; captions=bare pins the caption to the page's bottom edge instead of
-typesetting it under the figure, and lets the plot fill the freed space),
-and batch() below writes the markdown that uses them correctly:
+The batch writes Markdown for a PDF of full-page spectra, one per page.
+The irspec setup pins the caption to the bottom edge, leaving the rest
+of the page for the plot.
 
   - ONE continuous \\begin{landscape}...\\end{landscape} wrapping every
     spectrum, pages separated by a bare \\clearpage -- NOT one landscape
@@ -200,8 +192,8 @@ and batch() below writes the markdown that uses them correctly:
   - metadata.yaml-equivalent front matter inline in the one .md file (no
     title page, no bibliography needed for a peer-share document):
     documentclass article, 12pt, a4, lang en-GB, mainfont "STIX Two Text",
-    margin=0.6in, header-includes loading nulabreport and setting
-    \\labsetup{furniture=false, captions=bare}.
+    margin=0.6in, header-includes loading irspec and setting
+    \\irspecsetup{furniture=false, captions=bare}.
 
 Build the resulting .md with pdfmd.py (never bare pandoc -- see
 nulabreport's own CLAUDE.md for why: frontmatter/engine-fallback/citeproc
@@ -468,6 +460,8 @@ def plot(x, y, axis_label, out_png=None, out_svg=None, clip=CLIP_CM):
 # =============================================================================
 # 8. BATCH -> PEER-SHARE MARKDOWN
 # =============================================================================
+TEX_SETUP = "\\usepackage{irspec}\n\\irspecsetup{furniture=false, captions=bare}"
+
 MD_FRONTMATTER = """---
 documentclass: article
 fontsize: 12pt
@@ -477,10 +471,7 @@ mainfont: "STIX Two Text"
 geometry:
   - margin=0.6in
 header-includes: |
-  \\usepackage{nulabreport}
-  \\labsetup{furniture=false, captions=bare}
----
-"""
+""" + "\n".join("  " + line for line in TEX_SETUP.splitlines()) + "\n---\n"
 
 IRSPECTRUM_TEMPLATE = """\\irspectrum
   [width=\\linewidth,height=6.8in,ymin={ymin}]

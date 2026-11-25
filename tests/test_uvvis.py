@@ -161,7 +161,7 @@ class TexAgrees(unittest.TestCase):
         except ImportError:
             raise unittest.SkipTest("pdfplumber not installed")
 
-    def measure(self, bundled, **limits):
+    def measure(self, **limits):
         import pdfplumber
         with tempfile.TemporaryDirectory() as d:
             f = uv_folder(d, loose=False)
@@ -170,11 +170,8 @@ class TexAgrees(unittest.TestCase):
                 set_entry(f, **limits)
                 quiet_run(f, build="none")
             figs, _ = read_figures(f / "figures.json")
-            tex = texout.render_tex(figs)
-            if bundled:   # what a machine without nulabreport gets
-                tex = tex.replace("\\IfFileExists{nulabreport.sty}", "\\IfFileExists{no-nulabreport.sty}")
-            (f / "t.tex").write_text(tex, encoding="utf-8")
-            texout.write_excerpt(str(f))
+            (f / "t.tex").write_text(texout.render_tex(figs), encoding="utf-8")
+            texout.write_style(f, with_fonts=True)
             r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
                                cwd=f, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout[-500:])
@@ -193,8 +190,8 @@ class TexAgrees(unittest.TestCase):
                 frame_y = ((fr["bottom"] - b) / a, (fr["top"] - b) / a)
             return pages, frame_y, figs[0]
 
-    def check(self, bundled, **limits):
-        pages, (lo, hi), fig = self.measure(bundled, **limits)
+    def check(self, **limits):
+        pages, (lo, hi), fig = self.measure(**limits)
         self.assertEqual(pages, 1)
         a = np.genfromtxt(DATA / "uvvis_golden.csv", delimiter=",", skip_header=1)
         _, want, _, _ = layout.frame(a[:, 0], a[:, 1], kinds.UVVIS, fig.xmin, fig.xmax, fig.ymin, fig.ymax)
@@ -202,10 +199,10 @@ class TexAgrees(unittest.TestCase):
         self.assertAlmostEqual(hi, want[1], delta=0.003)
 
     def test_whole_scan(self):
-        self.check(False)
+        self.check()
 
-    def test_crop_with_the_bundled_excerpt(self):
-        self.check(True, xmin=300, xmax=650)
+    def test_crop(self):
+        self.check(xmin=300, xmax=650)
 
 
 if __name__ == "__main__":

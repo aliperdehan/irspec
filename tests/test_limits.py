@@ -308,7 +308,7 @@ class TexAgrees(unittest.TestCase):
             f = make_session(d, **limits)
             figs, _ = read_figures(f / "figures.json")
             (f / "t.tex").write_text(texout.render_tex(figs), encoding="utf-8")
-            texout.write_excerpt(str(f))
+            texout.write_style(f, with_fonts=True)
             r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
                                cwd=f, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout[-500:])

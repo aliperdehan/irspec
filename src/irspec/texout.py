@@ -2,27 +2,17 @@
 
 Two writers, for the two ways a spectrum PDF gets made:
 
-  render_md(figures)   the peer-share Markdown that nulabreport's `pdfmd`
-                       builds (frontmatter + one landscape block of
-                       \\irspectrum calls). Byte-identical to what
-                       ir_organize.py wrote before irspec existed; that is a
-                       test, and what nulabreport's own pipeline relies on.
+  render_md(figures)   the peer-share Markdown for pdfmd.
+  render_tex(figures)  a complete .tex for plain lualatex.
 
-  render_tex(figures)  a complete .tex for plain lualatex, no pandoc. It loads
-                       the real nulabreport.sty when TeX can find it and
-                       otherwise the bundled excerpt, irspec-ir.sty
-                       (write_excerpt copies that file next to the .tex). The
-                       two draw the same picture; the excerpt is cut out of
-                       nulabreport.sty by a script and may lag behind it.
+Both load irspec.sty. write_style copies the bundled style beside the document.
 """
-import os
-import shutil
 from importlib import resources
+from pathlib import Path
 
 from . import fonts, kinds, spa_tool
 from .figure import Figure
-
-EXCERPT_NAME = "irspec-ir.sty"
+from .tex_link import STYLE
 
 
 def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
@@ -38,7 +28,7 @@ def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
     for key in ("ymin", "ymax", "xmin", "xmax"):   # pgfplots' own keys: the call narrows the axis
         if getattr(f, key) is not None:
             opts += f",{key}={getattr(f, key)}"
-    if kind.macro == "labplot":   # nulabreport's generic plot: the kind names its axes
+    if kind.macro == "labplot":   # the generic plot takes its axis labels from the kind
         ylabel = "" if f.axis == kind.y_label else f",ylabel={{{esc(f.axis)}}}"
         return (prefix + "\\labplot\n"
                 f"  [kind={kind.name},{opts}{ylabel}]\n"
@@ -60,11 +50,8 @@ def render_md(figures) -> str:
     return spa_tool.MD_FRONTMATTER + "\n" + "\n".join(body) + "\n"
 
 
-# The preamble a markdown report gets from pandoc's template and nulabreport
-# section 0, for the case where the full package is absent (see the generated
-# excerpt's header): fontspec/unicode-math with STIX Two, British babel,
-# microtype. STIX Two is used when installed; otherwise TeX's default fonts.
-_FALLBACK_PREAMBLE = r"""\usepackage{amsmath,amssymb}
+# Match the fonts, language and spacing of the peer-share Markdown build.
+_TEX_PREAMBLE = r"""\usepackage{amsmath,amssymb}
 \usepackage{unicode-math}
 \defaultfontfeatures{Scale=MatchLowercase}
 \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
@@ -73,42 +60,31 @@ _FALLBACK_PREAMBLE = r"""\usepackage{amsmath,amssymb}
 \usepackage{microtype}
 \setlength{\emergencystretch}{3em}
 \usepackage[bidi=basic,shorthands=off,british]{babel}
-\usepackage{selnolig}
-\usepackage{irspec-ir}"""
+\usepackage{selnolig}"""
 
 
 def render_tex(figures, bundled_fonts=False) -> str:
     """`bundled_fonts` skips the installed STIX Two and loads the copies in
     irspec-fonts/ (what happens anyway on a machine without STIX Two)."""
-    preamble = _FALLBACK_PREAMBLE
+    preamble = _TEX_PREAMBLE
     if bundled_fonts:
         preamble = (preamble.replace("\\IfFontExistsTF{STIX Two Text}", "\\IfFontExistsTF{No Such Font Text}")
                             .replace("\\IfFontExistsTF{STIX Two Math}", "\\IfFontExistsTF{No Such Font Math}"))
     body = ["\\begin{landscape}"] + [_block(f) for f in figures] + ["\\end{landscape}"]
     return (
-        "% Build with lualatex. Prefers the real nulabreport.sty; falls back to\n"
-        f"% {EXCERPT_NAME} (keep that file next to this one).\n"
+        f"% Build with lualatex. Keep {STYLE} next to this file.\n"
         "\\documentclass[12pt,a4paper]{article}\n"
         "\\usepackage[margin=0.6in]{geometry}\n"
-        "\\IfFileExists{nulabreport.sty}%\n"
-        "  {\\usepackage{nulabreport}}%\n"
-        "  {" + preamble.replace("\n", "\n   ") + "}\n"
-        "\\labsetup{furniture=false, captions=bare}\n"
+        + preamble + "\n"
+        + spa_tool.TEX_SETUP + "\n"
         "\\begin{document}\n"
         + "\n".join(body) + "\n"
         "\\end{document}\n")
 
 
-def excerpt_text() -> str:
-    return resources.files("irspec").joinpath("data", EXCERPT_NAME).read_text(encoding="utf-8")
-
-
-def write_excerpt(folder) -> str:
-    """Copy the bundled irspec-ir.sty into `folder`, with the STIX Two fonts the
-    fallback preamble loads when they are not installed (irspec-fonts/); return
-    the .sty's path."""
-    dest = os.path.join(folder, EXCERPT_NAME)
-    with open(dest, "w", encoding="utf-8") as f:
-        f.write(excerpt_text())
-    fonts.copy_to(folder)
-    return dest
+def write_style(folder, *, with_fonts=False):
+    """Copy the bundled irspec.sty and, for plain TeX, the fallback fonts."""
+    style = resources.files("irspec").joinpath("data", STYLE)
+    (Path(folder) / STYLE).write_bytes(style.read_bytes())
+    if with_fonts:
+        fonts.copy_to(folder)

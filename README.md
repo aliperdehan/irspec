@@ -122,7 +122,7 @@ my_lab_folder/
   plain/PHENACETIN_CRUDE_LR1-2_plain.csv    the CSV the figure reads
   manifest.json                             titles, peaks, per-spectrum settings
   figures.json                              the figures as the drawing backends read them
-  ir_my_lab_folder.md                       the figure list, for nulabreport's pdfmd
+  ir_my_lab_folder.md                       the figure list, for pdfmd
   ir_my_lab_folder.tex                      the same for plain lualatex  (--build latex)
   ir_my_lab_folder.pdf                      the figure PDF, one spectrum per page
   figures/PHENACETIN_CRUDE_LR1-2.png        with --formats (from the PDF)
@@ -533,24 +533,11 @@ here, 0.2 in TeX).
 
 ## How the PDF is made
 
-`--build auto` (the default) uses:
-
-- **`pdfmd` + nulabreport**, if both are installed: the `.md` is built by the
-  author's own report pipeline (`pdfmd` is public, `pip install pdfmd-cli`;
-  `nulabreport` is the author's LaTeX style for Nazarbayev University lab reports
-  and is not public), so the figures come out in the house style of those reports.
-  Nobody else needs this;
-- otherwise **plain `lualatex`** on the generated `.tex`. That document loads the
-  real `nulabreport.sty` when TeX can find it and else the bundled excerpt
-  `irspec-ir.sty`, which irspec copies beside the `.tex`.
-
-The excerpt is cut mechanically out of nulabreport.sty (its header names the
-version) and draws the same page: on the author's phenacetin spectrum the two
-differ in 0 pixels, and nulabreport's smoke test checks that the committed
-excerpt is what its markers generate. It is a fallback, not a second
-implementation, with two limits: it understands only the `captions` setting of
-`\labsetup` (`furniture` is accepted and ignored), and it can lag behind the full
-package. Where they disagree, the full package is right.
+`--build auto` (the default) uses **pdfmd** when available and **plain LuaLaTeX**
+otherwise. Choose `--build pdfmd` to build from Markdown or `--build latex` to
+build from the generated TeX. Both build modes copy the bundled `irspec.sty`
+beside the source. If you build Markdown from `irspec spa batch` or
+`irspec gc batch` yourself, make the style available with `irspec tex link`.
 
 ### Use `irspec.sty` in a LaTeX document
 
@@ -606,10 +593,10 @@ moved here without changing what they compute. The tests
 
 - the CSV pair for the author's own phenacetin spectrum is compared byte for byte
   with the ones the original scripts made;
-- sixteen commands are run by the original scripts and by the package on the same
-  inputs, and the exit code, the output and every written file are compared;
-- the Markdown a session writes is compared with what the original organizer
-  wrote, and the plain-`lualatex` page with the full-package page, pixel for pixel;
+- sixteen commands are compared with recorded exit codes, console output and
+  file hashes. The Markdown hashes include the switch to `irspec.sty` in 0.4.2;
+- the Markdown from `session` and `ir_organize` is compared byte for byte,
+  and the generated TeX is compiled with the bundled style;
 - every exported file is compared with `pdftoppm` of its own PDF page;
 - the y limits of the drawing code are held to what the TeX figure really draws
   (frame and tick positions read from the PDF on six y ranges); the matplotlib

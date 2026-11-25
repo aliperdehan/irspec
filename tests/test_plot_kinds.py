@@ -1,7 +1,7 @@
 """`irspec plot` draws the non-IR kinds a session makes: UV-Vis (the author's scan, tests/data/uvvis.vspd)
 and GC (LR4's run, tests/data/gc_lab4.RAW, full and cropped). Labels stand above the band
 (nulabreport's \\Lab@apexpeak). The oracle is the TeX figure: TEX_* below were measured with pdfplumber
-on lualatex pages of these same sessions (texout.render_tex, full package and bundled excerpt alike),
+on lualatex pages of these same sessions (texout.render_tex),
 2026-11-14, in bp, from the leaders' ends and the label characters' baselines. Each backend's own PDF
 or SVG is measured the same way here.
 """
@@ -363,10 +363,8 @@ class TexOracle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for folder in sessions(d):
                 figs = read_figures(folder / "figures.json")[0]
-                tex = texout.render_tex(figs).replace(r"\IfFileExists{nulabreport.sty}",
-                                                      r"\IfFileExists{no-nulabreport.sty}")
-                (folder / "t.tex").write_text(tex, encoding="utf-8")
-                texout.write_excerpt(str(folder))
+                (folder / "t.tex").write_text(texout.render_tex(figs), encoding="utf-8")
+                texout.write_style(folder, with_fonts=True)
                 r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", "t.tex"],
                                    cwd=folder, capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout[-1500:])

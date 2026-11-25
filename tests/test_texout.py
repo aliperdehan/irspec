@@ -1,11 +1,4 @@
-"""TeX output: render_md must equal what ir_organize wrote before irspec
-existed; render_tex must build with lualatex, and the two ways it can build (the
-real nulabreport.sty, or the bundled excerpt) must draw the same page.
-
-The build tests need lualatex and STIX Two; they are skipped without them, and
-the excerpt one also needs nulabreport.sty installed (to compare against).
-"""
-import os
+"""Check peer-share Markdown and compile the standalone TeX with LuaLaTeX."""
 import shutil
 import subprocess
 import sys
@@ -73,10 +66,10 @@ class RenderMd(unittest.TestCase):
         self.assertEqual(f.peaklist(), "3316.0/76.3,1022.1/26.8")
 
 
-def build(tex_dir, env=None):
-    r = subprocess.run(["lualatex", "-interaction=nonstopmode", "-halt-on-error", "fig.tex"],
-                       cwd=tex_dir, capture_output=True, text=True,
-                       env={**os.environ, **(env or {})})
+def build(tex_dir):
+    r = subprocess.run(["lualatex", "-recorder", "-interaction=nonstopmode",
+                        "-halt-on-error", "fig.tex"],
+                       cwd=tex_dir, capture_output=True, text=True)
     log = (Path(tex_dir) / "fig.log").read_text(errors="replace")
     return r.returncode, log
 
@@ -96,32 +89,18 @@ class RenderTex(unittest.TestCase):
         fig = Figure(csv="plain/p.csv", title="Phenacetin (crude)",
                      peaks=[(1241.9, 40.0), (1511.0, 55.0), (2980.0, 90.0)], ymin=20)
         (wd / "fig.tex").write_text(texout.render_tex([fig]), encoding="utf-8")
-        texout.write_excerpt(str(wd))
+        texout.write_style(wd, with_fonts=True)
         return wd
 
-    def test_full_package_and_excerpt_draw_the_same_page(self):
-        from PIL import Image, ImageChops
-        import numpy as np
-        if not subprocess.run(["kpsewhich", "nulabreport.sty"], capture_output=True,
-                              text=True).stdout.strip():
-            self.skipTest("nulabreport.sty is not installed")
+    def test_loads_the_local_irspec_style(self):
         with tempfile.TemporaryDirectory() as d:
-            a = self.make(d, "full")
-            rc, log = build(a)
+            wd = self.make(d, "build")
+            (wd / "nulabreport.sty").write_text(r"\errmessage{Unexpected report style}",
+                                               encoding="utf-8")
+            rc, log = build(wd)
             self.assertEqual(rc, 0, log[-600:])
-            self.assertIn("nulabreport", log)
-            self.assertNotIn("Using the bundled excerpt", log)
-            b = self.make(d, "excerpt")
-            empty = Path(d) / "empty-texmfhome"
-            empty.mkdir()
-            rc, log = build(b, {"TEXMFHOME": str(empty)})
-            self.assertEqual(rc, 0, log[-600:])
-            self.assertIn("Using the bundled excerpt", log)
-            pa = Image.open(raster(a / "fig.pdf", Path(d) / "a")).convert("L")
-            pb = Image.open(raster(b / "fig.pdf", Path(d) / "b")).convert("L")
-            self.assertEqual(pa.size, pb.size)
-            diff = int((np.array(ImageChops.difference(pa, pb)) > 0).sum())
-            self.assertEqual(diff, 0, f"{diff} pixels differ between full package and excerpt")
+            inputs = (wd / "fig.fls").read_text(encoding="utf-8").splitlines()
+            self.assertIn("INPUT ./irspec.sty", inputs)
 
     def test_bundled_fonts_draw_what_the_installed_ones_do(self):
         """On a machine without STIX Two the .tex loads irspec-fonts/ beside it.
@@ -130,11 +109,8 @@ class RenderTex(unittest.TestCase):
         from PIL import Image, ImageChops
         import numpy as np
         with tempfile.TemporaryDirectory() as d:
-            empty = Path(d) / "empty-texmfhome"
-            empty.mkdir()
-            env = {"TEXMFHOME": str(empty)}          # no nulabreport.sty: the excerpt path
             a = self.make(d, "installed")
-            rc, log = build(a, env)
+            rc, log = build(a)
             self.assertEqual(rc, 0, log[-600:])
             b = self.make(d, "bundled")
             (b / "fig.tex").write_text(texout.render_tex(
@@ -142,7 +118,7 @@ class RenderTex(unittest.TestCase):
                         peaks=[(1241.9, 40.0), (1511.0, 55.0), (2980.0, 90.0)], ymin=20)],
                 bundled_fonts=True), encoding="utf-8")
             self.assertTrue((b / "irspec-fonts" / "OFL.txt").exists())
-            rc, log = build(b, env)
+            rc, log = build(b)
             self.assertEqual(rc, 0, log[-600:])
             names = subprocess.run(["pdffonts", str(b / "fig.pdf")], capture_output=True,
                                    text=True).stdout

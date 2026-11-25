@@ -7,8 +7,8 @@ this pipeline is in this file. If you learn something new about the format,
 the fix goes in THIS docstring, not only in chat.
 
 Needs only numpy (no scipy, no Thermo DLLs, no .NET/mono).
-Moved here from nulabreport's tools/gc_tool.py (2026-11-13); the output
-is byte for byte what that script wrote.
+Moved here from nulabreport's tools/gc_tool.py (2026-11-13). The replay
+tests track its output, including the standalone Markdown preamble.
 
 WHAT THIS IS FOR
     The department's Thermo TRACE GC Ultra (FID, AI/AS 3000 autosampler)
@@ -27,8 +27,8 @@ WHAT THIS IS FOR
       batch      several .RAW files -> CSVs for all of them plus one ready-
                  to-build peer-share Markdown document (one chromatogram per
                  landscape page), same shape spa_tool.py batch makes for IR.
-                 Build it with nulabreport's pdfmd.py, never bare pandoc
-                 (nulabreport's CLAUDE.md sec. 5); this script does not invoke pandoc.
+                 Build it with pdfmd after making irspec.sty available to
+                 TeX (irspec tex link).
 
 ===============================================================================
 1. THE .RAW LAYOUT (reverse-engineered 2026-09-26; validated, not guessed)
@@ -871,8 +871,8 @@ mainfont: "STIX Two Text"
 geometry:
   - margin=0.6in
 header-includes: |
-  \\usepackage{nulabreport}
-  \\labsetup{furniture=false, captions=bare}
+  \\usepackage{irspec}
+  \\irspecsetup{furniture=false, captions=bare}
 ---
 """
 

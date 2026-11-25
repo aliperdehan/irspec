@@ -78,8 +78,8 @@ tests/        unittest; PYTHONPATH=src python3 -m unittest discover -s tests   (
 - **One name, one pdfmd lookup**: `ir_organize.find_pdfmd` (`--pdfmd`, `$PDFMD`, `pdfmd` on PATH).
   No author-specific path belongs in this public code. `pdfmd` is only a shell alias on the author's
   Mac; `~/.local/bin/pdfmd` is a wrapper that makes it a command.
-- **`session --build auto`** uses pdfmd only when pdfmd AND nulabreport are installed, else plain
-  lualatex with the bundled excerpt; the run prints which one. Do not let tests depend on which.
+- **`session --build auto`** uses pdfmd when available, else plain lualatex. Both use the bundled
+  `irspec.sty`; the run prints which builder it chose. Test each build mode explicitly.
 - **A reference spectrum (jdx/, img/) is `plain/NAME.csv`; an instrument one is
   `plain/STEM_plain.csv`.** Deliberate, documented; do not unify.
 - **`session.organize` keeps `manifest.json`, `cas_names.json` and `figures.json` in place**; a

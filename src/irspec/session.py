@@ -49,9 +49,8 @@ recipes did by hand, so the CSVs are byte-identical to the ones made that way
                        check stops the session and names the log)
 Every figure is %Transmittance. Peaks are picked (or taken from the manifest,
 where you can edit them) and the figure list is written as a Markdown file for
-nulabreport's pdfmd and, with --build latex, as a plain .tex built by lualatex
-(see texout.py for how that finds the real nulabreport.sty or falls back to the
-bundled excerpt).
+pdfmd and, with --build latex, as a plain .tex built by lualatex. Both load
+irspec.sty.
 """
 import argparse
 import contextlib
@@ -118,8 +117,8 @@ def must(module, argv, what):
 # Filing: ir_organize's, minus the files that configure the session
 # -----------------------------------------------------------------------------
 KEEP_IN_PLACE = {"manifest.json", "cas_names.json", FIGURES_NAME}
-# what a build leaves in the folder: the report (.md, .pdf), and --build latex's .tex, the bundled
-# excerpt (.sty) and, after a failed lualatex, its .aux and .log
+# What a build leaves in the folder: the report (.md, .pdf), the style and
+# --build latex's .tex, plus its .aux and .log after a failed build.
 GENERATED_EXT = _io.GENERATED_EXT + (".tex", ".sty", ".aux", ".log")
 
 
@@ -386,15 +385,9 @@ def process_ir(folder, e, csv_dir, plain_dir):
 find_pdfmd = _io.find_pdfmd
 
 
-def nulabreport_installed():
-    kp = shutil.which("kpsewhich")
-    return bool(kp and subprocess.run([kp, "nulabreport.sty"], capture_output=True,
-                                      text=True).stdout.strip())
-
-
 def build_latex(folder, base, figures):
-    """Write BASE.tex (+ the bundled excerpt when the full package is not
-    installed) and build it with lualatex. Returns the PDF path."""
+    """Write BASE.tex and its bundled style, then build it with lualatex.
+    Return the PDF path."""
     lualatex = shutil.which("lualatex")
     if not lualatex:
         raise SessionError("lualatex not found: install TeX Live or MacTeX, or build the "
@@ -402,8 +395,7 @@ def build_latex(folder, base, figures):
     tex = os.path.join(folder, base + ".tex")
     with open(tex, "w", encoding="utf-8") as f:
         f.write(texout.render_tex(figures))
-    if not nulabreport_installed():
-        texout.write_excerpt(folder)
+    texout.write_style(folder, with_fonts=True)
     r = subprocess.run([lualatex, "-interaction=nonstopmode", "-halt-on-error", base + ".tex"],
                        cwd=folder, capture_output=True, text=True)
     pdf = os.path.join(folder, base + ".pdf")
@@ -605,7 +597,7 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
     print(f"wrote {md} ({len(figures)} spectra)")
 
     if build == "auto":
-        build = "pdfmd" if (find_pdfmd(pdfmd) and nulabreport_installed()) else "latex"
+        build = "pdfmd" if find_pdfmd(pdfmd) else "latex"
     out = {"manifest": "manifest.json", "figures": FIGURES_NAME, "markdown": _rel(folder, md),
            "tex": None, "pdf": None, "pictures": []}
     tables = [_rel(folder, r["integrate_path"]) for _, r in results if r.get("integrate_path")]
@@ -617,7 +609,7 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
         report["outputs"] = out
     try:
         if build in ("pdfmd", "latex"):
-            print(f"building the PDF with {'pdfmd (nulabreport)' if build == 'pdfmd' else 'lualatex alone'}")
+            print(f"building the PDF with {'pdfmd' if build == 'pdfmd' else 'lualatex alone'}")
         if build == "pdfmd":
             exe = find_pdfmd(pdfmd)
             if not exe:
@@ -654,9 +646,9 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder", nargs="?", default=".")
     ap.add_argument("--build", choices=["auto", "pdfmd", "latex", "none"], default="auto",
-                    help="how to make the PDF: pdfmd (nulabreport's pipeline, from the .md), "
-                         "latex (plain lualatex, from a .tex), none; auto = pdfmd when pdfmd "
-                         "and nulabreport are both installed, else latex")
+                    help="how to make the PDF: pdfmd (from the .md), "
+                         "latex (plain lualatex, from a .tex), none; auto uses pdfmd "
+                         "when available, else latex")
     ap.add_argument("--no-pdf", action="store_true", help="same as --build none")
     ap.add_argument("--sort", choices=["time", "name"], default="time")
     ap.add_argument("--title", action="append", default=[], metavar="STEM=TITLE")

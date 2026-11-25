@@ -1,4 +1,4 @@
-"""Replay nulabreport's GC output, including every file written."""
+"""Replay the recorded GC output, including the standalone Markdown preamble."""
 import contextlib
 import hashlib
 import io

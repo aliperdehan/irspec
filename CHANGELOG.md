@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.2 (2026-11-26)
+
+- Generated TeX and peer-share Markdown load `irspec.sty` for standalone
+  figures. PDF builds copy the bundled style beside the source, and
+  `session --build auto` uses pdfmd when available.
+
 ## 0.4.1 (2026-11-25)
 
 - Added `irspec tex link` to make `irspec.sty` available through `TEXMFHOME`.

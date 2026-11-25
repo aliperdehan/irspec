@@ -13,7 +13,7 @@ LR4-5/ir/own-15.09/:
       csv/            archival CSVs   {stem}.csv          (semicolon, decimal comma)
       plain/          plain CSVs      {stem}_plain.csv    (clipped >=650 cm-1)
       manifest.json   per-spectrum title/order/overrides (edit, then re-run)
-      ir_<dd-mm>.md   nulabreport peer-share markdown (landscape, 1 per page)
+      ir_<dd-mm>.md   peer-share Markdown (landscape, 1 per page)
       ir_<dd-mm>.pdf  built by pdfmd.py
 
 It reuses, never re-implements, the validated readers/writers:
@@ -45,12 +45,12 @@ Manifest entries are {"file": "SPA/x.SPA", "title": "...", and optionally
 manifest, are accepted in place of "file".) A spectrum whose file no longer
 exists is dropped from the manifest.
 
-NOT TOUCHED: existing csv/, plain/, *.md, *.pdf, manifest.json, hidden
+NOT TOUCHED: existing csv/, plain/, *.md, *.pdf, irspec.sty, manifest.json, hidden
 files. Nothing is ever overwritten when filing: a name clash is reported
 and the file is left where it is.
 
-The PDF is built with pdfmd.py (never bare pandoc -- see nulabreport's
-CLAUDE.md). Found as --pdfmd, else $PDFMD, else `pdfmd` on the PATH (pip install pdfmd-cli).
+The PDF is built with pdfmd using the bundled irspec.sty. Found as --pdfmd,
+else $PDFMD, else `pdfmd` on the PATH (pip install pdfmd-cli).
 """
 import argparse
 import json
@@ -66,6 +66,7 @@ import numpy as np  # noqa: E402
 from . import jdx_tool  # noqa: E402
 from . import spa_peaks  # noqa: E402
 from . import spa_tool  # noqa: E402
+from . import texout  # noqa: E402
 
 from .kinds import JDX_EXT, SPA_EXT  # noqa: E402  (the IR kind's file types)
 # Directories/files this tool owns or generates; never filed into other/.
@@ -92,7 +93,7 @@ def organize(folder, dry_run=False):
     for name in sorted(os.listdir(folder)):
         src = os.path.join(folder, name)
         if (not os.path.isfile(src) or name.startswith(".")
-                or name == "manifest.json"
+                or name in ("manifest.json", texout.STYLE)
                 or name.lower().endswith(GENERATED_EXT)):
             continue
         dest_dir = os.path.join(folder, classify(name))
@@ -334,6 +335,7 @@ def build_pdf(md_path, pdfmd):
     if not pdfmd:
         sys.exit("pdfmd not found (pip install pdfmd-cli, or use --pdfmd or $PDFMD)")
     folder = os.path.dirname(os.path.abspath(md_path))
+    texout.write_style(folder)
     # cwd = folder so the md's relative plain/... paths resolve. A pdfmd.py is run by this
     # interpreter; an installed `pdfmd` command runs as it is.
     cmd = [sys.executable, pdfmd] if pdfmd.endswith(".py") else [pdfmd]

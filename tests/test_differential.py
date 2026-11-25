@@ -7,6 +7,8 @@ legacy/ while the package was made) did on the same inputs. That outcome is reco
 tests/data/differential_expected.json. A case where the run fails would also "match" a
 recorded failure, so each must exit 0.
 
+The two Markdown hashes include the 0.4.2 switch to irspec.sty.
+
 To record again from the originals (they are in the git history, tag legacy-oracle):
 
     git archive legacy-oracle legacy | tar -x -C SOMEWHERE

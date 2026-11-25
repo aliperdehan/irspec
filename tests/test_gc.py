@@ -207,13 +207,7 @@ class Session(GcCase):
 @unittest.skipUnless(shutil.which('lualatex'), 'lualatex not installed')
 class TexAgrees(GcCase):
     # Inherit the fixture helpers, without repeating Session's tests.
-    def test_frames_full_package(self):
-        self.measure(False)
-
-    def test_frames_bundled_excerpt(self):
-        self.measure(True)
-
-    def measure(self, bundled):
+    def test_frames(self):
         try:
             import pdfplumber
         except ImportError:
@@ -221,13 +215,8 @@ class TexAgrees(GcCase):
         self.entry(**LR4)
         self.run_session()
         figs = self.figures()
-        tex = texout.render_tex(figs)
-        if bundled:
-            tex = tex.replace(r'\IfFileExists{nulabreport.sty}', r'\IfFileExists{no-nulabreport.sty}')
-        elif not session.nulabreport_installed():
-            self.skipTest('nulabreport not installed')
-        (self.folder / 't.tex').write_text(tex, encoding='utf-8')
-        texout.write_excerpt(self.folder)
+        (self.folder / 't.tex').write_text(texout.render_tex(figs), encoding='utf-8')
+        texout.write_style(self.folder, with_fonts=True)
         r = subprocess.run(['lualatex', '-interaction=nonstopmode', '-halt-on-error', 't.tex'],
                            cwd=self.folder, env=self.env, capture_output=True, text=True, encoding='utf-8')
         self.assertEqual(r.returncode, 0, r.stdout[-1500:])
