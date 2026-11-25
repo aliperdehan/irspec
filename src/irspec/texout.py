@@ -5,8 +5,9 @@ Two writers, for the two ways a spectrum PDF gets made:
   render_md(figures)   the peer-share Markdown for pdfmd.
   render_tex(figures)  a complete .tex for plain lualatex.
 
-Both load irspec.sty. write_style copies the bundled style beside the document.
+Both load irspec.sty. write_style supplies it if the project has no copy.
 """
+import sys
 from importlib import resources
 from pathlib import Path
 
@@ -83,8 +84,18 @@ def render_tex(figures, bundled_fonts=False) -> str:
 
 
 def write_style(folder, *, with_fonts=False):
-    """Copy the bundled irspec.sty and, for plain TeX, the fallback fonts."""
-    style = resources.files("irspec").joinpath("data", STYLE)
-    (Path(folder) / STYLE).write_bytes(style.read_bytes())
+    """Supply the bundled style when absent and the fallback fonts for plain TeX."""
+    contents = resources.files("irspec").joinpath("data", STYLE).read_bytes()
+    target = Path(folder) / STYLE
+    try:
+        # Exclusive creation also refuses a dangling symlink.
+        style = target.open("xb")
+    except FileExistsError:
+        if target.is_symlink() or not target.is_file() or target.read_bytes() != contents:
+            print(f"Leaving {target} untouched. Delete it to let irspec write a fresh copy.",
+                  file=sys.stderr)
+    else:
+        with style:
+            style.write(contents)
     if with_fonts:
         fonts.copy_to(folder)

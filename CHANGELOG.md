@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.3 (2026-11-26)
+
+- Preserve project-local `irspec.sty` files and symlinks during PDF builds.
+  Builds copy the bundled style when the project has no local copy.
+
 ## 0.4.2 (2026-11-26)
 
 - Generated TeX and peer-share Markdown load `irspec.sty` for standalone

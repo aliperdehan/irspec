@@ -535,8 +535,10 @@ here, 0.2 in TeX).
 
 `--build auto` (the default) uses **pdfmd** when available and **plain LuaLaTeX**
 otherwise. Choose `--build pdfmd` to build from Markdown or `--build latex` to
-build from the generated TeX. Both build modes copy the bundled `irspec.sty`
-beside the source. If you build Markdown from `irspec spa batch` or
+build from the generated TeX. Both build modes keep an existing local
+`irspec.sty` and copy the bundled style beside the source if it is absent.
+Delete the local file to refresh it from the bundle on the next build.
+If you build Markdown from `irspec spa batch` or
 `irspec gc batch` yourself, make the style available with `irspec tex link`.
 
 ### Use `irspec.sty` in a LaTeX document

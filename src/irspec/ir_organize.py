@@ -49,8 +49,8 @@ NOT TOUCHED: existing csv/, plain/, *.md, *.pdf, irspec.sty, manifest.json, hidd
 files. Nothing is ever overwritten when filing: a name clash is reported
 and the file is left where it is.
 
-The PDF is built with pdfmd using the bundled irspec.sty. Found as --pdfmd,
-else $PDFMD, else `pdfmd` on the PATH (pip install pdfmd-cli).
+The PDF is built with pdfmd, found as --pdfmd, else $PDFMD, else `pdfmd` on the
+PATH (pip install pdfmd-cli). The bundled irspec.sty is supplied if absent.
 """
 import argparse
 import json

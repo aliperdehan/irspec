@@ -1,17 +1,21 @@
 """Check peer-share Markdown and compile the standalone TeX with LuaLaTeX."""
+import io
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from irspec import ir_organize, texout  # noqa: E402
+from irspec import ir_organize, session as session_cmd, texout  # noqa: E402
 from irspec.figure import Figure  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "tests" / "data"
+STYLE = ROOT / "src" / "irspec" / "data" / "irspec.sty"
 HAVE_LUALATEX = shutil.which("lualatex") is not None
 HAVE_STIX = shutil.which("fc-list") and "STIX Two Text" in subprocess.run(
     ["fc-list"], capture_output=True, text=True).stdout
@@ -77,6 +81,74 @@ def build(tex_dir):
 def raster(pdf, out_prefix):
     subprocess.run(["pdftoppm", "-r", "100", "-png", str(pdf), str(out_prefix)], check=True)
     return Path(f"{out_prefix}-1.png")
+
+
+class WriteStyle(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.folder = Path(scratch.name)
+        self.style = self.folder / STYLE.name
+
+    def write(self):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            texout.write_style(self.folder)
+        return stderr.getvalue()
+
+    def assert_note(self, note):
+        self.assertEqual(len(note.splitlines()), 1)
+        self.assertIn(str(self.style), note)
+        self.assertIn("Delete it", note)
+        self.assertIn("fresh copy", note)
+
+    def test_writes_missing_style(self):
+        self.assertEqual(self.write(), "")
+        self.assertEqual(self.style.read_bytes(), STYLE.read_bytes())
+
+    def test_leaves_identical_style_without_rewriting(self):
+        shutil.copyfile(STYLE, self.style)
+        os.utime(self.style, (1, 1))
+        stamp = self.style.stat().st_mtime_ns
+        self.assertEqual(self.write(), "")
+        self.assertEqual(self.style.stat().st_mtime_ns, stamp)
+
+    def test_keeps_a_different_style_and_prints_one_note(self):
+        original = b"% Local style\n"
+        self.style.write_bytes(original)
+        note = self.write()
+        self.assertEqual(self.style.read_bytes(), original)
+        self.assert_note(note)
+
+    def test_keeps_symlinks_without_writing_through_them(self):
+        target = self.folder / "target.sty"
+        self.style.symlink_to(target.name)
+        original = b"% Local style\n"
+        for contents in (None, original, STYLE.read_bytes()):
+            with self.subTest(contents="missing" if contents is None else len(contents)):
+                if contents is not None:
+                    target.write_bytes(contents)
+                note = self.write()
+                self.assertEqual(os.readlink(self.style), target.name)
+                self.assertEqual(target.read_bytes() if target.exists() else None, contents)
+                self.assert_note(note)
+
+    @unittest.skipUnless(HAVE_LUALATEX, "needs lualatex")
+    def test_latex_build_uses_the_kept_style(self):
+        custom = (
+            b"\\AtBeginDocument{\\newwrite\\styleproof"
+            b"\\immediate\\openout\\styleproof=loaded.txt "
+            b"\\immediate\\write\\styleproof{Local style loaded}"
+            b"\\immediate\\closeout\\styleproof}\n"
+        ) + STYLE.read_bytes()
+        self.style.write_bytes(custom)
+        shutil.copyfile(DATA / "golden_plain.csv", self.folder / "trace.csv")
+        fig = Figure(csv="trace.csv", title="Custom style", ymin=20)
+        with redirect_stderr(io.StringIO()):
+            pdf = session_cmd.build_latex(str(self.folder), "fig", [fig])
+        self.assertTrue(Path(pdf).is_file())
+        self.assertEqual(self.style.read_bytes(), custom)
+        self.assertEqual((self.folder / "loaded.txt").read_text().strip(), "Local style loaded")
 
 
 @unittest.skipUnless(HAVE_LUALATEX and HAVE_STIX, "needs lualatex and STIX Two Text")

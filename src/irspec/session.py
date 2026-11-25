@@ -386,7 +386,7 @@ find_pdfmd = _io.find_pdfmd
 
 
 def build_latex(folder, base, figures):
-    """Write BASE.tex and its bundled style, then build it with lualatex.
+    """Write BASE.tex, supply the style if absent, then build with lualatex.
     Return the PDF path."""
     lualatex = shutil.which("lualatex")
     if not lualatex:
