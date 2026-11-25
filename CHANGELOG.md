@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.0 (2026-11-25)
+
+- Added `irspec.sty` as a standalone LaTeX package for CSV plots, stacks,
+  overlays, stack pages and annotated gels. The Python distribution bundles
+  the same style file.
+
 ## 0.3.12 (2026-11-15)
 
 The tests of the four tools moved in 0.3.6-0.3.9 pass with every Pillow version CI installs.

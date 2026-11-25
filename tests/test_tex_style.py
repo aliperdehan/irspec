@@ -1,0 +1,99 @@
+"""Standalone TeX examples using only public plot commands and small fixtures."""
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+STYLE = ROOT / 'tex' / 'irspec.sty'
+WHEEL_STYLE = ROOT / 'src' / 'irspec' / 'data' / STYLE.name
+
+PANELS = (r'\irpanel{trace.csv}{ymin=20}{1700/42}'
+          r'\irpanel{trace.csv}{ymin=20}{1700/38}')
+CASES = {
+    'ir': ('wavenumber,intensity\n4000,90\n1700,50\n650,78\n',
+           r'\irspectrum[ymin=20]{trace.csv}{Transmittance \%}{1700/42}{IR caption}'),
+    'gc': ('time,signal\n0,3\n2,10\n4,3\n',
+           r'\chromatogram[ymax=15]{trace.csv}{2/10/13/Peak}{GC caption}'),
+    'titration': ('volume,ph\n0,3\n10,5\n11,11\n20,13\n',
+                  r'\labplot[kind=titration]{trace.csv}{10/5/7/Endpoint}{Titration caption}'),
+    'ms': ('mz,intensity\n10,5\n20,80\n30,12\n',
+           r'\labplot[kind=ms,ymax=100]{trace.csv}{20/80/93/{}}{MS caption}'),
+    'nmr': ('shift,intensity\n0,5\n2,60\n4,5\n',
+            r'\labplot[kind=nmr,ymax=100]{trace.csv}{2/60/68/2.3/83/2.00}{NMR caption}'),
+    'uvvis': ('wavelength,absorbance\n300,0.1\n450,0.5\n600,0.1\n',
+              r'\labplot[kind=uvvis,ymax=0.8]{trace.csv}{450/0.5/0.67/{}}{UV-Vis caption}'),
+    'stack': ('wavenumber,intensity\n4000,90\n1700,50\n650,78\n',
+              r'\irspectrumstack[height=4cm][H]{' + PANELS + r'}{Stack caption}'),
+    'stackpage': ('wavenumber,intensity\n4000,90\n1700,50\n650,78\n',
+                  r'Main text.\irspectrumpage[]{' + PANELS + r'}{Stack page caption}'),
+    'overlay': ('wavenumber,intensity\n4000,90\n1700,50\n650,78\n',
+                r'\irspectrumoverlay[ymin=20]{' + PANELS + r'}{Overlay caption}'),
+    'gel': ('kind,x,y,text\nlane,0.3,0.0,1\nmark,0,0.4,50\narrow,0.7,0.6,Band\n',
+            r'\gelfigure{gel.png}{Gel caption}'),
+}
+
+
+def write_example(folder, name, preamble=''):
+    data, body = CASES[name]
+    if name == 'gel':
+        Image.new('L', (60, 90), 180).save(folder / 'gel.png')
+        (folder / 'gel_labels.csv').write_text(data, encoding='utf-8')
+    else:
+        (folder / 'trace.csv').write_text(data, encoding='utf-8')
+    if name == 'ir':
+        body = r'\begin{landscape}' + body + r'\end{landscape}'
+    document = (r'\documentclass[a4paper]{article}' '\n' + preamble + '\n'
+                r'\usepackage{irspec}' '\n'
+                r'\irspecsetup{furniture=false,captions=bare,captionskip=4pt}' '\n'
+                r'\begin{document}' '\n' + body + '\n' r'\end{document}' '\n')
+    (folder / 'figure.tex').write_text(document, encoding='utf-8')
+
+
+class StyleCopies(unittest.TestCase):
+    def test_wheel_copy_matches_source(self):
+        self.assertEqual(STYLE.read_bytes(), WHEEL_STYLE.read_bytes())
+
+
+@unittest.skipUnless(shutil.which('lualatex'), 'needs LuaLaTeX')
+class StyleCompile(unittest.TestCase):
+    def build(self, folder):
+        result = subprocess.run(['lualatex', '-recorder', '-interaction=nonstopmode',
+                                 '-halt-on-error', 'figure.tex'], cwd=folder,
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr)
+        self.assertTrue((folder / 'figure.pdf').is_file())
+        recorder = (folder / 'figure.fls').read_text(encoding='utf-8')
+        loaded = {Path(line[6:]).name: (folder / line[6:]).resolve()
+                  for line in recorder.splitlines()
+                  if line.startswith('INPUT ') and line.endswith('.sty')}
+        self.assertEqual(loaded.get('irspec.sty'), (folder / STYLE.name).resolve())
+        self.assertNotIn('nulabreport.sty', loaded)
+        self.assertNotIn('irspec-ir.sty', loaded)
+
+    def test_standalone_plot_kinds(self):
+        for name in CASES:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                shutil.copyfile(STYLE, folder / STYLE.name)
+                write_example(folder, name)
+                self.build(folder)
+
+    def test_pdfmd_cache_request_captures_setup_trace_color(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            shutil.copyfile(STYLE, folder / STYLE.name)
+            write_example(folder, 'ir', r'\def\LabPlotCacheDir{cache/}')
+            tex = folder / 'figure.tex'
+            tex.write_text(tex.read_text(encoding='utf-8').replace(
+                'captionskip=4pt}', 'captionskip=4pt,trace color=blue}'), encoding='utf-8')
+            self.build(folder)
+            request = (folder / 'figure.plotreq').read_text(encoding='utf-8')
+            key, macro, args, context = request.strip().split('@@|@@')
+            self.assertRegex(key, r'^[0-9a-fA-F]{32}$')
+            self.assertEqual(macro, r'\Lab@plotbody')
+            self.assertIn('{trace.csv}{1700/42}', args)
+            self.assertRegex(context, r'\\def\s*\\Lab@tracecolor\s*\{blue\}')
