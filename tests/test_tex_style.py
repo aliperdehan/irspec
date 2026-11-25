@@ -20,8 +20,8 @@ CASES = {
            r'\chromatogram[ymax=15]{trace.csv}{2/10/13/Peak}{GC caption}'),
     'titration': ('volume,ph\n0,3\n10,5\n11,11\n20,13\n',
                   r'\labplot[kind=titration]{trace.csv}{10/5/7/Endpoint}{Titration caption}'),
-    'ms': ('mz,intensity\n10,5\n20,80\n30,12\n',
-           r'\labplot[kind=ms,ymax=100]{trace.csv}{20/80/93/{}}{MS caption}'),
+    'ms': ('mz,intensity\n10,5\n21,80\n30,12\n',
+           r'\labplot[kind=ms,ymax=100]{trace.csv}{21/80/93/{}}{MS caption}'),
     'nmr': ('shift,intensity\n0,5\n2,60\n4,5\n',
             r'\labplot[kind=nmr,ymax=100]{trace.csv}{2/60/68/2.3/83/2.00}{NMR caption}'),
     'uvvis': ('wavelength,absorbance\n300,0.1\n450,0.5\n600,0.1\n',
@@ -34,6 +34,21 @@ CASES = {
                 r'\irspectrumoverlay[ymin=20]{' + PANELS + r'}{Overlay caption}'),
     'gel': ('kind,x,y,text\nlane,0.3,0.0,1\nmark,0,0.4,50\narrow,0.7,0.6,Band\n',
             r'\gelfigure{gel.png}{Gel caption}'),
+}
+
+# Check a peak label and representative ticks, using words or values unique to
+# the annotations where a peak falls on a tick. The gel has lane and band labels.
+LABELS = {
+    'ir': ('1700', '3,500', '90'),
+    'gc': ('Peak', '2.5', '14'),
+    'titration': ('Endpoint', '18', '14'),
+    'ms': ('21', '24', '100'),
+    'nmr': ('2.00', '3.5'),
+    'uvvis': ('450', '420', '0.8'),
+    'stack': ('1700', '3,500', '80'),
+    'stackpage': ('1700', '3,500', '90'),
+    'overlay': ('1700', '3,500', '90'),
+    'gel': ('Band', '50', 'kDa'),
 }
 
 
@@ -75,12 +90,19 @@ class StyleCompile(unittest.TestCase):
         self.assertNotIn('irspec-ir.sty', loaded)
 
     def test_standalone_plot_kinds(self):
+        pdftotext = shutil.which('pdftotext')
         for name in CASES:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
                 shutil.copyfile(STYLE, folder / STYLE.name)
                 write_example(folder, name)
                 self.build(folder)
+                if pdftotext:
+                    text = subprocess.check_output(
+                        [pdftotext, '-layout', 'figure.pdf', '-'], cwd=folder, encoding='utf-8')
+                    words = text.split()
+                    for label in LABELS[name]:
+                        self.assertIn(label, words, f'{label!r} missing from the {name} PDF')
 
     def test_pdfmd_cache_request_captures_setup_trace_color(self):
         with tempfile.TemporaryDirectory() as tmp:
