@@ -66,17 +66,56 @@ def link_identity(path):
     return [info.st_dev, info.st_ino, info.st_ctime_ns, os.readlink(path)]
 
 
+def read_link_record(marker):
+    if marker.is_symlink() or not marker.is_file():
+        return None
+    try:
+        record = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (isinstance(record, list) and len(record) == 4
+            and all(type(value) is int for value in record[:3]) and isinstance(record[3], str)):
+        return record
+    return None
+
+
 def owns(link, marker):
-    if not link.is_symlink() or not marker.is_file() or marker.is_symlink():
+    if not link.is_symlink():
         return False
     try:
-        return json.loads(marker.read_text(encoding="utf-8")) == link_identity(link)
-    except (OSError, ValueError):
+        return read_link_record(marker) == link_identity(link)
+    except OSError:
         return False
+
+
+def clear_stale_record(link, marker):
+    if read_link_record(marker) is None or owns(link, marker):
+        return False
+    marker.unlink()
+    print(f"Removed stale link record {marker}.")
+    return True
+
+
+def matching_styles(exe):
+    return [Path(os.path.abspath(name)) for name in kpse(exe, "-all", STYLE).splitlines()]
+
+
+def report_shadowing(link, outside, external_release, matches):
+    linked = link / STYLE
+    if not external_release or linked not in matches or outside not in matches:
+        return False
+    if matches.index(linked) >= matches.index(outside):
+        return False
+    linked_release = version(linked)
+    if not linked_release or version_key(external_release) <= version_key(linked_release):
+        return False
+    print(f"The irspec-managed link at {link} (v{linked_release}) shadows the newer copy "
+          f"at {outside} (v{external_release}). Use `irspec tex link --unlink` to stop shadowing it.")
+    return True
 
 
 def status(exe, home, link, marker):
-    matches = [Path(os.path.abspath(name)) for name in kpse(exe, "-all", STYLE).splitlines()]
+    matches = matching_styles(exe)
     managed = owns(link, marker)
     path = matches[0] if matches else None
     if path is None:
@@ -95,9 +134,14 @@ def status(exe, home, link, marker):
     if managed and path != link / STYLE:
         reason = "shadowed by the selected copy" if link / STYLE in matches else "outside the active search path"
         print(f"The managed link at {link} is {reason}.")
+    if managed and link / STYLE in matches:
+        outside = external_style(exe, home)
+        report_shadowing(link, outside, version(outside), matches)
 
 
 def install(exe, home, link, marker):
+    clear_stale_record(link, marker)
+    managed = owns(link, marker)
     source = style_directory()
     release = version(source / STYLE)
     if not release:
@@ -107,13 +151,15 @@ def install(exe, home, link, marker):
         external_release = version(outside)
         if not external_release:
             raise OSError(f"Cannot compare the version of {outside} with v{release}")
+        if managed and report_shadowing(link, outside, external_release, matching_styles(exe)):
+            return
         if version_key(external_release) >= version_key(release):
             print(f"TeX already finds {outside} (v{external_release}) outside TEXMFHOME. "
                   f"This copy is at least as recent as v{release}, so no link is needed.")
-            if owns(link, marker):
+            if managed:
                 print("Use `irspec tex link --unlink` to remove the existing irspec-managed link.")
             return
-    if owns(link, marker) and link.resolve() == source:
+    if managed and link.resolve() == source:
         print(f"Already linked {link} -> {source} (v{release}).")
         return
     if link.is_symlink() or link.exists() or marker.is_symlink() or marker.exists():
@@ -134,6 +180,15 @@ def install(exe, home, link, marker):
             link.unlink()
         raise
     print(f"Linked {link} -> {source} (v{release}).")
+
+
+def unlink(link, marker):
+    if owns(link, marker):
+        link.unlink()
+        marker.unlink()
+        print(f"Unlinked {link}.")
+    elif not clear_stale_record(link, marker) or link.is_symlink() or link.exists():
+        raise OSError(f"No irspec-managed link at {link}")
 
 
 def main():
@@ -157,11 +212,7 @@ def main():
         if args.status:
             status(exe, home, link, marker)
         elif args.unlink:
-            if not owns(link, marker):
-                raise OSError(f"No irspec-managed link at {link}")
-            link.unlink()
-            marker.unlink()
-            print(f"Unlinked {link}.")
+            unlink(link, marker)
         else:
             install(exe, home, link, marker)
     except OSError as exc:

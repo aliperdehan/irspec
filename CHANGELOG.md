@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.4 (2026-11-26)
+
+- Report managed TeX links that shadow a newer style and clear stale link
+  records during install and unlink.
+
 ## 0.4.3 (2026-11-26)
 
 - Preserve project-local `irspec.sty` files and symlinks during PDF builds.

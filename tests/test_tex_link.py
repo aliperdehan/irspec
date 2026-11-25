@@ -1,11 +1,16 @@
 """Exercise the public link command with kpathsea and a temporary user tree."""
+import io
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
+
+from irspec import tex_link
 
 ROOT = Path(__file__).resolve().parents[1]
 STYLE = ROOT / 'tex' / 'irspec.sty'
@@ -19,6 +24,7 @@ class TexLink(unittest.TestCase):
         self.root = Path(scratch.name).resolve()
         self.home = self.root / 'texmf-home'
         self.link = self.home / 'tex/latex/irspec'
+        self.marker = self.link.with_name('.irspec-link.json')
         self.project = self.root / 'project'
         self.distribution = self.root / 'distribution'
         self.project.mkdir()
@@ -69,6 +75,57 @@ class TexLink(unittest.TestCase):
         self.run_link('--unlink')
         self.assertIn(str(self.distribution / STYLE.name), self.run_link('--status'))
 
+    def test_managed_link_reports_a_newer_distribution_copy_it_shadows(self):
+        distributed = self.distribution / STYLE.name
+        linked = self.link / STYLE.name
+
+        def lookup(exe, *args, env=None, cwd=None):
+            if args == ('-var-value=TEXMFHOME',):
+                return str(self.home)
+            self.assertEqual(args, ('-all', STYLE.name))
+            matches = []
+            if env is None and linked.is_file():
+                matches.append(str(linked))
+            if distributed.is_file():
+                matches.append(str(distributed))
+            return '\n'.join(matches)
+
+        def run(*args):
+            stdout = io.StringIO()
+            with patch.object(sys, 'argv', ['irspec tex', 'link', *args]), redirect_stdout(stdout):
+                tex_link.main()
+            return stdout.getvalue()
+
+        with patch.object(tex_link, 'kpse', side_effect=lookup):
+            self.assertIn('Linked', run())
+            self.write_distribution_style('0.4.10')
+            for args in ((), ('--status',)):
+                with self.subTest(args=args):
+                    output = run(*args)
+                    self.assertIn('shadows the newer copy', output)
+                    self.assertIn(str(distributed), output)
+                    self.assertIn('v0.4.10', output)
+                    self.assertIn('--unlink', output)
+                    self.assertTrue(self.link.is_symlink())
+            run('--unlink')
+            self.assertIn(f'TeX uses {distributed}', run('--status'))
+
+    def test_install_replaces_the_record_for_a_manually_removed_link(self):
+        self.run_link()
+        self.link.unlink()
+        self.assertTrue(self.marker.is_file())
+        result = self.run_link()
+        self.assertIn('Removed stale link record', result)
+        self.assertIn('Linked', result)
+        self.assertIn('irspec-managed link', self.run_link('--status'))
+
+    def test_unlink_clears_the_record_for_a_manually_removed_link(self):
+        self.run_link()
+        self.link.unlink()
+        self.assertTrue(self.marker.is_file())
+        self.assertIn('Removed stale link record', self.run_link('--unlink'))
+        self.assertFalse(self.marker.exists())
+
     def test_status_reports_project_local_precedence(self):
         shutil.copyfile(STYLE, self.project / STYLE.name)
         self.run_link()
@@ -95,3 +152,4 @@ class TexLink(unittest.TestCase):
         self.link.symlink_to(STYLE.parent, target_is_directory=True)
         self.assertIn('No irspec-managed link', self.run_link('--unlink', code=1))
         self.assertTrue(self.link.is_symlink())
+        self.assertFalse(self.marker.exists())

@@ -545,9 +545,10 @@ If you build Markdown from `irspec spa batch` or
 
 Run `irspec tex link` to make `\usepackage{irspec}` available through your TeX
 user tree. If TeX already finds the same or a newer version outside `TEXMFHOME`,
-the command leaves that copy in use. Run `irspec tex link --status` from your
-document's directory to see which style file TeX finds. Run
-`irspec tex link --unlink` to remove a link created by `irspec`.
+the command skips creating a link. Run `irspec tex link --status` from your
+document's directory to see which style file TeX finds. If an existing managed
+link shadows a newer copy, both commands report it. Use
+`irspec tex link --unlink` to remove the link and stop shadowing the newer copy.
 
 ## The other commands
 
