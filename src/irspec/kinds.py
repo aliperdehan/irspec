@@ -101,7 +101,7 @@ UVVIS = Kind(
 GC = Kind(
     name="gc", x_column="time", y_column="signal", labels="apex",
     x_label="Retention time / min", x_unit="min", y_label="Signal / counts",
-    # Measured on LR4's chromatograms, full package and excerpt (roadmap item 6).
+    # Measured on the reference chromatograms (roadmap item 6).
     xlim=None, x_descending=False, x_ticks=None, x_minor=None,
     pad=(0.0985, 0.0017), y_scope="frame", macro="chromatogram",
     folders=(("gc", (".raw",)),),

@@ -28,7 +28,7 @@ repositories**: check what they really do and, above all, their licences before 
 | # | What | Release | Why this order |
 |---|------|---------|----------------|
 | 1 | CLI foundation: `irspec edit` (manifest editing), `--json`, the manifest schema, `irspec preview` | 0.2.0 | Everything else (TUI, app, agents) is a client of it |
-| 2a | Tidy first: one trace macro in `nulabreport.sty` replaces the four copies, output pixel-identical | nulabreport patch; irspec patch (regenerated excerpt) | A refactor with no new behaviour, so any pixel difference is a bug |
+| 2a | Tidy first: one trace macro in `irspec.sty` replaces the four copies, output pixel-identical | irspec patch | A refactor with no new behaviour, so any pixel difference is a bug |
 | 2b | `\irspectrum` reads `.SPA`/`.jdx` itself, `peaks=auto`, x/y ranges | 0.3.0 (+ nulabreport minor) | Measured feasible; a change in one place, thanks to 2a |
 | 3 | Optional processing: smoothing, band area, baseline | 0.4.0 | Opt-in, never touches raw files |
 | 4 | Mac app (SwiftUI), in this repository under `app/` | not on PyPI | Go/no-go after a prototype on top of 1 |
@@ -174,14 +174,14 @@ has Lua 5.3, which provides `string.unpack`. The SPA layout is a few fixed offse
 
 **Where it plugs in, and the tidy that comes first (2a).** The trace is added by the same line
 `\addplot[color=\Lab@tc, line join=round] table[nulab kind K table, col sep=comma] {csv}` followed
-by `\csname Lab@kind@K@peaks\endcsname{peaks}`, copied at four places in the excerpt
+by `\csname Lab@kind@K@peaks\endcsname{peaks}`, copied at four places in the style
 (`\Lab@plotbody`, `\Lab@insetaxis`, `\Lab@stackpanel`, `\Lab@ovpanel`); two of the copies use
 `\expanded` for `\Lab@tc` because pgfplots builds a panel's plot late (the comments there explain
 the colour swap that taught this). `\irspectrumstack`, `\irspectrumoverlay` and
 `\irspectrumcompare` have their own bodies but end in these.
 
 **Decided (the author, 2026-10-17): change it once, not four times.** First a pure refactor in
-`nulabreport.sty` (2a): one macro, `\Lab@addtrace{kind}{csv}`, using the `\expanded` form (safe
+`irspec.sty` (2a): one macro, `\Lab@addtrace{kind}{csv}`, using the `\expanded` form (safe
 where the plain form was safe), called from the four sites. The peaks call stays separate: in
 `\Lab@plotbody` `\Lab@inintegrals` sits between the trace and the peaks. 2a changes no output:
 verify with the pixel diff nulabreport already uses for this (`CHANGELOG` v1.19.0 and v1.25.0 did
@@ -232,10 +232,9 @@ Then everything built on the four sites gets direct reading, `auto` and the rang
   says so.
 - Source of truth for the Lua is here (`src/irspec/data/irspec-read.lua`), because the tests are:
   they run `texlua` and compare with `read_spa`/`find_peaks_auto` (skipped when `texlua` is
-  absent). nulabreport vendors a copy and its smoke test fails on drift: the arrangement of
-  `irspec-ir.sty`, in the other direction. `write_excerpt` copies it beside the `.tex` as it does
-  `irspec-fonts/`. The macro change itself is made in `nulabreport.sty` inside an
-  `irspec-excerpt` region and the excerpt regenerated (patch bump here, version bump there).
+  absent). nulabreport vendors a copy and its smoke test fails on drift. The standalone builder
+  copies the Lua reader beside the `.tex` alongside `irspec-fonts/`. The plotting macro
+  change belongs in `tex/irspec.sty`.
 
 **Check first:** `io.open` of a document-relative path and writing the cache under the default
 `shell_escape` / `openout_any`; how `\Lab@labplot` passes the option list (the new keys need a
@@ -370,7 +369,7 @@ its time range and outside every exclusion; the full figure keeps all requests.
 **Not done:** GC peak editing. The TeX frame tests cover both package paths.
 **Decided or measured for it (2026-11-13):**
 - *Frame, measured* on `\chromatogram` (the author's LR4 group-1 CSVs, six limit settings, the full
-  package and the bundled excerpt alike): y padding 0.0985 below and 0.0017 above the span, y on
+  package and the bundled TeX style alike): y padding 0.0985 below and 0.0017 above the span, y on
   the data inside the x window (`y_scope="frame"`), no x padding (the run's own ends, or
   xmin/xmax); a set `ymax` is the top of the span. The same rule as uvvis. The x tick step
   depends on the axis width left by the y labels (2.6-9.6 min: labels every 0.2 with 10 000-count
@@ -407,25 +406,22 @@ published as a picture), `tlc_contour.py` (a TLC plate photo), `parse_vqud.py` (
 made to look like a scan), and what they share. The author's wording (2026-11-10): "vqud and other
 tools from the repo too, if possible". The name stays
 `irspec`. The aim is that nulabreport's `tools/` shrinks to what is really the report, and that
-**nulabreport comes to depend on irspec, not the other way round** (today the IR tools there
-forward to whatever irspec is installed, with no version pin; the rest of the dependency is still the
-other way: irspec's `irspec-ir.sty` is cut out of nulabreport's `.sty`).
+**nulabreport comes to depend on irspec, not the other way round**. The IR tools there already
+forward to whatever irspec is installed, with no version pin.
 
 **Most plot kinds move here, TeX side included** (the author, 2026-11-11: "we are migrating most of
 the plot kinds from nulabreport to here so in future nulabreport will import irspec, not the
-kludge as today"). Today's arrangement is a stopgap in both directions: nulabreport's `tools/`
-forward to irspec with `_superseded/` copies as a fallback, and irspec's `.sty` is generated from
-nulabreport's. The end state is one direction only. irspec owns each kind whole: the Python
-reader, picker and figure geometry, and its `\labdefineplotkind` definition with the label
-styles, written as irspec's own `.sty`. nulabreport imports irspec (the Python package, and that
-`.sty` from its `\usepackage`), and its forwarding files, `_superseded/` and
-`make-irspec-excerpt.py` go. So the registry's fields follow nulabreport's
+kludge as today"). irspec owns each kind whole: the Python reader, picker and figure geometry,
+and its `\labdefineplotkind` definition with the label styles in `irspec.sty` since 0.4.0.
+nulabreport's `tools/` forward to irspec with `_superseded/` copies as a fallback. The planned
+handover has nulabreport import irspec (the Python package and `\usepackage{irspec}`) and retire
+the forwarding files and `_superseded/`. The registry's fields follow nulabreport's
 `\labdefineplotkind{name}{x column}{y column}{trough|apex|fan}{axis keys}` (kinds there today: ir,
 gc, titration, ms, nmr, uvvis), and a kind's TeX keys are kept in the same registry entry as its
 Python geometry (copied verbatim, never worked out from it: the TeX keys are TeX's inputs and the
 geometry is measured on TeX's output; IR's `enlarge y limits` of 0.15/0.08 gives a measured frame
 of 0.0985/0.0017 of the span). The handover is the last step, after the kinds are in, and is done
-together with nulabreport. Until then the excerpt keeps being generated from nulabreport, as now.
+together with nulabreport.
 
 Out of this: `palleros_figs.py` (pages of a textbook) stays where it is and never comes in, and no
 instructor's or classmate's file is ever a test fixture (CLAUDE.md data rule, unchanged).
@@ -523,7 +519,7 @@ instructor's or classmate's file is ever a test fixture (CLAUDE.md data rule, un
   picks inside the frame, labelled as `irspec vspd peaks` labels them (the figure's peak list is
   that command's output, a test), apex heights off the trace, the suggested `ymax`; preview and
   edit read it; a loose file's extension names its kind. A lualatex test: a session of the scan
-  is one page, the frame as measured, with the full package and with the bundled excerpt.
+  is one page, with the measured TeX frame.
   **Not done:** `edit … peak` for UV-Vis (refused with a message; the manifest's `peaks` are
   edited by hand), the `vqud` tables in a
   session (a calibration figure: nulabreport has no macro for it yet), `--json` on `vspd`/`vqud`,
@@ -573,9 +569,7 @@ translate almost line for line into `.ksy`.
 The author wants nulabreport usable as a kit without the lab rules: `\usepackage[nolab]{nulabreport}`
 (or simply no lab option) loads the building blocks (ir, mass, gc, ...) and does not force the
 house layout. Not now. Notes for when it is: item 2a's single trace macro is the kind of
-consolidation that split needs; `irspec-ir.sty` stays as the excerpt for people without
-nulabreport (it is private), so keep `% >>> irspec-excerpt:NAME` regions working through the split,
-and the smoke test that compares the excerpt page with the full package's.
+consolidation that split needs. Standalone plots have used `irspec.sty` since 0.4.2.
 
 ## Open
 

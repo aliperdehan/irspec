@@ -72,6 +72,9 @@ class StyleCopies(unittest.TestCase):
     def test_wheel_copy_matches_source(self):
         self.assertEqual(STYLE.read_bytes(), WHEEL_STYLE.read_bytes())
 
+    def test_only_standalone_tex_style_is_in_package_data(self):
+        self.assertEqual({path.name for path in WHEEL_STYLE.parent.glob('*.sty')}, {STYLE.name})
+
 
 @unittest.skipUnless(shutil.which('lualatex'), 'needs LuaLaTeX')
 class StyleCompile(unittest.TestCase):
@@ -87,7 +90,6 @@ class StyleCompile(unittest.TestCase):
                   if line.startswith('INPUT ') and line.endswith('.sty')}
         self.assertEqual(loaded.get('irspec.sty'), (folder / STYLE.name).resolve())
         self.assertNotIn('nulabreport.sty', loaded)
-        self.assertNotIn('irspec-ir.sty', loaded)
 
     def test_standalone_tikz_positioning(self):
         with tempfile.TemporaryDirectory() as tmp:

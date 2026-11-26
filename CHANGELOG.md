@@ -2,6 +2,14 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.8 (2026-11-26)
+
+- Remove the retired TeX fallback from the source tree and wheel. The
+  standalone `irspec.sty` has built the generated figures since 0.4.2.
+  The LuaLaTeX and pdfmd recorder tests verify the loaded style. A package-data
+  test replaces their checks for the retired file and verifies that only the
+  standalone style ships.
+
 ## 0.4.7 (2026-11-26)
 
 - Explain that `\irspecbeforefloat` runs for `[H]` plots and full-width
@@ -173,8 +181,8 @@ Read Thermo Xcalibur GC chromatograms with `irspec gc`. 0.3 opens the GC line: n
 
 ## 0.2.30 (2026-11-12)
 
-- The bundled excerpt `irspec-ir.sty` is regenerated from nulabreport v1.31.30, whose review fixes reach the figure
-  macros: an empty `overlay colors` palette is a LaTeX error that names the setting and goes on with the default palette
+- The bundled TeX figure macros pick up review fixes from nulabreport v1.31.30:
+  an empty `overlay colors` palette is a LaTeX error that names the setting and goes on with the default palette
   (it divided by zero), the plot cache key includes the inherited font, and a dedicated spectrum page keeps a bare
   caption.
 
@@ -311,7 +319,7 @@ UV-Vis figures in a session: the second plot kind (roadmap item 6).
   push the plot onto a page of its own). `xmin`/`xmax` crop it and leave out the picks outside.
   The figure's peak list is, character for character, what `irspec vspd peaks` prints for the same
   range, and the frame of the TeX figure is the measured one (one page; with the full package
-  and with the bundled excerpt).
+  and with the bundled TeX style).
 - `irspec preview` and `session --preview` draw a `.vspd` (left to right, bands up); a loose file
   with no manifest entry takes the kind of its extension. `irspec edit` sets and unsets keys on a
   UV-Vis entry; `peak` is refused with a message (edit `peaks` in the manifest), as matplotlib
@@ -383,7 +391,7 @@ matplotlib SVG and every exit status) is byte for byte what 0.2.1 made.
 Fixes, found by comparing every output of one session folder byte for byte before a refactor.
 
 - A second `irspec session` run no longer files what `--build latex` wrote (`ir_<dd-mm>.tex`,
-  the bundled `irspec-ir.sty`, and a failed run's `.aux` and `.log`) into `other/`; they stay
+  the bundled TeX style, and a failed run's `.aux` and `.log`) into `other/`; they stay
   beside the report, as the `.md` and `.pdf` always did.
 - `irspec edit set xmin=4000` (or `xmax=650`) with the other x limit unset is refused (exit 2,
   nothing written): the unset one is the default, 4000 or 650, and the figure would have no width.
@@ -521,8 +529,7 @@ Everything in 0.1.0:
 - `irspec export PDF` and `session --formats`: PNG, TIFF and SVG (outlined or
   with editable text) from the figure PDF, one file per spectrum.
 - The figure PDF is built by nulabreport's `pdfmd` when it is installed, else by
-  plain `lualatex` from a generated `.tex` that uses the bundled excerpt
-  `irspec-ir.sty`.
+  plain `lualatex` from a generated `.tex` that uses the bundled TeX style.
 - The older tools as sub-commands: `spa`, `jdx`, `peaks`, `digitize`, `a2t`,
   `absorptivity`, `corr`.
 - `figures.json`, written by `session`: the renderer-neutral figure list
@@ -546,6 +553,6 @@ written. They are kept in the git history as they were.
 |---|---|
 | 0.0.5 | PNG, TIFF, SVG export (`irspec export`, `session --formats`) |
 | 0.0.4 | the `irspec` command and `irspec session` |
-| 0.0.3 | `Figure` (the renderer-neutral description), `texout` (Markdown and plain-TeX writers), the bundled excerpt |
+| 0.0.3 | `Figure` (the renderer-neutral description), `texout` (Markdown and plain-TeX writers), the bundled TeX style |
 | 0.0.2 | the eight scripts as the `irspec` package, differential test against the originals |
 | 0.0.1 | the eight scripts from nulabreport `tools/`, copied unchanged into `legacy/` |

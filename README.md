@@ -655,8 +655,7 @@ student's data and no instructor's material is in this repository.
   the GC line with `irspec gc`, breaking nothing of 0.2. **1.0.0** is
   planned for when the formats have settled.
 - The version lives in one place, `irspec.__version__`. A release is a git tag
-  `vX.Y.Z` plus an entry in `CHANGELOG.md`. The bundled excerpt records which
-  nulabreport version it was cut from.
+  `vX.Y.Z` plus an entry in `CHANGELOG.md`.
 
 Anything that depends on irspec before 1.0 should pin the minor version
 (`irspec>=0.2,<0.3`).
@@ -692,8 +691,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 
 The original scripts the code came from are in the git history (tag `legacy-oracle`, folder
 `legacy/`; see `PROVENANCE.md`); the tests compare against what they produced, recorded
-in `tests/data/`. `irspec-ir.sty` is
-generated and never edited: change `nulabreport.sty` and regenerate it.
+in `tests/data/`. Edit the standalone style in `tex/irspec.sty` and keep
+the wheel's copy in `src/irspec/data/` byte-identical.
 
 ### Releasing
 

@@ -60,7 +60,7 @@ Do not merge it. Report the PR URL and the test result in your final message.
 ```
 
 Keep to one slice per run, name what to leave alone, and say what the agent must not touch
-(`session.py`, `ir_organize.py`, `irspec-ir.sty`, which is generated).
+(`session.py`, `ir_organize.py`, `tex/irspec.sty`).
 
 ## Next slice: peak editing (roadmap 1a, second part)
 

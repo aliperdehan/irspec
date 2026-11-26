@@ -56,7 +56,7 @@ src/irspec/   cli.py (the `irspec` command), session.py (the one command most pe
               tlc_contour (`irspec tlc`: turn TLC plate images or PDF pages into black-line contour PNGs),
               gel_tool (`irspec gel`: measure synthetic or photographed gels, calibrate band masses and write labelled figures),
               scan_clean (`irspec scan`: straighten and clean page photos into PNGs and size-budgeted JPEGs),
-              data/irspec-ir.sty (GENERATED), data/fonts/ (STIX Two, SIL OFL 1.1)
+              data/irspec.sty (copy of tex/irspec.sty), data/fonts/ (STIX Two, SIL OFL 1.1)
 tests/        unittest; PYTHONPATH=src python3 -m unittest discover -s tests   (~1 min)
               test_differential.py compares 16 commands with tests/data/differential_expected.json
               (what the original scripts did; re-record with --record DIR from the git tag
@@ -70,11 +70,8 @@ tests/        unittest; PYTHONPATH=src python3 -m unittest discover -s tests   (
   has no numpy: every mutant "failed" on the import, and the checks of 0.2.1-0.2.3 proved nothing
   until they were re-run (2026-11-11). Count an import error as a broken harness, not a catch.
 
-- **`irspec-ir.sty` is generated, never edited.** It is cut out of nulabreport's `nulabreport.sty`
-  at `% >>> irspec-excerpt:NAME` markers: `python3 ~/dev/tex/nulabreport/dependencies/make-irspec-excerpt.py
-  --out src/irspec/data/irspec-ir.sty` (and `--check` to compare). Its header names nulabreport's
-  version, so it must be regenerated after every nulabreport version bump; nulabreport's smoke test
-  fails when it has drifted. Regenerate = commit here as a patch-level change.
+- **Edit `tex/irspec.sty` and copy it to `src/irspec/data/irspec.sty` for the wheel.**
+  A test checks that the two files are byte-identical.
 - **One name, one pdfmd lookup**: `ir_organize.find_pdfmd` (`--pdfmd`, `$PDFMD`, `pdfmd` on PATH).
   No author-specific path belongs in this public code. `pdfmd` is only a shell alias on the author's
   Mac; `~/.local/bin/pdfmd` is a wrapper that makes it a command.

@@ -106,5 +106,4 @@ class PdfmdRelative(unittest.TestCase):
                     path = (cwd / line[6:]).resolve()
                     styles.setdefault(path.name, set()).add(path)
             self.assertEqual(styles.get("irspec.sty"), {folder / "irspec.sty"})
-            self.assertNotIn("irspec-ir.sty", styles)
             self.assertNotIn("nulabreport.sty", styles)
