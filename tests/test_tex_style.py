@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 STYLE = ROOT / 'tex' / 'irspec.sty'
@@ -90,6 +90,78 @@ class StyleCompile(unittest.TestCase):
                   if line.startswith('INPUT ') and line.endswith('.sty')}
         self.assertEqual(loaded.get('irspec.sty'), (folder / STYLE.name).resolve())
         self.assertNotIn('nulabreport.sty', loaded)
+
+    def assert_caption_pages_match(self, actual, expected, caption, setup=''):
+        renderer = shutil.which('pdftoppm')
+        if not renderer:
+            self.skipTest('needs pdftoppm')
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            shutil.copyfile(STYLE, folder / STYLE.name)
+            (folder / 'figure.tex').write_text(r'''\documentclass[12pt]{article}
+\usepackage{irspec}
+\pagestyle{empty}
+\raggedbottom
+\newcommand{\ExamplePlot}{\rule{0.5\linewidth}{2cm}}
+\newcommand{\ExampleCaption}{''' + caption + r'''}
+\makeatletter
+\renewcommand{\Lab@plotbody}[4]{\ExamplePlot}
+\makeatother
+\begin{document}
+''' + setup + '\n' + actual + r'''
+\clearpage
+\setcounter{figure}{0}
+''' + expected + r'''
+\end{document}
+''', encoding='utf-8')
+            self.build(folder)
+            subprocess.run([renderer, '-r', '150', '-png', 'figure.pdf', 'page'],
+                           cwd=folder, check=True, timeout=30)
+            pages = sorted(folder.glob('page-*.png'))
+            self.assertEqual(len(pages), 2)
+            with Image.open(pages[0]) as result, Image.open(pages[1]) as reference:
+                self.assertIsNone(ImageChops.difference(result, reference).getbbox())
+
+    def test_numbered_plot_caption_defaults(self):
+        self.assert_caption_pages_match(
+            r'\irspectrum{unused.csv}{Intensity}{}{\ExampleCaption}',
+            r'''\begin{figure}[H]
+  \centering
+  \ExamplePlot
+  \captionsetup{font={footnotesize,it},labelfont={},labelsep=period,
+    justification=centering,singlelinecheck=true,skip=0.3\baselineskip,
+    belowskip=0.3\baselineskip}
+  \caption{\ExampleCaption}
+\end{figure}''',
+            'A synthetic trace with a marked trough. ' * 4,
+        )
+
+    def test_numbered_plot_caption_overrides_are_local(self):
+        plain = r'''\begin{figure}[H]
+  \centering
+  \ExamplePlot
+  \caption{Ordinary figure}
+\end{figure}'''
+        self.assert_caption_pages_match(
+            r'\irspectrum{unused.csv}{Intensity}{}{\ExampleCaption}' + '\n' + plain,
+            r'''\begin{figure}[H]
+  \centering
+  \ExamplePlot
+  \captionsetup{font={small,bf},labelsep=colon,justification=raggedright,
+    singlelinecheck=false,skip=14pt,belowskip=14pt}
+  \caption{\ExampleCaption}
+\end{figure}
+\begin{figure}[H]
+  \centering
+  \ExamplePlot
+  \captionsetup{font=normalfont,labelsep=colon,skip=10pt,belowskip=0pt}
+  \caption{Ordinary figure}
+\end{figure}''',
+            'Short plot caption',
+            r'''\irspecsetup{captionskip=14pt,
+  caption style={font={small,bf},labelsep=colon,justification=raggedright,
+    singlelinecheck=false}}''',
+        )
 
     def test_standalone_tikz_positioning(self):
         with tempfile.TemporaryDirectory() as tmp:

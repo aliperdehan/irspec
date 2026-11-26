@@ -555,6 +555,12 @@ gold (`#E0B154`), pass `trace color=irspecgold`. Existing documents can
 still use `nuirred` and `nugold`. The package supplies these as aliases when
 the names are free and respects existing colour definitions.
 
+Numbered plot captions use the document's font family in centered footnote-size
+italics, with a period after the figure number. Use the `caption` package's
+options in `\irspecsetup{caption style={font=small,labelsep=colon}}` to change
+the style. Set the space above and below the caption with `captionskip`, which
+defaults to `0.3\baselineskip`. These settings apply to irspec figures.
+
 `\irspecbeforefloat` runs before plots requested with `[H]` and full-width
 gels are placed in the text flow. LaTeX's page builder places `[t]` floats,
 so spacing at the call site does not set the space above the float.

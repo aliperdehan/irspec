@@ -30,9 +30,16 @@
 
 \newlength{\LabCaptionSkip}
 \setlength{\LabCaptionSkip}{0.3\baselineskip}
+\newcommand{\Lab@plotcaptionskip}{%
+  \captionsetup{skip=\LabCaptionSkip,belowskip=\LabCaptionSkip}}
+\newcommand{\Lab@barecaptionsetup}{}
 \define@key{irspecsetup}{captionskip}{%
   \setlength{\LabCaptionSkip}{#1}%
-  \captionsetup[figure]{skip=\LabCaptionSkip,belowskip=\LabCaptionSkip}}
+  \let\Lab@barecaptionsetup\Lab@plotcaptionskip}
+% Caption package options for numbered plots only. The document owns the font family.
+\captionsetup*[Lab@plotcaption]{font={footnotesize,it},labelfont={},%
+  labelsep=period,justification=centering,singlelinecheck=true}
+\define@key{irspecsetup}{caption style}{\captionsetup*[Lab@plotcaption]{#1}}
 
 % Physical landscape pages with the original margins.
 \newlength{\LabPortraitW}\newlength{\LabPortraitH}
@@ -87,6 +94,19 @@
 \define@key{irspecsetup}{captions}{%
   \ifstrequal{#1}{bare}{\Lab@barecaptionstrue}{\Lab@barecaptionsfalse}}
 
+\newcommand{\Lab@plotcaptionsetup}{%
+  \ifLab@barecaptions
+    % Gels and [none] plots still use their existing captions in bare mode.
+    \Lab@barecaptionsetup
+  \else
+    \captionsetup{options=Lab@plotcaption}%
+    \Lab@plotcaptionskip
+  \fi}
+\newcommand{\Lab@inlineplotcaption}[1]{%
+  \setcaptiontype*{figure}% as in \captionof{figure}
+  \Lab@plotcaptionsetup
+  \caption{#1}}
+
 \newcommand{\Lab@barefootertext}{}
 \newlength{\LabBareFooterGap}
 % The caption bottom was measured 0.350in above the page edge at 300 dpi.
@@ -107,6 +127,7 @@
   \ifLab@barecaptions
     \gdef\Lab@barefootertext{#1}%
   \else
+    \Lab@plotcaptionsetup
     \caption{#1}%
   \fi}
 
@@ -292,7 +313,7 @@
 \cs_new_protected:Npn \__nulab_gel_contents:n #1
   {
     \box_use_drop:N \g__nulab_gel_pic_box
-    \tl_if_blank:nF {#1} { \caption {#1} }
+    \tl_if_blank:nF {#1} { \Lab@plotcaptionsetup \caption {#1} }
   }
 \cs_new_protected:Npn \__nulab_gel_full:n #1
   {
@@ -1067,7 +1088,7 @@
   \ifstrequal{#1}{none}{%
     \begin{center}
     #2
-    \captionof{figure}{#3}
+    \Lab@inlineplotcaption{#3}
     \end{center}
   }{%
     \ifstrequal{#1}{H}{%
@@ -1546,7 +1567,7 @@
     \ifLab@barecaptions
       % A saved page activates its bare caption only when it ships.
     \else
-      \captionof{figure}{#2}%
+      \Lab@inlineplotcaption{#2}%
     \fi
   \else
     \par\vskip\LabCaptionSkip

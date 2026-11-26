@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.9 (2026-11-26)
+
+- Default numbered plot captions to centered footnote-size italics with a
+  period after the figure number. Set their caption options with `caption style`
+  and the space above and below with `captionskip` in `\irspecsetup`.
+
 ## 0.4.8 (2026-11-26)
 
 - Remove the retired TeX fallback from the source tree and wheel. The
