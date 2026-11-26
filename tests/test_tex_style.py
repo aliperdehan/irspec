@@ -104,6 +104,37 @@ class StyleCompile(unittest.TestCase):
 ''', encoding='utf-8')
             self.build(folder)
 
+    def test_standalone_plot_colors_and_legacy_overlay(self):
+        presets = r'''\usepackage{xcolor}
+\definecolor{irspecred}{HTML}{123456}
+\definecolor{nuirred}{HTML}{654321}
+\definecolor{nugold}{HTML}{112233}
+'''
+        for preamble, red, legacy_red, legacy_gold in (
+            ('', 'B03A2E', 'B03A2E', 'E0B154'),
+            (presets, '123456', '654321', '112233'),
+        ):
+            with self.subTest(predefined=bool(preamble)), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                shutil.copyfile(STYLE, folder / STYLE.name)
+                write_example(folder, 'overlay', preamble + r'\def\LabPlotCacheDir{cache/}')
+                tex = folder / 'figure.tex'
+                checks = r'''\newcommand{\CheckColor}[2]{%
+  \extractcolorspec{#1}{\PlotColorSpec}%
+  \expandafter\convertcolorspec\PlotColorSpec{HTML}\PlotColorHex
+  \ifdefstring{\PlotColorHex}{#2}{}{\PackageError{test}{Wrong color #1}{}}}
+'''
+                for name, value in (('irspecred', red), ('irspecgold', 'E0B154'),
+                                    ('nuirred', legacy_red), ('nugold', legacy_gold)):
+                    checks += rf'\CheckColor{{{name}}}{{{value}}}' + '\n'
+                tex.write_text(tex.read_text(encoding='utf-8').replace(
+                    r'\begin{document}', checks + r'\begin{document}').replace(
+                    r'{trace.csv}{ymin=20}{1700/38}',
+                    r'{trace.csv}{ymin=20,trace color=nuirred}{1700/38}'), encoding='utf-8')
+                self.build(folder)
+                request = (folder / 'figure.plotreq').read_text(encoding='utf-8')
+                self.assertRegex(request, r'\\def\s*\\Lab@tracecolor\s*\{irspecred\}')
+
     def test_standalone_plot_kinds(self):
         pdftotext = shutil.which('pdftotext')
         for name in CASES:

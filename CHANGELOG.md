@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.6 (2026-11-26)
+
+- Name the default TeX trace colour `irspecred` and the gold `irspecgold`.
+  The legacy names `nuirred` and `nugold` remain available and respect
+  any definitions already in effect.
+
 ## 0.4.5 (2026-11-26)
 
 - Load TikZ's `positioning` library so standalone plots can use relative

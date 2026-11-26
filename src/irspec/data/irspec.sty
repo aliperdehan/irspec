@@ -18,9 +18,11 @@
 \define@key{irspecsetup}{furniture}{}
 \newcommand{\irspecbeforefloat}{\par}
 
-\providecolor{nuirred}{HTML}{B03A2E}
-\providecolor{nugold}{HTML}{E0B154}
-\newcommand{\Lab@tracecolor}{nuirred}
+\providecolor{irspecred}{HTML}{B03A2E}
+\providecolor{irspecgold}{HTML}{E0B154}
+\providecolor{nuirred}{named}{irspecred}
+\providecolor{nugold}{named}{irspecgold}
+\newcommand{\Lab@tracecolor}{irspecred}
 \define@key{irspecsetup}{trace color}{\def\Lab@tracecolor{#1}}
 
 \newlength{\LabCaptionSkip}
@@ -691,7 +693,7 @@
   {
     kind      .tl_set:N = \l__nulab_plot_kind_tl ,
     technique .tl_set:N = \l__nulab_plot_kind_tl ,
-    % v1.25.0: colours. `trace color` is the line (default nuirred),
+    % v1.25.0: colours. `trace color` is the line (default irspecred),
     % `label color` the peak labels and their ticks (default: unchanged);
     % `overlay colors` the palette an overlay hands out, one entry per
     % trace in call order (default black and the package trace colour).
@@ -930,7 +932,7 @@
 \msg_new:nnn { irspec } { overlay-palette-short }
   { An ~ overlay ~ has ~ more ~ traces ~ than ~ `overlay ~ colors' ~ entries; ~
     the ~ colours ~ repeat. ~ Give ~ a ~ longer ~ list, ~ e.g. ~
-    overlay ~ colors={black,nuirred,nugold}, ~ or ~ `trace ~ color=' ~ per ~ panel. }
+    overlay ~ colors={black,irspecred,irspecgold}, ~ or ~ `trace ~ color=' ~ per ~ panel. }
 \ExplSyntaxOff
 
 % Internal: the tikzpicture/axis body of a single plot, shared by every
