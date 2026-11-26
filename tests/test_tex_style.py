@@ -89,6 +89,21 @@ class StyleCompile(unittest.TestCase):
         self.assertNotIn('nulabreport.sty', loaded)
         self.assertNotIn('irspec-ir.sty', loaded)
 
+    def test_standalone_tikz_positioning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            shutil.copyfile(STYLE, folder / STYLE.name)
+            (folder / 'figure.tex').write_text(r'''\documentclass{article}
+\usepackage{irspec}
+\begin{document}
+\begin{tikzpicture}
+  \node (anchor) {Trace};
+  \node[below=of anchor] {Annotation};
+\end{tikzpicture}
+\end{document}
+''', encoding='utf-8')
+            self.build(folder)
+
     def test_standalone_plot_kinds(self):
         pdftotext = shutil.which('pdftotext')
         for name in CASES:

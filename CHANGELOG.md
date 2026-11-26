@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.5 (2026-11-26)
+
+- Load TikZ's `positioning` library so standalone plots can use relative
+  node placement in annotations.
+
 ## 0.4.4 (2026-11-26)
 
 - Report managed TeX links that shadow a newer style and clear stale link
