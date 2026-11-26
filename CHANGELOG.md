@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.10 (2026-11-26)
+
+- Remove the extra centered-list padding around `[none]` plots with
+  numbered captions.
+
 ## 0.4.9 (2026-11-26)
 
 - Default numbered plot captions to centered footnote-size italics with a

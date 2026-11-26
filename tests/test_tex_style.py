@@ -163,6 +163,38 @@ class StyleCompile(unittest.TestCase):
     singlelinecheck=false}}''',
         )
 
+    def test_numbered_none_plot_spacing_is_local(self):
+        before = r'\noindent Before the plot.\par' + '\n'
+        after = r'''
+\noindent After the plot.\par
+\begin{center}
+Ordinary centered text.
+\end{center}
+\noindent Before the bare plot.\par
+\irspecsetup{captions=bare}
+'''
+        tail = '\n' + r'\noindent After the bare plot.\par'
+        plot = r'\irspectrum[][none]{unused.csv}{Intensity}{}{\ExampleCaption}'
+        self.assert_caption_pages_match(
+            before + plot + after + plot + tail,
+            before + r'''\begingroup
+\setlength{\topsep}{0pt}
+\setlength{\partopsep}{0pt}
+\setlength{\parsep}{0pt}
+\begin{center}
+  \ExamplePlot
+  \setcaptiontype*{figure}
+  \captionsetup{font={footnotesize,it},labelsep=period,justification=centering,
+    skip=0.3\baselineskip,belowskip=0.3\baselineskip}
+  \caption{\ExampleCaption}
+\end{center}
+\endgroup''' + after + r'''\begin{center}
+  \ExamplePlot
+  \captionof{figure}{\ExampleCaption}
+\end{center}''' + tail,
+            'A caption at the call site.',
+        )
+
     def test_standalone_tikz_positioning(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

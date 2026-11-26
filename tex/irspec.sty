@@ -1086,6 +1086,13 @@
   \fi}
 \newcommand{\Lab@placeplot}[3]{%
   \ifstrequal{#1}{none}{%
+    % Use the caption skip without extra padding from the center list.
+    \ifLab@barecaptions\else
+      \AddToHookNext{env/center/begin}{%
+        \setlength{\topsep}{0pt}%
+        \setlength{\partopsep}{0pt}%
+        \setlength{\parsep}{0pt}}%
+    \fi
     \begin{center}
     #2
     \Lab@inlineplotcaption{#3}

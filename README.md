@@ -561,6 +561,10 @@ options in `\irspecsetup{caption style={font=small,labelsep=colon}}` to change
 the style. Set the space above and below the caption with `captionskip`, which
 defaults to `0.3\baselineskip`. These settings apply to irspec figures.
 
+Use `[none]` to place a plot at the call site with ordinary page breaking.
+For numbered captions this uses the caption skip and removes the extra
+vertical spacing from the plot's centered block.
+
 `\irspecbeforefloat` runs before plots requested with `[H]` and full-width
 gels are placed in the text flow. LaTeX's page builder places `[t]` floats,
 so spacing at the call site does not set the space above the float.
