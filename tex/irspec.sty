@@ -16,6 +16,9 @@
 \newcommand{\irspecsetup}[1]{\setkeys{irspecsetup}{#1}}
 % Accepted for plot handouts, which have no report furniture.
 \define@key{irspecsetup}{furniture}{}
+% \irspecbeforefloat runs for [H] plots and full-width gels in the text flow.
+% The page builder places [t] floats, so spacing at the call site does not
+% set the space above the float.
 \newcommand{\irspecbeforefloat}{\par}
 
 \providecolor{irspecred}{HTML}{B03A2E}

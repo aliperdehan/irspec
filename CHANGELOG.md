@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.7 (2026-11-26)
+
+- Explain that `\irspecbeforefloat` runs for `[H]` plots and full-width
+  gels in the text flow. The page builder places `[t]` floats and determines
+  their spacing.
+
 ## 0.4.6 (2026-11-26)
 
 - Name the default TeX trace colour `irspecred` and the gold `irspecgold`.

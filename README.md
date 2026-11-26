@@ -555,6 +555,10 @@ gold (`#E0B154`), pass `trace color=irspecgold`. Existing documents can
 still use `nuirred` and `nugold`. The package supplies these as aliases when
 the names are free and respects existing colour definitions.
 
+`\irspecbeforefloat` runs before plots requested with `[H]` and full-width
+gels are placed in the text flow. LaTeX's page builder places `[t]` floats,
+so spacing at the call site does not set the space above the float.
+
 ## The other commands
 
 `session` is what most people want; the others are its steps, for when one step is
