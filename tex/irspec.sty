@@ -32,128 +32,128 @@
 \providecolor{irspecgold}{HTML}{E0B154}
 \providecolor{nuirred}{named}{irspecred}
 \providecolor{nugold}{named}{irspecgold}
-\newcommand{\Lab@tracecolor}{irspecred}
+\newcommand{\irspec@tracecolor}{irspecred}
 
 \newlength{\LabCaptionSkip}
 \setlength{\LabCaptionSkip}{0.3\baselineskip}
-\newlength{\Lab@captionabove}
-\newlength{\Lab@captionbelow}
-\let\Lab@captionaboveskip\LabCaptionSkip
-\let\Lab@captionbelowskip\LabCaptionSkip
-\newcommand{\Lab@plotcaptionskip}{%
-  \captionsetup{skip=\Lab@captionaboveskip,belowskip=\Lab@captionbelowskip}}
-\newcommand{\Lab@barecaptionsetup}{}
-\newcommand{\Lab@setcaptionskip}[1]{%
+\newlength{\irspec@captionabove}
+\newlength{\irspec@captionbelow}
+\let\irspec@captionaboveskip\LabCaptionSkip
+\let\irspec@captionbelowskip\LabCaptionSkip
+\newcommand{\irspec@plotcaptionskip}{%
+  \captionsetup{skip=\irspec@captionaboveskip,belowskip=\irspec@captionbelowskip}}
+\newcommand{\irspec@barecaptionsetup}{}
+\newcommand{\irspec@setcaptionskip}[1]{%
   \setlength{\LabCaptionSkip}{#1}%
-  \let\Lab@captionaboveskip\LabCaptionSkip
-  \let\Lab@captionbelowskip\LabCaptionSkip
-  \def\Lab@barecaptionsetup{%
+  \let\irspec@captionaboveskip\LabCaptionSkip
+  \let\irspec@captionbelowskip\LabCaptionSkip
+  \def\irspec@barecaptionsetup{%
     \captionsetup{skip=\LabCaptionSkip,belowskip=\LabCaptionSkip}}}
 
 % Numbered captions use the document's font family.
-\newcommand{\Lab@captionlook}[4]{%
-  \def\Lab@captionsize{#1}%
-  \def\Lab@captionshape{#2}%
-  \def\Lab@captionseparator{#3}%
-  \def\Lab@captionjustification{#4}}
-\newcommand{\Lab@reportcaptionlook}{\Lab@captionlook{footnotesize}{it}{period}{centering}}
-\Lab@reportcaptionlook
-\newcommand{\Lab@captionerror}[3]{%
+\newcommand{\irspec@captionlook}[4]{%
+  \def\irspec@captionsize{#1}%
+  \def\irspec@captionshape{#2}%
+  \def\irspec@captionseparator{#3}%
+  \def\irspec@captionjustification{#4}}
+\newcommand{\irspec@reportcaptionlook}{\irspec@captionlook{footnotesize}{it}{period}{centering}}
+\irspec@reportcaptionlook
+\newcommand{\irspec@captionerror}[3]{%
   \PackageError{irspec}{Invalid `#1' value `#2'.\MessageBreak Choose #3}%
     {See the numbered caption options in the irspec documentation.}}
 % Use caption's declarations so custom separators and justifications work too.
-\newcommand{\Lab@captiondecl}[5]{%
-  \caption@ifdecl{#2}{#3}{\def#4{#3}}{\Lab@captionerror{#1}{#3}{#5}}}
+\newcommand{\irspec@captiondecl}[5]{%
+  \caption@ifdecl{#2}{#3}{\def#4{#3}}{\irspec@captionerror{#1}{#3}{#5}}}
 
 % Bare captions are centred at the foot of the page at shipout.
-\newif\ifLab@barecaptions \Lab@barecaptionsfalse
+\newif\ifirspec@barecaptions \irspec@barecaptionsfalse
 \ExplSyntaxOn
-\newcommand{\Lab@captionchoice}[4]
+\newcommand{\irspec@captionchoice}[4]
   {
     \clist_if_in:nnTF {#3} {#2}
       { \def#4{#2} }
-      { \Lab@captionerror{#1}{#2}{\clist_use:nn {#3} {,~}} }
+      { \irspec@captionerror{#1}{#2}{\clist_use:nn {#3} {,~}} }
   }
 \DeclareKeys[irspecsetup]{
   % Accepted for plot handouts, which have no report furniture.
   furniture.code = {},
-  trace~color.code = { \def\Lab@tracecolor{#1} },
-  captions.code = { \ifstrequal{#1}{bare}{\Lab@barecaptionstrue}{\Lab@barecaptionsfalse} },
-  captionskip.code = { \Lab@setcaptionskip{#1} },
+  trace~color.code = { \def\irspec@tracecolor{#1} },
+  captions.code = { \ifstrequal{#1}{bare}{\irspec@barecaptionstrue}{\irspec@barecaptionsfalse} },
+  captionskip.code = { \irspec@setcaptionskip{#1} },
   caption~above~skip.code = {
-    \setlength{\Lab@captionabove}{#1}
-    \let\Lab@captionaboveskip\Lab@captionabove
+    \setlength{\irspec@captionabove}{#1}
+    \let\irspec@captionaboveskip\irspec@captionabove
   },
   caption~below~skip.code = {
-    \setlength{\Lab@captionbelow}{#1}
-    \let\Lab@captionbelowskip\Lab@captionbelow
+    \setlength{\irspec@captionbelow}{#1}
+    \let\irspec@captionbelowskip\irspec@captionbelow
   },
-  caption~style.code = { \captionsetup*[Lab@plotcaption]{#1} },
+  caption~style.code = { \captionsetup*[irspec@plotcaption]{#1} },
   caption~size.code = {
-    \Lab@captionchoice{caption~size}{#1}
+    \irspec@captionchoice{caption~size}{#1}
       {tiny,scriptsize,footnotesize,small,normalsize,large,Large,LARGE,huge,Huge,smaller,larger,none}
-      \Lab@captionsize
+      \irspec@captionsize
   },
-  caption~shape.code = { \Lab@captionchoice{caption~shape}{#1}{it,up,sl,sc}\Lab@captionshape },
+  caption~shape.code = { \irspec@captionchoice{caption~shape}{#1}{it,up,sl,sc}\irspec@captionshape },
   caption~label~separator.code = {
-    \Lab@captiondecl{caption~label~separator}{labelseparator}{#1}\Lab@captionseparator
+    \irspec@captiondecl{caption~label~separator}{labelseparator}{#1}\irspec@captionseparator
       {a~caption~labelsep~such~as~period,~colon,~space~or~none}
   },
   caption~justification.code = {
-    \Lab@captiondecl{caption~justification}{justification}{#1}\Lab@captionjustification
+    \irspec@captiondecl{caption~justification}{justification}{#1}\irspec@captionjustification
       {a~caption~justification~such~as~centering,~justified~or~raggedright}
   },
   caption~look.code = {
     \str_case:nnF {#1} {
-      {report}{\Lab@reportcaptionlook}
-      {plain}{\Lab@captionlook{normalsize}{up}{colon}{centering}}
-    }{\Lab@captionerror{caption~look}{#1}{report~or~plain}}
+      {report}{\irspec@reportcaptionlook}
+      {plain}{\irspec@captionlook{normalsize}{up}{colon}{centering}}
+    }{\irspec@captionerror{caption~look}{#1}{report~or~plain}}
   }
 }
 \ExplSyntaxOff
 \ProcessKeyOptions[irspecsetup]
 
 % Physical landscape pages with the original margins.
-\newlength{\LabPortraitW}\newlength{\LabPortraitH}
-\newlength{\LabHMargins}\newlength{\LabVMargins}
-\newlength{\LabSaveTW}\newlength{\LabSaveTH}
+\newlength{\irspec@PortraitW}\newlength{\irspec@PortraitH}
+\newlength{\irspec@HMargins}\newlength{\irspec@VMargins}
+\newlength{\irspec@SaveTW}\newlength{\irspec@SaveTH}
 \AtBeginDocument{%
-  \setlength{\LabPortraitW}{\paperwidth}%
-  \setlength{\LabPortraitH}{\paperheight}%
+  \setlength{\irspec@PortraitW}{\paperwidth}%
+  \setlength{\irspec@PortraitH}{\paperheight}%
 }
 \newenvironment{landscape}{%
   \clearpage
-  \setlength{\LabHMargins}{\dimexpr\paperwidth-\textwidth\relax}%
-  \setlength{\LabVMargins}{\dimexpr\paperheight-\textheight\relax}%
-  \setlength{\LabSaveTW}{\textwidth}%
-  \setlength{\LabSaveTH}{\textheight}%
+  \setlength{\irspec@HMargins}{\dimexpr\paperwidth-\textwidth\relax}%
+  \setlength{\irspec@VMargins}{\dimexpr\paperheight-\textheight\relax}%
+  \setlength{\irspec@SaveTW}{\textwidth}%
+  \setlength{\irspec@SaveTH}{\textheight}%
   \ifluatex
-    \pagewidth=\LabPortraitH \pageheight=\LabPortraitW
+    \pagewidth=\irspec@PortraitH \pageheight=\irspec@PortraitW
   \else
-    \pdfpagewidth=\LabPortraitH \pdfpageheight=\LabPortraitW
+    \pdfpagewidth=\irspec@PortraitH \pdfpageheight=\irspec@PortraitW
   \fi
-  \setlength{\paperwidth}{\LabPortraitH}%
-  \setlength{\paperheight}{\LabPortraitW}%
-  \setlength{\textwidth}{\dimexpr\LabPortraitH-\LabHMargins\relax}%
+  \setlength{\paperwidth}{\irspec@PortraitH}%
+  \setlength{\paperheight}{\irspec@PortraitW}%
+  \setlength{\textwidth}{\dimexpr\irspec@PortraitH-\irspec@HMargins\relax}%
   \setlength{\linewidth}{\textwidth}%
   \setlength{\columnwidth}{\textwidth}%
   \setlength{\hsize}{\textwidth}%
-  \setlength{\textheight}{\dimexpr\LabPortraitW-\LabVMargins\relax}%
+  \setlength{\textheight}{\dimexpr\irspec@PortraitW-\irspec@VMargins\relax}%
   \setlength{\vsize}{\textheight}%
 }{%
   \clearpage
   \ifluatex
-    \pagewidth=\LabPortraitW \pageheight=\LabPortraitH
+    \pagewidth=\irspec@PortraitW \pageheight=\irspec@PortraitH
   \else
-    \pdfpagewidth=\LabPortraitW \pdfpageheight=\LabPortraitH
+    \pdfpagewidth=\irspec@PortraitW \pdfpageheight=\irspec@PortraitH
   \fi
-  \setlength{\paperwidth}{\LabPortraitW}%
-  \setlength{\paperheight}{\LabPortraitH}%
-  \setlength{\textwidth}{\LabSaveTW}%
+  \setlength{\paperwidth}{\irspec@PortraitW}%
+  \setlength{\paperheight}{\irspec@PortraitH}%
+  \setlength{\textwidth}{\irspec@SaveTW}%
   \setlength{\linewidth}{\textwidth}%
   \setlength{\columnwidth}{\textwidth}%
   \setlength{\hsize}{\textwidth}%
-  \setlength{\textheight}{\LabSaveTH}%
+  \setlength{\textheight}{\irspec@SaveTH}%
   \setlength{\vsize}{\textheight}%
   % IMPORTANT: floats inside this environment must use [H] (float package),
   % never [p]/[t]/[!ht]. A deferred float is laid out whenever the page builder
@@ -161,46 +161,46 @@
   % restored — the figure then lands on the wide page at the narrow width.
 }
 
-\newcommand{\Lab@plotcaptionsetup}{%
-  \ifLab@barecaptions
+\newcommand{\irspec@plotcaptionsetup}{%
+  \ifirspec@barecaptions
     % Gels and [none] plots still use their existing captions in bare mode.
-    \Lab@barecaptionsetup
+    \irspec@barecaptionsetup
   \else
-    \Lab@plotcaptionskip
+    \irspec@plotcaptionskip
     % caption automatically centres short captions with singlelinecheck enabled.
-    \ifdefstring{\Lab@captionjustification}{centering}%
-      {\def\Lab@captionsingleline{true}}{\def\Lab@captionsingleline{false}}%
-    \expanded{\noexpand\captionsetup{font={\Lab@captionsize,\Lab@captionshape},%
-      labelfont={},labelsep=\Lab@captionseparator,justification=\Lab@captionjustification,%
-      singlelinecheck=\Lab@captionsingleline}}%
-    \captionsetup{options=Lab@plotcaption}%
+    \ifdefstring{\irspec@captionjustification}{centering}%
+      {\def\irspec@captionsingleline{true}}{\def\irspec@captionsingleline{false}}%
+    \expanded{\noexpand\captionsetup{font={\irspec@captionsize,\irspec@captionshape},%
+      labelfont={},labelsep=\irspec@captionseparator,justification=\irspec@captionjustification,%
+      singlelinecheck=\irspec@captionsingleline}}%
+    \captionsetup{options=irspec@plotcaption}%
   \fi}
-\newcommand{\Lab@inlineplotcaption}[1]{%
+\newcommand{\irspec@inlineplotcaption}[1]{%
   \setcaptiontype*{figure}% as in \captionof{figure}
-  \Lab@plotcaptionsetup
+  \irspec@plotcaptionsetup
   \caption{#1}}
 
-\newcommand{\Lab@barefootertext}{}
+\newcommand{\irspec@barefootertext}{}
 \newlength{\LabBareFooterGap}
 % The caption bottom was measured 0.350in above the page edge at 300 dpi.
 \setlength{\LabBareFooterGap}{0.350in}
-\newsavebox{\Lab@barefooterbox}
+\newsavebox{\irspec@barefooterbox}
 \AddToShipoutPictureFG{%
-  \expandafter\ifblank\expandafter{\Lab@barefootertext}{}{%
-    \sbox{\Lab@barefooterbox}{\footnotesize\itshape\Lab@barefootertext}%
+  \expandafter\ifblank\expandafter{\irspec@barefootertext}{}{%
+    \sbox{\irspec@barefooterbox}{\footnotesize\itshape\irspec@barefootertext}%
     \AtPageLowerLeft{%
       \makebox[\paperwidth][c]{%
-        \raisebox{\dimexpr\LabBareFooterGap+\dp\Lab@barefooterbox\relax}[0pt][0pt]{%
-          \usebox{\Lab@barefooterbox}}}}%
-    \gdef\Lab@barefootertext{}%
+        \raisebox{\dimexpr\LabBareFooterGap+\dp\irspec@barefooterbox\relax}[0pt][0pt]{%
+          \usebox{\irspec@barefooterbox}}}}%
+    \gdef\irspec@barefootertext{}%
   }%
 }
 
-\newcommand{\Lab@figcaption}[1]{%
-  \ifLab@barecaptions
-    \gdef\Lab@barefootertext{#1}%
+\newcommand{\irspec@figcaption}[1]{%
+  \ifirspec@barecaptions
+    \gdef\irspec@barefootertext{#1}%
   \else
-    \Lab@plotcaptionsetup
+    \irspec@plotcaptionsetup
     \caption{#1}%
   \fi}
 
@@ -209,186 +209,186 @@
 % The picture is boxed before running the placement hook, which takes the
 % place key and the figure contents (the picture and optional caption).
 \ExplSyntaxOn
-\ior_new:N \g__nulab_gel_ior
-\box_new:N \g__nulab_gel_pic_box
-\box_new:N \l__nulab_gel_img_box
-\tl_new:N \g__nulab_gel_place_tl
-\tl_new:N \l__nulab_gel_draw_tl
-\tl_new:N \l__nulab_gel_kind_tl
-\tl_new:N \l__nulab_gel_x_tl
-\tl_new:N \l__nulab_gel_y_tl
-\tl_new:N \l__nulab_gel_text_tl
-\seq_new:N \l__nulab_gel_row_seq
-\str_new:N \l__nulab_gel_dir_str
-\str_new:N \l__nulab_gel_base_str
-\str_new:N \l__nulab_gel_ext_str
-\dim_new:N \l__nulab_gel_w_dim
-\dim_new:N \l__nulab_gel_h_dim
-\dim_new:N \l__nulab_gel_sep_dim
-\dim_new:N \l__nulab_gel_lastl_dim
-\dim_new:N \l__nulab_gel_lastr_dim
-\dim_new:N \l__nulab_gel_y_dim
-\dim_new:N \l__nulab_gel_ylab_dim
-\bool_new:N \l__nulab_gel_markl_bool
-\bool_new:N \l__nulab_gel_markr_bool
-\keys_define:nn { nulabreport / gelfigure }
+\ior_new:N \g__irspec_gel_ior
+\box_new:N \g__irspec_gel_pic_box
+\box_new:N \l__irspec_gel_img_box
+\tl_new:N \g__irspec_gel_place_tl
+\tl_new:N \l__irspec_gel_draw_tl
+\tl_new:N \l__irspec_gel_kind_tl
+\tl_new:N \l__irspec_gel_x_tl
+\tl_new:N \l__irspec_gel_y_tl
+\tl_new:N \l__irspec_gel_text_tl
+\seq_new:N \l__irspec_gel_row_seq
+\str_new:N \l__irspec_gel_dir_str
+\str_new:N \l__irspec_gel_base_str
+\str_new:N \l__irspec_gel_ext_str
+\dim_new:N \l__irspec_gel_w_dim
+\dim_new:N \l__irspec_gel_h_dim
+\dim_new:N \l__irspec_gel_sep_dim
+\dim_new:N \l__irspec_gel_lastl_dim
+\dim_new:N \l__irspec_gel_lastr_dim
+\dim_new:N \l__irspec_gel_y_dim
+\dim_new:N \l__irspec_gel_ylab_dim
+\bool_new:N \l__irspec_gel_markl_bool
+\bool_new:N \l__irspec_gel_markr_bool
+\keys_define:nn { irspec / gelfigure }
   {
-    width  .tl_set:N  = \l__nulab_gel_width_tl ,
+    width  .tl_set:N  = \l__irspec_gel_width_tl ,
     width  .initial:n = 0.4\linewidth ,
-    labels .tl_set:N  = \l__nulab_gel_labels_tl ,
+    labels .tl_set:N  = \l__irspec_gel_labels_tl ,
     labels .initial:n = ,
-    place  .tl_set:N  = \l__nulab_gel_place_tl ,
+    place  .tl_set:N  = \l__irspec_gel_place_tl ,
     place  .initial:n = r ,
-    unit   .tl_set:N  = \l__nulab_gel_unit_tl ,
+    unit   .tl_set:N  = \l__irspec_gel_unit_tl ,
     unit   .initial:n = kDa ,
-    font   .tl_set:N  = \l__nulab_gel_font_tl ,
+    font   .tl_set:N  = \l__irspec_gel_font_tl ,
     font   .initial:n = \footnotesize ,
-    tick   .dim_set:N = \l__nulab_gel_tick_dim ,
+    tick   .dim_set:N = \l__irspec_gel_tick_dim ,
     tick   .initial:n = 3pt ,
-    leader .dim_set:N = \l__nulab_gel_leader_dim ,
+    leader .dim_set:N = \l__irspec_gel_leader_dim ,
     leader .initial:n = 5pt ,
   }
 % x and y of the current row, in pt from the image's bottom-left corner (TikZ's
 % y runs up, the file's y runs down)
-\cs_new:Npn \__nulab_gel_x: { \fp_eval:n { (\l__nulab_gel_x_tl) * \dim_to_fp:n { \l__nulab_gel_w_dim } } pt }
-\cs_new:Npn \__nulab_gel_y: { \fp_eval:n { (1 - (\l__nulab_gel_y_tl)) * \dim_to_fp:n { \l__nulab_gel_h_dim } } pt }
-\cs_new_protected:Npn \__nulab_gel_row:n #1
+\cs_new:Npn \__irspec_gel_x: { \fp_eval:n { (\l__irspec_gel_x_tl) * \dim_to_fp:n { \l__irspec_gel_w_dim } } pt }
+\cs_new:Npn \__irspec_gel_y: { \fp_eval:n { (1 - (\l__irspec_gel_y_tl)) * \dim_to_fp:n { \l__irspec_gel_h_dim } } pt }
+\cs_new_protected:Npn \__irspec_gel_row:n #1
   {
-    \seq_set_split:Nnn \l__nulab_gel_row_seq { , } {#1}
-    \int_compare:nNnT { \seq_count:N \l__nulab_gel_row_seq } > { 3 }
+    \seq_set_split:Nnn \l__irspec_gel_row_seq { , } {#1}
+    \int_compare:nNnT { \seq_count:N \l__irspec_gel_row_seq } > { 3 }
       {
-        \tl_set:Nx \l__nulab_gel_kind_tl { \seq_item:Nn \l__nulab_gel_row_seq { 1 } }
-        \tl_set:Nx \l__nulab_gel_x_tl    { \seq_item:Nn \l__nulab_gel_row_seq { 2 } }
-        \tl_set:Nx \l__nulab_gel_y_tl    { \seq_item:Nn \l__nulab_gel_row_seq { 3 } }
-        \tl_set:Nx \l__nulab_gel_text_tl { \seq_item:Nn \l__nulab_gel_row_seq { 4 } }
-        \str_if_eq:VnT \l__nulab_gel_kind_tl { lane }  { \__nulab_gel_lane: }
-        \str_if_eq:VnT \l__nulab_gel_kind_tl { mark }  { \__nulab_gel_mark: }
-        \str_if_eq:VnT \l__nulab_gel_kind_tl { arrow } { \__nulab_gel_arrow: }
+        \tl_set:Nx \l__irspec_gel_kind_tl { \seq_item:Nn \l__irspec_gel_row_seq { 1 } }
+        \tl_set:Nx \l__irspec_gel_x_tl    { \seq_item:Nn \l__irspec_gel_row_seq { 2 } }
+        \tl_set:Nx \l__irspec_gel_y_tl    { \seq_item:Nn \l__irspec_gel_row_seq { 3 } }
+        \tl_set:Nx \l__irspec_gel_text_tl { \seq_item:Nn \l__irspec_gel_row_seq { 4 } }
+        \str_if_eq:VnT \l__irspec_gel_kind_tl { lane }  { \__irspec_gel_lane: }
+        \str_if_eq:VnT \l__irspec_gel_kind_tl { mark }  { \__irspec_gel_mark: }
+        \str_if_eq:VnT \l__irspec_gel_kind_tl { arrow } { \__irspec_gel_arrow: }
       }
   }
-\cs_new_protected:Npn \__nulab_gel_lane:
+\cs_new_protected:Npn \__irspec_gel_lane:
   {
-    \tl_put_right:Nx \l__nulab_gel_draw_tl
+    \tl_put_right:Nx \l__irspec_gel_draw_tl
       {
         \exp_not:N \node [ anchor = south , inner~sep = 1.5pt ]
-          at ( \__nulab_gel_x: , \dim_use:N \l__nulab_gel_h_dim ) { \exp_not:V \l__nulab_gel_text_tl } ;
+          at ( \__irspec_gel_x: , \dim_use:N \l__irspec_gel_h_dim ) { \exp_not:V \l__irspec_gel_text_tl } ;
       }
   }
 % #1 l or r, #2 its last-label dim, #3 -1 (left) or 1 (right), #4 the x of the
 % image edge, #5 the label's anchor
-\cs_new_protected:Npn \__nulab_gel_mark_side:nNnnn #1#2#3#4#5
+\cs_new_protected:Npn \__irspec_gel_mark_side:nNnnn #1#2#3#4#5
   {
-    \dim_set:Nn \l__nulab_gel_y_dim { \__nulab_gel_y: }
-    \dim_set:Nn \l__nulab_gel_ylab_dim
-      { \dim_min:nn { \l__nulab_gel_y_dim } { #2 - \l__nulab_gel_sep_dim } }
-    \dim_set_eq:NN #2 \l__nulab_gel_ylab_dim
-    \tl_put_right:Nx \l__nulab_gel_draw_tl
+    \dim_set:Nn \l__irspec_gel_y_dim { \__irspec_gel_y: }
+    \dim_set:Nn \l__irspec_gel_ylab_dim
+      { \dim_min:nn { \l__irspec_gel_y_dim } { #2 - \l__irspec_gel_sep_dim } }
+    \dim_set_eq:NN #2 \l__irspec_gel_ylab_dim
+    \tl_put_right:Nx \l__irspec_gel_draw_tl
       {
         \exp_not:N \draw [ line~width = 0.4pt ]
-          ( #4 , \dim_use:N \l__nulab_gel_y_dim )
-          -- ++ ( \dim_eval:n { #3 \l__nulab_gel_tick_dim } , 0pt )
-          -- ( \dim_eval:n { #4 + #3 \l__nulab_gel_tick_dim + #3 \l__nulab_gel_leader_dim } ,
-               \dim_use:N \l__nulab_gel_ylab_dim ) ;
+          ( #4 , \dim_use:N \l__irspec_gel_y_dim )
+          -- ++ ( \dim_eval:n { #3 \l__irspec_gel_tick_dim } , 0pt )
+          -- ( \dim_eval:n { #4 + #3 \l__irspec_gel_tick_dim + #3 \l__irspec_gel_leader_dim } ,
+               \dim_use:N \l__irspec_gel_ylab_dim ) ;
         \exp_not:N \node [ anchor = #5 , inner~sep = 1pt ]
-          at ( \dim_eval:n { #4 + #3 \l__nulab_gel_tick_dim + #3 \l__nulab_gel_leader_dim } ,
-               \dim_use:N \l__nulab_gel_ylab_dim ) { \exp_not:V \l__nulab_gel_text_tl } ;
+          at ( \dim_eval:n { #4 + #3 \l__irspec_gel_tick_dim + #3 \l__irspec_gel_leader_dim } ,
+               \dim_use:N \l__irspec_gel_ylab_dim ) { \exp_not:V \l__irspec_gel_text_tl } ;
       }
   }
-\cs_new_protected:Npn \__nulab_gel_mark:
+\cs_new_protected:Npn \__irspec_gel_mark:
   {
-    \fp_compare:nNnTF { \l__nulab_gel_x_tl } < { 0.5 }
+    \fp_compare:nNnTF { \l__irspec_gel_x_tl } < { 0.5 }
       {
-        \bool_set_true:N \l__nulab_gel_markl_bool
-        \__nulab_gel_mark_side:nNnnn { l } \l__nulab_gel_lastl_dim { - } { 0pt } { east }
+        \bool_set_true:N \l__irspec_gel_markl_bool
+        \__irspec_gel_mark_side:nNnnn { l } \l__irspec_gel_lastl_dim { - } { 0pt } { east }
       }
       {
-        \bool_set_true:N \l__nulab_gel_markr_bool
-        \__nulab_gel_mark_side:nNnnn { r } \l__nulab_gel_lastr_dim { } { \dim_use:N \l__nulab_gel_w_dim } { west }
+        \bool_set_true:N \l__irspec_gel_markr_bool
+        \__irspec_gel_mark_side:nNnnn { r } \l__irspec_gel_lastr_dim { } { \dim_use:N \l__irspec_gel_w_dim } { west }
       }
   }
-\cs_new_protected:Npn \__nulab_gel_arrow:
+\cs_new_protected:Npn \__irspec_gel_arrow:
   {
-    \tl_put_right:Nx \l__nulab_gel_draw_tl
+    \tl_put_right:Nx \l__irspec_gel_draw_tl
       {
         \exp_not:N \draw [ -stealth , line~width = 0.6pt ]
-          ( \dim_eval:n { \__nulab_gel_x: + 7pt } , \__nulab_gel_y: ) -- ( \__nulab_gel_x: , \__nulab_gel_y: ) ;
+          ( \dim_eval:n { \__irspec_gel_x: + 7pt } , \__irspec_gel_y: ) -- ( \__irspec_gel_x: , \__irspec_gel_y: ) ;
         \exp_not:N \node [ anchor = west , inner~sep = 1pt ]
-          at ( \dim_eval:n { \__nulab_gel_x: + 7pt } , \__nulab_gel_y: ) { \exp_not:V \l__nulab_gel_text_tl } ;
+          at ( \dim_eval:n { \__irspec_gel_x: + 7pt } , \__irspec_gel_y: ) { \exp_not:V \l__irspec_gel_text_tl } ;
       }
   }
 \NewDocumentCommand \gelfigure { O{} m m }
   {
     \group_begin:
-      \keys_set:nn { nulabreport / gelfigure } {#1}
-      \tl_if_empty:NT \l__nulab_gel_labels_tl
+      \keys_set:nn { irspec / gelfigure } {#1}
+      \tl_if_empty:NT \l__irspec_gel_labels_tl
         {
           \file_parse_full_name:nNNN {#2}
-            \l__nulab_gel_dir_str \l__nulab_gel_base_str \l__nulab_gel_ext_str
-          \tl_set:Nx \l__nulab_gel_labels_tl
+            \l__irspec_gel_dir_str \l__irspec_gel_base_str \l__irspec_gel_ext_str
+          \tl_set:Nx \l__irspec_gel_labels_tl
             {
-              \str_if_empty:NF \l__nulab_gel_dir_str { \l__nulab_gel_dir_str / }
-              \l__nulab_gel_base_str _labels.csv
+              \str_if_empty:NF \l__irspec_gel_dir_str { \l__irspec_gel_dir_str / }
+              \l__irspec_gel_base_str _labels.csv
             }
         }
-      \hbox_set:Nn \l__nulab_gel_img_box
-        { \includegraphics [ width = \l__nulab_gel_width_tl ] {#2} }
-      \dim_set:Nn \l__nulab_gel_w_dim { \box_wd:N \l__nulab_gel_img_box }
-      \dim_set:Nn \l__nulab_gel_h_dim
-        { \box_ht:N \l__nulab_gel_img_box + \box_dp:N \l__nulab_gel_img_box }
+      \hbox_set:Nn \l__irspec_gel_img_box
+        { \includegraphics [ width = \l__irspec_gel_width_tl ] {#2} }
+      \dim_set:Nn \l__irspec_gel_w_dim { \box_wd:N \l__irspec_gel_img_box }
+      \dim_set:Nn \l__irspec_gel_h_dim
+        { \box_ht:N \l__irspec_gel_img_box + \box_dp:N \l__irspec_gel_img_box }
       % one line of the label font: 1.35 times the height of a digit
-      \hbox_set:Nn \l_tmpa_box { \l__nulab_gel_font_tl 0 }
-      \dim_set:Nn \l__nulab_gel_sep_dim { 1.35 \box_ht:N \l_tmpa_box }
-      \dim_set:Nn \l__nulab_gel_lastl_dim { \l__nulab_gel_h_dim + \l__nulab_gel_sep_dim }
-      \dim_set_eq:NN \l__nulab_gel_lastr_dim \l__nulab_gel_lastl_dim
-      \tl_clear:N \l__nulab_gel_draw_tl
-      \file_if_exist:nTF { \l__nulab_gel_labels_tl }
+      \hbox_set:Nn \l_tmpa_box { \l__irspec_gel_font_tl 0 }
+      \dim_set:Nn \l__irspec_gel_sep_dim { 1.35 \box_ht:N \l_tmpa_box }
+      \dim_set:Nn \l__irspec_gel_lastl_dim { \l__irspec_gel_h_dim + \l__irspec_gel_sep_dim }
+      \dim_set_eq:NN \l__irspec_gel_lastr_dim \l__irspec_gel_lastl_dim
+      \tl_clear:N \l__irspec_gel_draw_tl
+      \file_if_exist:nTF { \l__irspec_gel_labels_tl }
         {
-          \ior_open:Nn \g__nulab_gel_ior { \l__nulab_gel_labels_tl }
-          \ior_str_map_inline:Nn \g__nulab_gel_ior { \__nulab_gel_row:n {##1} }
-          \ior_close:N \g__nulab_gel_ior
+          \ior_open:Nn \g__irspec_gel_ior { \l__irspec_gel_labels_tl }
+          \ior_str_map_inline:Nn \g__irspec_gel_ior { \__irspec_gel_row:n {##1} }
+          \ior_close:N \g__irspec_gel_ior
         }
         {
           \PackageWarning { irspec }
-            { \string\gelfigure: ~ no ~ label ~ file ~ `\l__nulab_gel_labels_tl'; ~ the ~ image ~ is ~ shown ~ bare }
+            { \string\gelfigure: ~ no ~ label ~ file ~ `\l__irspec_gel_labels_tl'; ~ the ~ image ~ is ~ shown ~ bare }
         }
-      \hbox_gset:Nn \g__nulab_gel_pic_box
+      \hbox_gset:Nn \g__irspec_gel_pic_box
         {
-          \begin{tikzpicture} [ font = \l__nulab_gel_font_tl ]
+          \begin{tikzpicture} [ font = \l__irspec_gel_font_tl ]
             \node [ anchor = south~west , inner~sep = 0pt ] at ( 0pt , 0pt )
-              { \box_use:N \l__nulab_gel_img_box } ;
-            \tl_use:N \l__nulab_gel_draw_tl
-            \tl_if_empty:NF \l__nulab_gel_unit_tl
+              { \box_use:N \l__irspec_gel_img_box } ;
+            \tl_use:N \l__irspec_gel_draw_tl
+            \tl_if_empty:NF \l__irspec_gel_unit_tl
               {
-                \bool_if:NT \l__nulab_gel_markl_bool
+                \bool_if:NT \l__irspec_gel_markl_bool
                   {
                     \node [ anchor = south~east , inner~sep = 1.5pt ]
-                      at ( \dim_eval:n { - \l__nulab_gel_tick_dim - \l__nulab_gel_leader_dim + 1pt } ,
-                           \dim_use:N \l__nulab_gel_h_dim ) { \l__nulab_gel_unit_tl } ;
+                      at ( \dim_eval:n { - \l__irspec_gel_tick_dim - \l__irspec_gel_leader_dim + 1pt } ,
+                           \dim_use:N \l__irspec_gel_h_dim ) { \l__irspec_gel_unit_tl } ;
                   }
-                \bool_if:NT \l__nulab_gel_markr_bool
+                \bool_if:NT \l__irspec_gel_markr_bool
                   {
                     \node [ anchor = south~west , inner~sep = 1.5pt ]
-                      at ( \dim_eval:n { \l__nulab_gel_w_dim + \l__nulab_gel_tick_dim
-                                         + \l__nulab_gel_leader_dim - 1pt } ,
-                           \dim_use:N \l__nulab_gel_h_dim ) { \l__nulab_gel_unit_tl } ;
+                      at ( \dim_eval:n { \l__irspec_gel_w_dim + \l__irspec_gel_tick_dim
+                                         + \l__irspec_gel_leader_dim - 1pt } ,
+                           \dim_use:N \l__irspec_gel_h_dim ) { \l__irspec_gel_unit_tl } ;
                   }
               }
           \end{tikzpicture}
         }
-      \tl_gset_eq:NN \g__nulab_gel_place_tl \l__nulab_gel_place_tl
+      \tl_gset_eq:NN \g__irspec_gel_place_tl \l__irspec_gel_place_tl
     \group_end:
-    \str_if_eq:VnTF \g__nulab_gel_place_tl { full }
+    \str_if_eq:VnTF \g__irspec_gel_place_tl { full }
       {
-        \__nulab_gel_full:n { \__nulab_gel_contents:n {#3} }
+        \__irspec_gel_full:n { \__irspec_gel_contents:n {#3} }
       }
-      { \exp_args:NV \__nulab_gel_side:nn \g__nulab_gel_place_tl {#3} }
+      { \exp_args:NV \__irspec_gel_side:nn \g__irspec_gel_place_tl {#3} }
   }
-\cs_new_protected:Npn \__nulab_gel_contents:n #1
+\cs_new_protected:Npn \__irspec_gel_contents:n #1
   {
-    \box_use_drop:N \g__nulab_gel_pic_box
-    \tl_if_blank:nF {#1} { \Lab@plotcaptionsetup \caption {#1} }
+    \box_use_drop:N \g__irspec_gel_pic_box
+    \tl_if_blank:nF {#1} { \irspec@plotcaptionsetup \caption {#1} }
   }
-\cs_new_protected:Npn \__nulab_gel_full:n #1
+\cs_new_protected:Npn \__irspec_gel_full:n #1
   {
     \irspecbeforefloat
     \begin{figure}[H]
@@ -396,9 +396,9 @@
       #1
     \end{figure}
   }
-\cs_new_protected:Npn \__nulab_gel_side:nn #1#2
-  { \irspecgelside{#1}{ \__nulab_gel_contents:n {#2} } }
-\newcommand{\irspecgelside}[2]{ \__nulab_gel_full:n {#2} }
+\cs_new_protected:Npn \__irspec_gel_side:nn #1#2
+  { \irspecgelside{#1}{ \__irspec_gel_contents:n {#2} } }
+\newcommand{\irspecgelside}[2]{ \__irspec_gel_full:n {#2} }
 \ExplSyntaxOff
 
 % Plot kinds, peak labels, placement, stacks, overlays and saved pages.
@@ -417,13 +417,13 @@
 % A short tick pointing up from the label toward the curve reads the same as
 % Spectragryph's own ticks without needing the label's exact vertical gap
 % from the trough (that gap is a free per-peak choice, made in Python).
-\newcommand{\Lab@irtickval}{3}
+\newcommand{\irspec@irtickval}{3}
 
 % Colours of the trace and its labels (v1.25.0). Three macros, set once per
-% trace by \Lab@pickcolors (below) and read by whatever draws it:
-%   \Lab@tc        the trace colour (the \addplot line)
-%   \Lab@tickcol   the leader tick of every label
-%   \Lab@labkeys   extra node keys for the label text: empty, or text=<colour>
+% trace by \irspec@pickcolors (below) and read by whatever draws it:
+%   \irspec@tc        the trace colour (the \addplot line)
+%   \irspec@tickcol   the leader tick of every label
+%   \irspec@labkeys   extra node keys for the label text: empty, or text=<colour>
 % The defaults here are what every figure drew before v1.25.0 -- a red
 % line, grey ticks, labels in the document's own text colour -- so a call that
 % names no colour renders exactly as it did (pixel-diffed, CHANGELOG v1.25.0).
@@ -435,25 +435,25 @@
 % those until \end{axis}; a macro name is then read AFTER the last trace was
 % set up, so on an overlay every trace and label came out in the LAST trace's
 % colour (found building the overlay: two traces, both red). And a macro in
-% a pgfkeys list is read as one key name, so \Lab@labkeys cannot be a
+% a pgfkeys list is read as one key name, so \irspec@labkeys cannot be a
 % bare entry either -- expanded it is the two tokens text=<colour>.
-\newcommand{\Lab@tc}{\Lab@tracecolor}
-\newcommand{\Lab@tickcol}{gray!65}
-\newcommand{\Lab@labkeys}{}
+\newcommand{\irspec@tc}{\irspec@tracecolor}
+\newcommand{\irspec@tickcol}{gray!65}
+\newcommand{\irspec@labkeys}{}
 
 % Internal: one peak label + leader tick, placed BELOW the trough.
 % #1 = x (wavenumber), #2 = label_y (the label's chosen y-position, already
 % below the trough by whatever gap avoids its neighbours)
-\newcommand{\Lab@irpeak}[2]{%
-  \expanded{\noexpand\draw[\Lab@tickcol, thin]}
-    (axis cs:#1,#2) -- (axis cs:#1,#2+\Lab@irtickval);
+\newcommand{\irspec@irpeak}[2]{%
+  \expanded{\noexpand\draw[\irspec@tickcol, thin]}
+    (axis cs:#1,#2) -- (axis cs:#1,#2+\irspec@irtickval);
   \expanded{\noexpand\node[rotate=90, anchor=east, font=\noexpand\scriptsize,
         inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1,
-        \Lab@labkeys]}
+        \irspec@labkeys]}
     at (axis cs:#1,#2) {#1};
 }
 
-% Fires \Lab@irpeak per x/label_y pair. Deliberately NOT \foreach and NOT
+% Fires \irspec@irpeak per x/label_y pair. Deliberately NOT \foreach and NOT
 % \pgfplotsforeachungrouped: both were tried and both are broken for this
 % exact job, reproduced in isolation while prototyping, not hypothetical:
 %   - plain \foreach (pgffor) opens a TeX group per iteration, which
@@ -477,18 +477,18 @@
 % Guards the empty-list case (a spectrum with nothing worth labelling):
 % without this, an empty #1 feeds the delimited scanner a bare comma before
 % it expects one and mis-splits the sentinel itself.
-\def\Lab@irpeaklist#1{%
-  \def\Lab@irpeaklist@chk{#1}%
-  \ifx\Lab@irpeaklist@chk\@empty
+\def\irspec@irpeaklist#1{%
+  \def\irspec@irpeaklist@chk{#1}%
+  \ifx\irspec@irpeaklist@chk\@empty
   \else
-    \Lab@irpeaklist@i#1,\relax/\relax,%
+    \irspec@irpeaklist@i#1,\relax/\relax,%
   \fi
 }
-\def\Lab@irpeaklist@i#1/#2,{%
+\def\irspec@irpeaklist@i#1/#2,{%
   \ifx\relax#1%
   \else
-    \Lab@irpeak{#1}{#2}%
-    \expandafter\Lab@irpeaklist@i
+    \irspec@irpeak{#1}{#2}%
+    \expandafter\irspec@irpeaklist@i
   \fi
 }
 
@@ -499,32 +499,32 @@
 % label_y, joined to the peak by a thin leader from just above apex_y. The
 % leader is what keeps a label that had to be raised clear of a neighbour
 % (a crowded cluster) attached to its own peak; for an uncrowded peak it is
-% only a short tick, the same visual as \Lab@irpeak's. Empty name: x alone.
+% only a short tick, the same visual as \irspec@irpeak's. Empty name: x alone.
 % label_y is chosen by the script that found the peak (gc_tool.py
 % integrate), never by this macro -- the same division of labour as the
 % trough labels above. Wrap a name containing a comma or slash in braces.
-\newcommand{\Lab@apexpeak}[4]{%
-  \expanded{\noexpand\draw[\Lab@tickcol, thin]}
+\newcommand{\irspec@apexpeak}[4]{%
+  \expanded{\noexpand\draw[\irspec@tickcol, thin]}
     ([yshift=1.5pt]axis cs:#1,#2) -- (axis cs:#1,#3);
   \expanded{\noexpand\node[anchor=south, font=\noexpand\scriptsize, align=center,
         inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1,
-        \Lab@labkeys]}
+        \irspec@labkeys]}
     at (axis cs:#1,#3) {\ifblank{#4}{#1}{#4\\#1}};
 }
-% Same hand-rolled ungrouped recursion as \Lab@irpeaklist, for the same
+% Same hand-rolled ungrouped recursion as \irspec@irpeaklist, for the same
 % reasons (see the comment above it) -- four fields instead of two.
-\def\Lab@apexpeaklist#1{%
-  \def\Lab@apexpeaklist@chk{#1}%
-  \ifx\Lab@apexpeaklist@chk\@empty
+\def\irspec@apexpeaklist#1{%
+  \def\irspec@apexpeaklist@chk{#1}%
+  \ifx\irspec@apexpeaklist@chk\@empty
   \else
-    \Lab@apexpeaklist@i#1,\relax/\relax/\relax/\relax,%
+    \irspec@apexpeaklist@i#1,\relax/\relax/\relax/\relax,%
   \fi
 }
-\def\Lab@apexpeaklist@i#1/#2/#3/#4,{%
+\def\irspec@apexpeaklist@i#1/#2/#3/#4,{%
   \ifx\relax#1%
   \else
-    \Lab@apexpeak{#1}{#2}{#3}{#4}%
-    \expandafter\Lab@apexpeaklist@i
+    \irspec@apexpeak{#1}{#2}{#3}{#4}%
+    \expandafter\irspec@apexpeaklist@i
   \fi
 }
 % Fanned labels (v1.28.0) -- the third label style, for NMR, where lines
@@ -541,40 +541,40 @@
 % line ("solvent" with an arrow): an arrow from (label_x, label_y) to the
 % line's top and the text upright, centred above the arrow's tail, so it
 % reads the same whichever side of the line the script put it.
-\newcommand{\Lab@fanpeak}[6]{%
+\newcommand{\irspec@fanpeak}[6]{%
   \ifblank{#3}{%
-    \expanded{\noexpand\draw[\Lab@tickcol, thin, ->]}
+    \expanded{\noexpand\draw[\irspec@tickcol, thin, ->]}
       (axis cs:#4,#5) -- ([yshift=1.5pt]axis cs:#1,#2);
     \expanded{\noexpand\node[anchor=south, font=\noexpand\scriptsize,
-          inner sep=1pt, \Lab@labkeys]}
+          inner sep=1pt, \irspec@labkeys]}
       at (axis cs:#4,#5) {\ifblank{#6}{#1}{#6}};
   }{%
-    \expanded{\noexpand\draw[\Lab@tickcol, thin]}
+    \expanded{\noexpand\draw[\irspec@tickcol, thin]}
       ([yshift=1.5pt]axis cs:#1,#2) -- (axis cs:#1,#3) -- (axis cs:#4,#5);
     \expanded{\noexpand\node[rotate=90, anchor=west, font=\noexpand\scriptsize,
-          inner sep=1pt, \Lab@labkeys]}
+          inner sep=1pt, \irspec@labkeys]}
       at (axis cs:#4,#5) {\ifblank{#6}{#1}{#6}};
   }%
 }
-% Same hand-rolled ungrouped recursion as \Lab@irpeaklist (see the comment
+% Same hand-rolled ungrouped recursion as \irspec@irpeaklist (see the comment
 % above it for why neither \foreach nor \pgfplotsforeachungrouped will do).
-\def\Lab@fanpeaklist#1{%
-  \def\Lab@fanpeaklist@chk{#1}%
-  \ifx\Lab@fanpeaklist@chk\@empty
+\def\irspec@fanpeaklist#1{%
+  \def\irspec@fanpeaklist@chk{#1}%
+  \ifx\irspec@fanpeaklist@chk\@empty
   \else
-    \Lab@fanpeaklist@i#1,\relax/\relax/\relax/\relax/\relax/\relax,%
+    \irspec@fanpeaklist@i#1,\relax/\relax/\relax/\relax/\relax/\relax,%
   \fi
 }
-\def\Lab@fanpeaklist@i#1/#2/#3/#4/#5/#6,{%
+\def\irspec@fanpeaklist@i#1/#2/#3/#4/#5/#6,{%
   \ifx\relax#1%
   \else
-    \Lab@fanpeak{#1}{#2}{#3}{#4}{#5}{#6}%
-    \expandafter\Lab@fanpeaklist@i
+    \irspec@fanpeak{#1}{#2}{#3}{#4}{#5}{#6}%
+    \expandafter\irspec@fanpeaklist@i
   \fi
 }
-\let\Lab@peaks@trough\Lab@irpeaklist
-\let\Lab@peaks@apex\Lab@apexpeaklist
-\let\Lab@peaks@fan\Lab@fanpeaklist
+\let\irspec@peaks@trough\irspec@irpeaklist
+\let\irspec@peaks@apex\irspec@apexpeaklist
+\let\irspec@peaks@fan\irspec@fanpeaklist
 
 % ---------------------------------------------------------------------------
 % A kind defines the axis defaults, CSV columns and peak-label style.
@@ -590,11 +590,11 @@
 % them, so any default is overridable per figure.
 % ---------------------------------------------------------------------------
 \newcommand{\labdefineplotkind}[5]{%
-  \pgfplotsset{nulab kind #1/.style={#5},
-               nulab kind #1 table/.style={x=#2,y=#3},
-               nulab kind #1 stack/.style={}}%
-  \expandafter\let\csname Lab@kind@#1@peaks\expandafter\endcsname
-    \csname Lab@peaks@#4\endcsname
+  \pgfplotsset{irspec kind #1/.style={#5},
+               irspec kind #1 table/.style={x=#2,y=#3},
+               irspec kind #1 stack/.style={}}%
+  \expandafter\let\csname irspec@kind@#1@peaks\expandafter\endcsname
+    \csname irspec@peaks@#4\endcsname
 }
 % IR axes and trace-minimum tracking.
 % v1.28.21: no negative y tick LABEL when the plotted data has no negative value.
@@ -604,44 +604,44 @@
 % only when the lowest y of the TRACE (not the axis limit, which is the ymin just
 % set, and not the label marks) is >= 0, so a spectrum that does dip below zero
 % keeps its negative labels. The trace minimum is recorded by a `filter point' on
-% an invisible second \addplot of the trace's data (\Lab@tracemin, only for kinds
-% that define \Lab@tracemin@<kind>) into \Lab@ir@trmin, which `nulab ir reset'
+% an invisible second \addplot of the trace's data (\irspec@tracemin, only for kinds
+% that define \irspec@tracemin@<kind>) into \irspec@ir@trmin, which `irspec ir reset'
 % empties at the start of every axis or panel; with an empty (unrecorded) minimum
 % every label is printed.
-\def\Lab@ir@trmin{}
-\newcommand{\Lab@ir@track}{%
+\def\irspec@ir@trmin{}
+\newcommand{\irspec@ir@track}{%
   \pgfmathfloatparsenumber{\pgfkeysvalueof{/data point/y}}%  fixed or float in, float out
   \pgfmathfloattofixed{\pgfmathresult}%
-  \let\Lab@ir@y\pgfmathresult
-  \ifx\Lab@ir@trmin\@empty
-    \xdef\Lab@ir@trmin{\Lab@ir@y}%
+  \let\irspec@ir@y\pgfmathresult
+  \ifx\irspec@ir@trmin\@empty
+    \xdef\irspec@ir@trmin{\irspec@ir@y}%
   \else
-    \ifdim\Lab@ir@y pt<\Lab@ir@trmin pt \xdef\Lab@ir@trmin{\Lab@ir@y}\fi
+    \ifdim\irspec@ir@y pt<\irspec@ir@trmin pt \xdef\irspec@ir@trmin{\irspec@ir@y}\fi
   \fi}
-\newif\ifLab@ir@hide
-\newcommand{\Lab@ir@yticklabel}{%
-  \Lab@ir@hidefalse
-  \ifx\Lab@ir@trmin\@empty\else
-    \ifdim\tick pt<0pt \ifdim\Lab@ir@trmin pt<0pt \else\Lab@ir@hidetrue\fi\fi
+\newif\ifirspec@ir@hide
+\newcommand{\irspec@ir@yticklabel}{%
+  \irspec@ir@hidefalse
+  \ifx\irspec@ir@trmin\@empty\else
+    \ifdim\tick pt<0pt \ifdim\irspec@ir@trmin pt<0pt \else\irspec@ir@hidetrue\fi\fi
   \fi
-  \ifLab@ir@hide\else\axisdefaultticklabel\fi}
+  \ifirspec@ir@hide\else\axisdefaultticklabel\fi}
 \labdefineplotkind{ir}{wavenumber}{intensity}{trough}{%
   x dir=reverse, xmin=650, xmax=4000,
   enlarge y limits={upper=0.08,lower=0.15},
-  nulab ir reset, yticklabel={\Lab@ir@yticklabel},
+  irspec ir reset, yticklabel={\irspec@ir@yticklabel},
   xlabel={Wavenumber / cm\textsuperscript{-1}},
   axis lines=box, tick align=outside,
   xtick={4000,3500,3000,2500,2000,1500,1000},
   minor x tick num=4,
 }
-\pgfplotsset{nulab ir reset/.code={\gdef\Lab@ir@trmin{}}}
+\pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}}}
 % The recording plot: the trace's data again, invisible, so the visible trace keeps
 % pgfplots' Lua backend (a TeX filter on it would switch that off and move its
 % anti-aliasing by a grey level). Same data, so the axis bounds are unchanged.
-\def\Lab@tracemin@ir#1{%
-  \addplot[draw=none, forget plot, filter point/.code={\Lab@ir@track}]
-    table[nulab kind ir table,col sep=comma] {#1};}
-\newcommand{\Lab@tracemin}[2]{\ifcsname Lab@tracemin@#1\endcsname\csname Lab@tracemin@#1\endcsname{#2}\fi}
+\def\irspec@tracemin@ir#1{%
+  \addplot[draw=none, forget plot, filter point/.code={\irspec@ir@track}]
+    table[irspec kind ir table,col sep=comma] {#1};}
+\newcommand{\irspec@tracemin}[2]{\ifcsname irspec@tracemin@#1\endcsname\csname irspec@tracemin@#1\endcsname{#2}\fi}
 % Extra keys for a kind when it is drawn as a stack (\labstack and
 % everything built on it), empty unless a kind sets them (v1.20.0).
 % ir: every panel's y label at ONE fixed distance from the axis line. By
@@ -655,7 +655,7 @@
 % The shift is `yshift`, not `xshift`: the label is already rotated 90
 % degrees by then, and its own y axis points away from the plot (an xshift
 % slid it along the axis instead, onto the tick labels).
-\pgfplotsset{nulab kind ir stack/.style={
+\pgfplotsset{irspec kind ir stack/.style={
   every axis y label/.append style={
     at={(rel axis cs:0,0.5)}, anchor=south,
     yshift={\pgfkeysvalueof{/pgfplots/major tick length}+0.6667em+width("100")}},
@@ -691,7 +691,7 @@
 % ms (v1.28.0): a stick mass spectrum, spectrum_digitize.py ms's CSV
 % (mz,intensity: one row per stick, relative abundance in %). The sticks are
 % the kind's own business: `ycomb` on every plot of the axis draws each row
-% as a line from 0 up to its value, so the shared drawing code (\Lab@plotbody,
+% as a line from 0 up to its value, so the shared drawing code (\irspec@plotbody,
 % the stacks) is untouched. Labels: the `apex` style, m/z alone (empty name).
 % ymin=0 fixed: a stick stands on the axis.
 \labdefineplotkind{ms}{mz}{intensity}{apex}{%
@@ -707,7 +707,7 @@
 % (shift,intensity; intensity in % of the trace's tallest point -- only
 % relative heights mean anything in a digitized NMR figure, so there is no y
 % axis, as on the spectrometer's own plots). Shift runs right to left.
-% Labels: the `fan` style (\Lab@fanpeak). clip mode=individual for the same
+% Labels: the `fan` style (\irspec@fanpeak). clip mode=individual for the same
 % reason as gc: a label near xmin/xmax must not be cut at the frame.
 \labdefineplotkind{nmr}{shift}{intensity}{fan}{%
   x dir=reverse,
@@ -734,22 +734,22 @@
 % neither set nothing is dropped; with one, the other side is open (a literal bound,
 % never put through pgfmath: 100000 overflows its fixed-point arithmetic) and the
 % margin is 10 nm.
-\def\Lab@uv@lo{}\def\Lab@uv@hi{}
-\pgfplotsset{nulab uvvis window/.code={%
-  \edef\Lab@uv@lo{\pgfkeysvalueof{/pgfplots/xmin}}%
-  \edef\Lab@uv@hi{\pgfkeysvalueof{/pgfplots/xmax}}%
-  \ifx\Lab@uv@lo\@empty\ifx\Lab@uv@hi\@empty\else\Lab@uv@restrict\fi\else\Lab@uv@restrict\fi}}
-\newcommand{\Lab@uv@restrict}{%
-  \ifx\Lab@uv@lo\@empty
-    \pgfmathsetmacro\Lab@uv@b{\Lab@uv@hi+10}\def\Lab@uv@a{-100000}%
-  \else\ifx\Lab@uv@hi\@empty
-    \pgfmathsetmacro\Lab@uv@a{\Lab@uv@lo-10}\def\Lab@uv@b{100000}%
+\def\irspec@uv@lo{}\def\irspec@uv@hi{}
+\pgfplotsset{irspec uvvis window/.code={%
+  \edef\irspec@uv@lo{\pgfkeysvalueof{/pgfplots/xmin}}%
+  \edef\irspec@uv@hi{\pgfkeysvalueof{/pgfplots/xmax}}%
+  \ifx\irspec@uv@lo\@empty\ifx\irspec@uv@hi\@empty\else\irspec@uv@restrict\fi\else\irspec@uv@restrict\fi}}
+\newcommand{\irspec@uv@restrict}{%
+  \ifx\irspec@uv@lo\@empty
+    \pgfmathsetmacro\irspec@uv@b{\irspec@uv@hi+10}\def\irspec@uv@a{-100000}%
+  \else\ifx\irspec@uv@hi\@empty
+    \pgfmathsetmacro\irspec@uv@a{\irspec@uv@lo-10}\def\irspec@uv@b{100000}%
   \else
-    \pgfmathsetmacro\Lab@uv@m{0.02*(\Lab@uv@hi-\Lab@uv@lo)}%
-    \pgfmathsetmacro\Lab@uv@a{\Lab@uv@lo-\Lab@uv@m}%
-    \pgfmathsetmacro\Lab@uv@b{\Lab@uv@hi+\Lab@uv@m}%
+    \pgfmathsetmacro\irspec@uv@m{0.02*(\irspec@uv@hi-\irspec@uv@lo)}%
+    \pgfmathsetmacro\irspec@uv@a{\irspec@uv@lo-\irspec@uv@m}%
+    \pgfmathsetmacro\irspec@uv@b{\irspec@uv@hi+\irspec@uv@m}%
   \fi\fi
-  \pgfplotsset{restrict x to domain/.expanded=\Lab@uv@a:\Lab@uv@b}}
+  \pgfplotsset{restrict x to domain/.expanded=\irspec@uv@a:\irspec@uv@b}}
 \labdefineplotkind{uvvis}{wavelength}{absorbance}{apex}{%
   xlabel={Wavelength / nm}, ylabel={Absorbance},
   axis lines=box, tick align=outside,
@@ -757,7 +757,7 @@
   enlarge y limits={upper=0.08,lower=0.04},
   minor x tick num=4,
   clip mode=individual,
-  every axis plot/.append style={nulab uvvis window},
+  every axis plot/.append style={irspec uvvis window},
 }
 % xsize / ysize (v1.28.4): a plot's width / height as a fraction of what it
 % would otherwise be -- the 14.5 x 9.5 cm default, or the call's own width=/
@@ -779,53 +779,53 @@
 % own .unknown handlers cannot do cleanly inside an option list meant for a
 % later \begin{axis}. Then calls #2{kind}{remaining keys}.
 \ExplSyntaxOn
-\tl_new:N \l__nulab_plot_kind_tl
-\tl_new:N \l__nulab_plot_rest_tl
-\tl_new:N \l__nulab_plot_tcol_tl
-\tl_new:N \l__nulab_plot_lcol_tl
-\clist_new:N \l__nulab_plot_ovcols_clist
-\cs_new_protected:Npn \Lab@ovdefaultpalette
-  { \clist_set:Nx \l__nulab_plot_ovcols_clist { black , \Lab@tracecolor } }
-\keys_define:nn { nulab/plot }
+\tl_new:N \l__irspec_plot_kind_tl
+\tl_new:N \l__irspec_plot_rest_tl
+\tl_new:N \l__irspec_plot_tcol_tl
+\tl_new:N \l__irspec_plot_lcol_tl
+\clist_new:N \l__irspec_plot_ovcols_clist
+\cs_new_protected:Npn \irspec@ovdefaultpalette
+  { \clist_set:Nx \l__irspec_plot_ovcols_clist { black , \irspec@tracecolor } }
+\keys_define:nn { irspec/plot }
   {
-    kind      .tl_set:N = \l__nulab_plot_kind_tl ,
-    technique .tl_set:N = \l__nulab_plot_kind_tl ,
+    kind      .tl_set:N = \l__irspec_plot_kind_tl ,
+    technique .tl_set:N = \l__irspec_plot_kind_tl ,
     % v1.25.0: colours. `trace color` is the line (default irspecred),
     % `label color` the peak labels and their ticks (default: unchanged);
     % `overlay colors` the palette an overlay hands out, one entry per
     % trace in call order (default black and the package trace colour).
     % These keys are handled here before the options go to pgfplots.
-    trace~color    .tl_set:N    = \l__nulab_plot_tcol_tl ,
-    label~color    .tl_set:N    = \l__nulab_plot_lcol_tl ,
-    overlay~colors .clist_set:N = \l__nulab_plot_ovcols_clist ,
-    % v1.28.2: inset={...}, repeatable, \labplot only (see \Lab@insets below)
-    inset          .code:n      = \tl_put_right:Nn \l__nulab_plot_insets_tl { {#1} } ,
+    trace~color    .tl_set:N    = \l__irspec_plot_tcol_tl ,
+    label~color    .tl_set:N    = \l__irspec_plot_lcol_tl ,
+    overlay~colors .clist_set:N = \l__irspec_plot_ovcols_clist ,
+    % v1.28.2: inset={...}, repeatable, \labplot only (see \irspec@insets below)
+    inset          .code:n      = \tl_put_right:Nn \l__irspec_plot_insets_tl { {#1} } ,
     % v1.28.4: integrals={csv}, \labplot only: a 1H figure's integral curves
     % (spectrum_digitize.py's _integrals CSV), drawn over the trace
-    integrals      .tl_set:N    = \l__nulab_plot_integrals_tl ,
+    integrals      .tl_set:N    = \l__irspec_plot_integrals_tl ,
   }
-\tl_new:N \l__nulab_plot_insets_tl
-\cs_new_protected:Npn \Lab@plotsplit #1 #2
+\tl_new:N \l__irspec_plot_insets_tl
+\cs_new_protected:Npn \irspec@plotsplit #1 #2
   {
-    \tl_clear:N \l__nulab_plot_kind_tl
-    \tl_clear:N \l__nulab_plot_tcol_tl
-    \tl_clear:N \l__nulab_plot_lcol_tl
-    \tl_clear:N \l__nulab_plot_insets_tl
-    \tl_clear:N \l__nulab_plot_integrals_tl
-    \Lab@ovdefaultpalette
-    \keys_set_known:nnN { nulab/plot } {#1} \l__nulab_plot_rest_tl
-    \tl_if_blank:VT \l__nulab_plot_kind_tl
+    \tl_clear:N \l__irspec_plot_kind_tl
+    \tl_clear:N \l__irspec_plot_tcol_tl
+    \tl_clear:N \l__irspec_plot_lcol_tl
+    \tl_clear:N \l__irspec_plot_insets_tl
+    \tl_clear:N \l__irspec_plot_integrals_tl
+    \irspec@ovdefaultpalette
+    \keys_set_known:nnN { irspec/plot } {#1} \l__irspec_plot_rest_tl
+    \tl_if_blank:VT \l__irspec_plot_kind_tl
       { \msg_error:nn { irspec } { plot-no-kind } }
-    \cs_if_exist:cF { Lab@kind@ \l__nulab_plot_kind_tl @peaks }
+    \cs_if_exist:cF { irspec@kind@ \l__irspec_plot_kind_tl @peaks }
       {
-        \msg_error:nnV { irspec } { plot-unknown-kind } \l__nulab_plot_kind_tl
-        \tl_set:Nn \l__nulab_plot_kind_tl { ir }
+        \msg_error:nnV { irspec } { plot-unknown-kind } \l__irspec_plot_kind_tl
+        \tl_set:Nn \l__irspec_plot_kind_tl { ir }
       }
     \use:e
       {
         \exp_not:n {#2}
-        { \exp_not:V \l__nulab_plot_kind_tl }
-        { \exp_not:V \l__nulab_plot_rest_tl }
+        { \exp_not:V \l__irspec_plot_kind_tl }
+        { \exp_not:V \l__irspec_plot_rest_tl }
       }
   }
 \msg_new:nnn { irspec } { plot-no-kind }
@@ -838,31 +838,31 @@
 % Per-panel colours (v1.25.0): the same two keys, taken out of ONE panel's
 % option list ( \labpanel{csv}{panel options}{peaks} ), so a stack panel or
 % an overlay trace can override the call-level choice. A key the panel does
-% not set stays blank, which \Lab@pickcolors reads as "fall back".
+% not set stays blank, which \irspec@pickcolors reads as "fall back".
 % GLOBAL assignments: in a stack, \nextgroupplot (which a panel calls after
 % its keys are split) closes the previous panel's TeX group, and a local
 % value set before it was reverted to the previous panel's -- panel 2
 % silently inherited panel 1's colours.
-\tl_new:N \l__nulab_panel_tcol_tl
-\tl_new:N \l__nulab_panel_lcol_tl
-\tl_new:N \l__nulab_panel_rest_tl
-\tl_new:N \l__nulab_pick_l_tl
-\keys_define:nn { nulab/panel }
+\tl_new:N \l__irspec_panel_tcol_tl
+\tl_new:N \l__irspec_panel_lcol_tl
+\tl_new:N \l__irspec_panel_rest_tl
+\tl_new:N \l__irspec_pick_l_tl
+\keys_define:nn { irspec/panel }
   {
-    trace~color .tl_gset:N = \l__nulab_panel_tcol_tl ,
-    label~color .tl_gset:N = \l__nulab_panel_lcol_tl ,
+    trace~color .tl_gset:N = \l__irspec_panel_tcol_tl ,
+    label~color .tl_gset:N = \l__irspec_panel_lcol_tl ,
   }
-% \Lab@panelsplit{panel options}{callback}: calls callback{remaining keys},
-% with the panel's own colours left in \l__nulab_panel_{t,l}col_tl.
-\cs_new_protected:Npn \Lab@panelsplit #1 #2
+% \irspec@panelsplit{panel options}{callback}: calls callback{remaining keys},
+% with the panel's own colours left in \l__irspec_panel_{t,l}col_tl.
+\cs_new_protected:Npn \irspec@panelsplit #1 #2
   {
-    \tl_gclear:N \l__nulab_panel_tcol_tl
-    \tl_gclear:N \l__nulab_panel_lcol_tl
-    \keys_set_known:nnN { nulab/panel } {#1} \l__nulab_panel_rest_tl
+    \tl_gclear:N \l__irspec_panel_tcol_tl
+    \tl_gclear:N \l__irspec_panel_lcol_tl
+    \keys_set_known:nnN { irspec/panel } {#1} \l__irspec_panel_rest_tl
     \use:e
       {
         \exp_not:n {#2}
-        { \exp_not:V \l__nulab_panel_rest_tl }
+        { \exp_not:V \l__irspec_panel_rest_tl }
       }
   }
 % Insets (v1.28.2): an expansion drawn INSIDE a \labplot, where the book's
@@ -881,73 +881,73 @@
 % macro holding them may have moved on), with a catcode-12 colon: under
 % \ExplSyntaxOn `:` is a letter and TikZ does not see `axis cs:` in it
 % ("Unknown function `axis'"). The inset axes are drawn after the main one.
-% \labplot only: a \labstack given inset= warns (\Lab@labstack@i).
-\tl_new:N \l__nulab_in_csv_tl
-\tl_new:N \l__nulab_in_peaks_tl
-\tl_new:N \l__nulab_in_box_tl
-\tl_new:N \l__nulab_in_opts_tl
-\clist_new:N \l__nulab_in_box_clist
-\int_new:N \l__nulab_in_int
-\tl_new:N \Lab@inmarks
-\tl_new:N \Lab@inaxes
-\tl_new:N \Lab@inintegrals
-\keys_define:nn { nulab/inset }
+% \labplot only: a \labstack given inset= warns (\irspec@labstack@i).
+\tl_new:N \l__irspec_in_csv_tl
+\tl_new:N \l__irspec_in_peaks_tl
+\tl_new:N \l__irspec_in_box_tl
+\tl_new:N \l__irspec_in_opts_tl
+\clist_new:N \l__irspec_in_box_clist
+\int_new:N \l__irspec_in_int
+\tl_new:N \irspec@inmarks
+\tl_new:N \irspec@inaxes
+\tl_new:N \irspec@inintegrals
+\keys_define:nn { irspec/inset }
   {
-    csv     .tl_set:N = \l__nulab_in_csv_tl ,
-    peaks   .tl_set:N = \l__nulab_in_peaks_tl ,
-    box     .tl_set:N = \l__nulab_in_box_tl ,
-    options .tl_set:N = \l__nulab_in_opts_tl ,
+    csv     .tl_set:N = \l__irspec_in_csv_tl ,
+    peaks   .tl_set:N = \l__irspec_in_peaks_tl ,
+    box     .tl_set:N = \l__irspec_in_box_tl ,
+    options .tl_set:N = \l__irspec_in_opts_tl ,
   }
-% \Lab@insets@build{kind}: \Lab@inmarks (the corner coordinates, for inside
-% the main axis) and \Lab@inaxes (the inset axes, for after it) from the
+% \irspec@insets@build{kind}: \irspec@inmarks (the corner coordinates, for inside
+% the main axis) and \irspec@inaxes (the inset axes, for after it) from the
 % call's inset= keys; both empty without any, so a plot without insets is
 % drawn exactly as before.
-\cs_new_protected:Npn \Lab@insets@build #1
+\cs_new_protected:Npn \irspec@insets@build #1
   {
-    \tl_clear:N \Lab@inmarks
-    \tl_clear:N \Lab@inaxes
+    \tl_clear:N \irspec@inmarks
+    \tl_clear:N \irspec@inaxes
     % v1.28.4: the integrals= curves, black over the trace as the book draws
     % them; one CSV, the curves separated by nan rows (unbounded coords=jump
     % makes each a gap). The file name is expanded in now, as the corners are.
-    \tl_clear:N \Lab@inintegrals
-    \tl_if_blank:VF \l__nulab_plot_integrals_tl
+    \tl_clear:N \irspec@inintegrals
+    \tl_if_blank:VF \l__irspec_plot_integrals_tl
       {
-        \tl_set:Nx \Lab@inintegrals
+        \tl_set:Nx \irspec@inintegrals
           {
             \exp_not:N \addplot [ black , line~join=round , unbounded~coords=jump , forget~plot ]
-              table [ nulab~kind~#1~table , col~sep=comma ] { \exp_not:V \l__nulab_plot_integrals_tl } ;
+              table [ irspec~kind~#1~table , col~sep=comma ] { \exp_not:V \l__irspec_plot_integrals_tl } ;
           }
       }
-    \int_zero:N \l__nulab_in_int
-    \tl_map_inline:Nn \l__nulab_plot_insets_tl
+    \int_zero:N \l__irspec_in_int
+    \tl_map_inline:Nn \l__irspec_plot_insets_tl
       {
-        \int_incr:N \l__nulab_in_int
-        \tl_clear:N \l__nulab_in_csv_tl
-        \tl_clear:N \l__nulab_in_peaks_tl
-        \tl_clear:N \l__nulab_in_box_tl
-        \tl_clear:N \l__nulab_in_opts_tl
-        \keys_set:nn { nulab/inset } {##1}
-        \clist_set:NV \l__nulab_in_box_clist \l__nulab_in_box_tl
-        \int_compare:nNnTF { \clist_count:N \l__nulab_in_box_clist } = { 4 }
+        \int_incr:N \l__irspec_in_int
+        \tl_clear:N \l__irspec_in_csv_tl
+        \tl_clear:N \l__irspec_in_peaks_tl
+        \tl_clear:N \l__irspec_in_box_tl
+        \tl_clear:N \l__irspec_in_opts_tl
+        \keys_set:nn { irspec/inset } {##1}
+        \clist_set:NV \l__irspec_in_box_clist \l__irspec_in_box_tl
+        \int_compare:nNnTF { \clist_count:N \l__irspec_in_box_clist } = { 4 }
           {
-            \tl_put_right:Nx \Lab@inmarks
+            \tl_put_right:Nx \irspec@inmarks
               {
-                \exp_not:N \coordinate ( Lab@in \int_use:N \l__nulab_in_int sw ) ~ at ~
-                  ( axis~cs \c_colon_str \clist_item:Nn \l__nulab_in_box_clist { 1 } ,
-                             \clist_item:Nn \l__nulab_in_box_clist { 2 } ) ;
-                \exp_not:N \coordinate ( Lab@in \int_use:N \l__nulab_in_int ne ) ~ at ~
-                  ( axis~cs \c_colon_str \clist_item:Nn \l__nulab_in_box_clist { 3 } ,
-                             \clist_item:Nn \l__nulab_in_box_clist { 4 } ) ;
+                \exp_not:N \coordinate ( irspec@in \int_use:N \l__irspec_in_int sw ) ~ at ~
+                  ( axis~cs \c_colon_str \clist_item:Nn \l__irspec_in_box_clist { 1 } ,
+                             \clist_item:Nn \l__irspec_in_box_clist { 2 } ) ;
+                \exp_not:N \coordinate ( irspec@in \int_use:N \l__irspec_in_int ne ) ~ at ~
+                  ( axis~cs \c_colon_str \clist_item:Nn \l__irspec_in_box_clist { 3 } ,
+                             \clist_item:Nn \l__irspec_in_box_clist { 4 } ) ;
               }
-            \tl_put_right:Nx \Lab@inaxes
+            \tl_put_right:Nx \irspec@inaxes
               {
-                \exp_not:N \Lab@insetaxis { #1 } { \int_use:N \l__nulab_in_int }
-                  { \exp_not:V \l__nulab_in_csv_tl }
-                  { \exp_not:V \l__nulab_in_opts_tl }
-                  { \exp_not:V \l__nulab_in_peaks_tl }
+                \exp_not:N \irspec@insetaxis { #1 } { \int_use:N \l__irspec_in_int }
+                  { \exp_not:V \l__irspec_in_csv_tl }
+                  { \exp_not:V \l__irspec_in_opts_tl }
+                  { \exp_not:V \l__irspec_in_peaks_tl }
               }
           }
-          { \msg_error:nnx { irspec } { inset-box } { \int_use:N \l__nulab_in_int } }
+          { \msg_error:nnx { irspec } { inset-box } { \int_use:N \l__irspec_in_int } }
       }
   }
 \msg_new:nnn { irspec } { inset-box }
@@ -956,74 +956,74 @@
 \msg_new:nnn { irspec } { inset-stack }
   { #1= ~ is ~ for ~ \token_to_str:N \labplot \c_space_tl only; ~ a ~
     \token_to_str:N \labstack \c_space_tl ignores ~ it. }
-% \Lab@pickcolors{default trace colour}{labels follow the trace? true|false}
-% sets \Lab@tc, \Lab@tickcol and \Lab@labkeys for the panel about to be drawn.
+% \irspec@pickcolors{default trace colour}{labels follow the trace? true|false}
+% sets \irspec@tc, \irspec@tickcol and \irspec@labkeys for the panel about to be drawn.
 %   trace  = the panel's `trace color`, else the default passed in;
 %   labels = the panel's `label color`, else the call's, else (if the second
 %            argument is true) the trace's own colour, else the unchanged
 %            look. An overlay passes true: its labels match their line.
-\cs_new_protected:Npn \Lab@pickcolors #1 #2
+\cs_new_protected:Npn \irspec@pickcolors #1 #2
   {
-    \tl_set_eq:NN \Lab@tc \l__nulab_panel_tcol_tl
-    \tl_if_blank:VT \Lab@tc { \tl_set:Nn \Lab@tc {#1} }
-    \tl_set_eq:NN \l__nulab_pick_l_tl \l__nulab_panel_lcol_tl
-    \tl_if_blank:VT \l__nulab_pick_l_tl
-      { \tl_set_eq:NN \l__nulab_pick_l_tl \l__nulab_plot_lcol_tl }
+    \tl_set_eq:NN \irspec@tc \l__irspec_panel_tcol_tl
+    \tl_if_blank:VT \irspec@tc { \tl_set:Nn \irspec@tc {#1} }
+    \tl_set_eq:NN \l__irspec_pick_l_tl \l__irspec_panel_lcol_tl
+    \tl_if_blank:VT \l__irspec_pick_l_tl
+      { \tl_set_eq:NN \l__irspec_pick_l_tl \l__irspec_plot_lcol_tl }
     \bool_if:nT {#2}
       {
-        \tl_if_blank:VT \l__nulab_pick_l_tl
-          { \tl_set_eq:NN \l__nulab_pick_l_tl \Lab@tc }
+        \tl_if_blank:VT \l__irspec_pick_l_tl
+          { \tl_set_eq:NN \l__irspec_pick_l_tl \irspec@tc }
       }
-    \tl_if_blank:VTF \l__nulab_pick_l_tl
+    \tl_if_blank:VTF \l__irspec_pick_l_tl
       {
-        \tl_set:Nn \Lab@tickcol { gray!65 }
-        \tl_clear:N \Lab@labkeys
+        \tl_set:Nn \irspec@tickcol { gray!65 }
+        \tl_clear:N \irspec@labkeys
       }
       {
-        \tl_set_eq:NN \Lab@tickcol \l__nulab_pick_l_tl
-        \tl_set:Nx \Lab@labkeys { text = \exp_not:V \l__nulab_pick_l_tl }
+        \tl_set_eq:NN \irspec@tickcol \l__irspec_pick_l_tl
+        \tl_set:Nx \irspec@labkeys { text = \exp_not:V \l__irspec_pick_l_tl }
       }
   }
 % Non-overlay default for the trace: the call's `trace color`, else the package trace colour.
-\cs_new_protected:Npn \Lab@pickstd
+\cs_new_protected:Npn \irspec@pickstd
   {
-    \tl_if_blank:VTF \l__nulab_plot_tcol_tl
-      { \exp_args:No \Lab@pickcolors { \Lab@tracecolor } { \c_false_bool } }
-      { \exp_args:NV \Lab@pickcolors \l__nulab_plot_tcol_tl { \c_false_bool } }
+    \tl_if_blank:VTF \l__irspec_plot_tcol_tl
+      { \exp_args:No \irspec@pickcolors { \irspec@tracecolor } { \c_false_bool } }
+      { \exp_args:NV \irspec@pickcolors \l__irspec_plot_tcol_tl { \c_false_bool } }
   }
 % A single \irspectrum / \labplot has no panel options of its own.
-\cs_new_protected:Npn \Lab@pickstd@single
+\cs_new_protected:Npn \irspec@pickstd@single
   {
-    \tl_gclear:N \l__nulab_panel_tcol_tl
-    \tl_gclear:N \l__nulab_panel_lcol_tl
-    \Lab@pickstd
+    \tl_gclear:N \l__irspec_panel_tcol_tl
+    \tl_gclear:N \l__irspec_panel_lcol_tl
+    \irspec@pickstd
   }
 % Overlay: trace i takes entry i of `overlay colors` (cycling, with a
-% warning from \Lab@ovcheckpalette, if there are more traces than colours).
-\cs_new_protected:Npn \Lab@ovpick #1
+% warning from \irspec@ovcheckpalette, if there are more traces than colours).
+\cs_new_protected:Npn \irspec@ovpick #1
   {
-    \tl_if_blank:VTF \l__nulab_panel_tcol_tl
+    \tl_if_blank:VTF \l__irspec_panel_tcol_tl
       {
-        \clist_if_empty:NT \l__nulab_plot_ovcols_clist
+        \clist_if_empty:NT \l__irspec_plot_ovcols_clist
           {
             \PackageError{irspec}{Empty~`overlay~colors'~palette}
               {Give~overlay~colors~at~least~one~colour,~or~set~trace~color~on~every~panel.
                ~Continuing~with~the~default~palette.}
-            \Lab@ovdefaultpalette
+            \irspec@ovdefaultpalette
           }
-        \Lab@ovcheckpalette{#1}
-        \tl_set:Nx \l__nulab_pick_l_tl
+        \irspec@ovcheckpalette{#1}
+        \tl_set:Nx \l__irspec_pick_l_tl
           {
-            \clist_item:Nn \l__nulab_plot_ovcols_clist
-              { \int_eval:n { 1 + \int_mod:nn { #1 - 1 } { \clist_count:N \l__nulab_plot_ovcols_clist } } }
+            \clist_item:Nn \l__irspec_plot_ovcols_clist
+              { \int_eval:n { 1 + \int_mod:nn { #1 - 1 } { \clist_count:N \l__irspec_plot_ovcols_clist } } }
           }
-        \exp_args:NV \Lab@pickcolors \l__nulab_pick_l_tl { \c_true_bool }
+        \exp_args:NV \irspec@pickcolors \l__irspec_pick_l_tl { \c_true_bool }
       }
-      { \Lab@pickcolors {} { \c_true_bool } }
+      { \irspec@pickcolors {} { \c_true_bool } }
   }
-\cs_new_protected:Npn \Lab@ovcheckpalette #1
+\cs_new_protected:Npn \irspec@ovcheckpalette #1
   {
-    \int_compare:nT { #1 > \clist_count:N \l__nulab_plot_ovcols_clist }
+    \int_compare:nT { #1 > \clist_count:N \l__irspec_plot_ovcols_clist }
       { \msg_warning:nn { irspec } { overlay-palette-short } }
   }
 \msg_new:nnn { irspec } { overlay-palette-short }
@@ -1035,52 +1035,52 @@
 % Internal: the tikzpicture/axis body of a single plot, shared by every
 % kind and by both render paths (float and [none]). #1 kind, #2 the call's
 % own pgfplots keys, #3 csv, #4 peak list. Up to v1.18.1 this was
-% \Lab@irspectrumplot with the ir keys inline; the key order is unchanged
+% \irspec@irspectrumplot with the ir keys inline; the key order is unchanged
 % (size, kind defaults, line width, then the call's own keys, last wins).
-% line join=round (v1.21.1), here and in \Lab@stack's \labpanel: TikZ's
+% line join=round (v1.21.1), here and in \irspec@stack's \labpanel: TikZ's
 % default miter join draws a sharp trough tip as a spike past the data
 % point, up to the miter limit (10 x half the line width). Measured on a
 % In a 600 dpi render of a digitized spectrum, ink extended up to 17 px
 % (~1 %T) below the true minimum at sharp tips with miter; max 3 px with
 % round, every CSV point on the line. Troughs read too deep otherwise.
-\newcommand{\Lab@plotbody}[4]{%
-  \Lab@pickstd@single
-  \Lab@insets@build{#1}%
+\newcommand{\irspec@plotbody}[4]{%
+  \irspec@pickstd@single
+  \irspec@insets@build{#1}%
   \begin{tikzpicture}
     \begin{axis}[
       width=14.5cm, height=9.5cm,
-      nulab kind #1,
+      irspec kind #1,
       every axis plot/.append style={line width=0.5pt},
       #2,
     ]
-    \addplot[color=\Lab@tc, line join=round] table[nulab kind #1 table,col sep=comma] {#3};
-    \Lab@tracemin{#1}{#3}
-    \Lab@inintegrals
-    \csname Lab@kind@#1@peaks\endcsname{#4}
-    \Lab@inmarks
+    \addplot[color=\irspec@tc, line join=round] table[irspec kind #1 table,col sep=comma] {#3};
+    \irspec@tracemin{#1}{#3}
+    \irspec@inintegrals
+    \csname irspec@kind@#1@peaks\endcsname{#4}
+    \irspec@inmarks
     \end{axis}
-    \Lab@inaxes
+    \irspec@inaxes
   \end{tikzpicture}%
 }
 % Internal: one inset axis (v1.28.2). #1 kind, #2 its number (the corner
-% coordinates Lab@in<n>sw/ne set in the main axis), #3 csv, #4 its own
+% coordinates irspec@in<n>sw/ne set in the main axis), #3 csv, #4 its own
 % pgfplots keys, #5 peaks. scale only axis: the plot rectangle, not the tick
 % labels under it, fills the box; south west is that rectangle's corner.
-\newcommand{\Lab@insetaxis}[5]{%
-  \pgfpointdiff{\pgfpointanchor{Lab@in#2sw}{center}}{\pgfpointanchor{Lab@in#2ne}{center}}%
-  \pgfgetlastxy{\Lab@inw}{\Lab@inh}%
+\newcommand{\irspec@insetaxis}[5]{%
+  \pgfpointdiff{\pgfpointanchor{irspec@in#2sw}{center}}{\pgfpointanchor{irspec@in#2ne}{center}}%
+  \pgfgetlastxy{\irspec@inw}{\irspec@inh}%
   \begin{axis}[
-    at={(Lab@in#2sw)}, anchor=south west, scale only axis,
-    width=\Lab@inw, height=\Lab@inh,
-    nulab kind #1,
+    at={(irspec@in#2sw)}, anchor=south west, scale only axis,
+    width=\irspec@inw, height=\irspec@inh,
+    irspec kind #1,
     every axis plot/.append style={line width=0.5pt},
     xlabel={}, enlarge x limits=false, enlarge y limits=false,
     tick label style={font=\scriptsize},
     #4,
   ]
-  \addplot[color=\Lab@tc, line join=round] table[nulab kind #1 table,col sep=comma] {#3};
-  \Lab@tracemin{#1}{#3}
-  \csname Lab@kind@#1@peaks\endcsname{#5}
+  \addplot[color=\irspec@tc, line join=round] table[irspec kind #1 table,col sep=comma] {#3};
+  \irspec@tracemin{#1}{#3}
+  \csname irspec@kind@#1@peaks\endcsname{#5}
   \end{axis}%
 }
 % Internal: [none] -> non-floating, anything else -> a float with that
@@ -1102,57 +1102,57 @@
 % floats that page will take from the waiting ones, they would not fit either.
 % Nothing waiting (always the case in landscape): [H] as before. The placement is typed out in each branch: a
 % float option in [..] is not expanded (see \irspectrumcompare).
-\newif\ifLab@hdemote
-\newif\ifLab@hstop
-\newdimen\Lab@hd
-\newdimen\Lab@hh
+\newif\ifirspec@hdemote
+\newif\ifirspec@hstop
+\newdimen\irspec@hd
+\newdimen\irspec@hh
 % The height the plot will take, read from the call's own `height=` (the
-% default is the 14.5 x 9.5 cm of \Lab@plotbody), plus 12 pt for the x axis
+% default is the 14.5 x 9.5 cm of \irspec@plotbody), plus 12 pt for the x axis
 % label and two lines for the caption. Estimated, not measured: drawing the
 % plot into a box to measure it changes where the waiting floats land (seen
 % in LR_sample_plots: Figure 5 came out before Figure 4). A stack's height is
 % set by its budget, not a `height=` here, so it is under-estimated, which
 % leaves the old [H] behaviour.
 \ExplSyntaxOn
-\cs_new_protected:Npn \Lab@hestimate #1
+\cs_new_protected:Npn \irspec@hestimate #1
   {
     \tl_set:Nx \l_tmpa_tl { \tl_to_str:n { #1 } }
     \regex_extract_once:nVNTF
       { height \s* = \s* ( [0-9.]+ \s* (cm|mm|pt|in|bp) ) }
       \l_tmpa_tl \l_tmpa_seq
-      { \dim_set:Nn \Lab@hh { \seq_item:Nn \l_tmpa_seq { 2 } } }
-      { \dim_set:Nn \Lab@hh { 9.5cm } }
-    \dim_add:Nn \Lab@hh { 12pt + 2 \baselineskip }
+      { \dim_set:Nn \irspec@hh { \seq_item:Nn \l_tmpa_seq { 2 } } }
+      { \dim_set:Nn \irspec@hh { 9.5cm } }
+    \dim_add:Nn \irspec@hh { 12pt + 2 \baselineskip }
   }
 \ExplSyntaxOff
-\newcommand{\Lab@hcheck}[1]{%
-  \global\Lab@hdemotefalse
+\newcommand{\irspec@hcheck}[1]{%
+  \global\irspec@hdemotefalse
   \ifx\@deferlist\@empty\else
     \begingroup
-      \Lab@hestimate{#1}%
+      \irspec@hestimate{#1}%
       % the room the next page gives the waiting floats: its top area is
-      % capped by \topfraction and by 1 - \textfraction (as \Lab@stackbody's
+      % capped by \topfraction and by 1 - \textfraction (as \irspec@stackbody's
       % budget is), and the first float that does not fit stops the queue
       \@tempdima=\topfraction\textheight
       \@tempdimb=\dimexpr\textheight-\textfraction\textheight\relax
       \ifdim\@tempdimb<\@tempdima \@tempdima=\@tempdimb \fi
-      \Lab@hd=\z@
-      \Lab@hstopfalse
+      \irspec@hd=\z@
+      \irspec@hstopfalse
       \def\@elt##1{%
-        \ifLab@hstop\else
-          \@tempdimb=\dimexpr\Lab@hd+\ht##1+\dp##1\relax
+        \ifirspec@hstop\else
+          \@tempdimb=\dimexpr\irspec@hd+\ht##1+\dp##1\relax
           \ifdim\@tempdimb>\@tempdima
-            \Lab@hstoptrue
+            \irspec@hstoptrue
           \else
-            \Lab@hd=\dimexpr\@tempdimb+\textfloatsep\relax
+            \irspec@hd=\dimexpr\@tempdimb+\textfloatsep\relax
           \fi
         \fi}%
       \@deferlist
       \dimen@=\ifdim\pagegoal<\maxdimen\pagegoal\else\@colroom\fi
       \advance\dimen@-\pagetotal
-      \ifdim\Lab@hh>\dimen@
-        \ifdim\dimexpr\Lab@hh+\Lab@hd\relax>\textheight
-          \global\Lab@hdemotetrue
+      \ifdim\irspec@hh>\dimen@
+        \ifdim\dimexpr\irspec@hh+\irspec@hd\relax>\textheight
+          \global\irspec@hdemotetrue
         \fi
       \fi
     \endgroup
@@ -1160,7 +1160,7 @@
 \newcommand{\Lab@placeplot}[3]{%
   \ifstrequal{#1}{none}{%
     % Use the caption skip without extra padding from the center list.
-    \ifLab@barecaptions\else
+    \ifirspec@barecaptions\else
       \AddToHookNext{env/center/begin}{%
         \setlength{\topsep}{0pt}%
         \setlength{\partopsep}{0pt}%
@@ -1168,13 +1168,13 @@
     \fi
     \begin{center}
     #2
-    \Lab@inlineplotcaption{#3}
+    \irspec@inlineplotcaption{#3}
     \end{center}
   }{%
     \ifstrequal{#1}{H}{%
       \irspecbeforefloat % end the paragraph before measuring the room
-      \Lab@hcheck{#2}%
-      \ifLab@hdemote
+      \irspec@hcheck{#2}%
+      \ifirspec@hdemote
         \PackageWarning{irspec}{A plot placed [H] would not fit the
           page it falls on, behind a float that is waiting for a page; placing
           it [t] instead, so the page does not overflow. Use [none] to keep
@@ -1182,20 +1182,20 @@
         \begin{figure}[t]
         \centering
         #2
-        \Lab@figcaption{#3}
+        \irspec@figcaption{#3}
         \end{figure}%
       \else
         \begin{figure}[H]
         \centering
         #2
-        \Lab@figcaption{#3}
+        \irspec@figcaption{#3}
         \end{figure}%
       \fi
     }{%
       \begin{figure}[#1]
       \centering
       #2
-      \Lab@figcaption{#3}
+      \irspec@figcaption{#3}
       \end{figure}%
     }%
   }%
@@ -1204,11 +1204,11 @@
 %   The generic single plot. Placement as \irspectrum's (default H, or
 %   none). Give the y label as ylabel={...} in the options when the kind's
 %   default isn't right.
-\newcommand{\Lab@labplot}[5]{%
-  \Lab@plotsplit{#1}{\Lab@labplot@i{#2}{#3}{#4}{#5}}}
-\newcommand{\Lab@labplot@i}[6]{%
-  \Lab@placeplot{#1}{\Lab@plotbody{#5}{#6}{#2}{#3}}{#4}}
-\NewDocumentCommand{\labplot}{O{} O{H} m m m}{\Lab@labplot{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\irspec@labplot}[5]{%
+  \irspec@plotsplit{#1}{\irspec@labplot@i{#2}{#3}{#4}{#5}}}
+\newcommand{\irspec@labplot@i}[6]{%
+  \Lab@placeplot{#1}{\irspec@plotbody{#5}{#6}{#2}{#3}}{#4}}
+\NewDocumentCommand{\labplot}{O{} O{H} m m m}{\irspec@labplot{#1}{#2}{#3}{#4}{#5}}
 
 % \irspectrum[pgfplots options][placement]{csv}{y-axis label}{peaks}{caption}
 %   peaks = comma list of x/label_y pairs: 3320.8/70.9,3160.8/61.6,...
@@ -1223,7 +1223,7 @@
 %   Since v1.19.0 a wrapper: \labplot with kind=ir and the y-axis label
 %   argument turned into ylabel={...} ahead of the call's own keys.
 \NewDocumentCommand{\irspectrum}{O{} O{H} m m m m}{%
-  \Lab@labplot{kind=ir,ylabel={#4},#1}{#2}{#3}{#5}{#6}%
+  \irspec@labplot{kind=ir,ylabel={#4},#1}{#2}{#3}{#5}{#6}%
 }
 
 % \chromatogram[pgfplots options][placement]{csv}{peaks}{caption}  (v1.19.0)
@@ -1232,11 +1232,11 @@
 %   chromatography (HPLC, ...) is \chromatogram[technique=hplc] once an
 %   hplc kind has been defined with \labdefineplotkind -- none is yet,
 %   deliberately: its defaults should come from a real instrument file,
-%   not a guess. peaks = x/apex_y/label_y/name entries (see \Lab@apexpeak),
+%   not a guess. peaks = x/apex_y/label_y/name entries (see \irspec@apexpeak),
 %   printed ready to paste by `gc_tool.py integrate`, together with the
 %   ymax that leaves room for the labels -- pass it, as \irspectrum's ymin.
 \NewDocumentCommand{\chromatogram}{O{} O{H} m m m}{%
-  \Lab@labplot{technique=gc,#1}{#2}{#3}{#4}{#5}%
+  \irspec@labplot{technique=gc,#1}{#2}{#3}{#4}{#5}%
 }
 
 % \irspectrumcompare[pgfplots options][placement]{csv-top}{csv-bottom}{panel-opts-top}{panel-opts-bottom}{peaks-top}{peaks-bottom}{caption}
@@ -1275,17 +1275,17 @@
 %   \topfraction is raised). A measured float was 20.1cm tall and exceeded
 %   the 17.9cm cap (0.8 x 22.43cm). Unless #1 sets height, each panel gets
 %       (min(\topfraction, 1 - \textfraction) x \textheight
-%          - \Lab@irstack@overhead) / N.
+%          - \irspec@irstack@overhead) / N.
 %   Give `height` in #1 to override, as for \irspectrumcompare.
-\newcount\Lab@irstack@n
+\newcount\irspec@irstack@n
 % Measured 2026-09-23 (300 dpi, XeLaTeX): a three-panel stack at
 % pgfplots height=6.44cm inked 20.14cm from the top y-tick label to the last
 % caption line, with a four-line caption, i.e. 3h + 0.82cm (pgfplots'
 % `height` already includes each panel's own tick/axis labels). Add
 % \textfloatsep (~0.7cm here) below the float, and ~0.5cm for a longer
 % caption: 2.0cm.
-\newcommand{\Lab@irstack@overhead}{2.0cm}
-\newdimen\Lab@irstack@budget
+\newcommand{\irspec@irstack@overhead}{2.0cm}
+\newdimen\irspec@irstack@budget
 %
 % Since v1.19.0 the stack body is kind-generic (\labstack; #1 kind, #2 the
 % call's own keys, #3 the panels): \irspectrumstack is \labstack[kind=ir]
@@ -1295,59 +1295,59 @@
 % keep working and a stack reads naturally for its own kind. One kind per
 % stack: the panels share an x-axis, which only makes sense for one kind
 % of data.
-\newcommand{\Lab@stackbody}[3]{%
+\newcommand{\irspec@stackbody}[3]{%
   % count the panels first, in a box so nothing is typeset
-  \global\Lab@irstack@n\z@
-  \setbox\z@\hbox{\def\labpanel##1##2##3{\global\advance\Lab@irstack@n\@ne}%
+  \global\irspec@irstack@n\z@
+  \setbox\z@\hbox{\def\labpanel##1##2##3{\global\advance\irspec@irstack@n\@ne}%
     \let\irpanel\labpanel\let\chrompanel\labpanel#3}%
-  \ifnum\Lab@irstack@n<\@ne \global\Lab@irstack@n\@ne \fi
-  \Lab@irstack@budget=\topfraction\textheight
+  \ifnum\irspec@irstack@n<\@ne \global\irspec@irstack@n\@ne \fi
+  \irspec@irstack@budget=\topfraction\textheight
   \dimen@=\dimexpr\textheight-\textfraction\textheight\relax
-  \ifdim\dimen@<\Lab@irstack@budget \Lab@irstack@budget=\dimen@ \fi
-  \edef\Lab@irstack@auto{%
-    group style={group size=1 by \the\Lab@irstack@n,
+  \ifdim\dimen@<\irspec@irstack@budget \irspec@irstack@budget=\dimen@ \fi
+  \edef\irspec@irstack@auto{%
+    group style={group size=1 by \the\irspec@irstack@n,
       vertical sep=8pt, x descriptions at=edge bottom},
-    height=\the\dimexpr(\Lab@irstack@budget
-      -\Lab@irstack@overhead)/\Lab@irstack@n\relax}%
-  \def\labpanel##1##2##3{\Lab@panelsplit{##2}{\Lab@stackpanel{#1}{##1}{##3}}}%
+    height=\the\dimexpr(\irspec@irstack@budget
+      -\irspec@irstack@overhead)/\irspec@irstack@n\relax}%
+  \def\labpanel##1##2##3{\irspec@panelsplit{##2}{\irspec@stackpanel{#1}{##1}{##3}}}%
   \let\irpanel\labpanel\let\chrompanel\labpanel
   \begin{tikzpicture}
-    \expandafter\Lab@stack@groupplot\expandafter{\Lab@irstack@auto}{#2}{#1}
+    \expandafter\irspec@stack@groupplot\expandafter{\irspec@irstack@auto}{#2}{#1}
     #3
     \end{groupplot}
   \end{tikzpicture}%
 }
 % One panel of a stack. #1 kind, #2 csv, #3 peaks, #4 the panel's keys with
 % its own `trace color`/`label color` already taken out (v1.25.0: this used
-% to be inline in \Lab@stackbody, with nuirred hardcoded).
+% to be inline in \irspec@stackbody, with nuirred hardcoded).
 %   The pick comes AFTER \nextgroupplot, which closes the previous panel's
 %   TeX group (a pick before it was discarded with that group), and the
 %   \addplot is \expanded because pgfplots only builds the PREVIOUS panel's
-%   plot when the next \nextgroupplot arrives: a bare \Lab@tc there is read
+%   plot when the next \nextgroupplot arrives: a bare \irspec@tc there is read
 %   with the next panel's colour (seen on the first overlay-era test: the
 %   panels' colours were swapped).
-\newcommand{\Lab@stackpanel}[4]{%
+\newcommand{\irspec@stackpanel}[4]{%
   \nextgroupplot[#4]
-  \gdef\Lab@ir@trmin{}% a stack's kind keys are read once, so each panel resets its own trace minimum
-  \Lab@pickstd
-  \expanded{\noexpand\addplot[color=\Lab@tc, line join=round]}
-    table[nulab kind #1 table,col sep=comma] {#2};
-  \Lab@tracemin{#1}{#2}
-  \csname Lab@kind@#1@peaks\endcsname{#3}}
-\newcommand{\Lab@stack@groupplot}[3]{%
+  \gdef\irspec@ir@trmin{}% a stack's kind keys are read once, so each panel resets its own trace minimum
+  \irspec@pickstd
+  \expanded{\noexpand\addplot[color=\irspec@tc, line join=round]}
+    table[irspec kind #1 table,col sep=comma] {#2};
+  \irspec@tracemin{#1}{#2}
+  \csname irspec@kind@#1@peaks\endcsname{#3}}
+\newcommand{\irspec@stack@groupplot}[3]{%
     \begin{groupplot}[
       width=14.5cm,
       #1,
-      nulab kind #3,
-      nulab kind #3 stack,
+      irspec kind #3,
+      irspec kind #3 stack,
       every axis plot/.append style={line width=0.5pt},
       #2,
     ]}
 % Overlay draws all panels on one axis. It takes the same panels as a stack
 % and can be selected by the third optional argument or \irspectrumoverlay.
-%   * It is one axis, so it is built like \Lab@plotbody (a plain axis, 14.5 x
-%     9.5 cm, the kind's own keys, no groupplot, no `nulab kind .. stack`
-%     y-label shift), not like \Lab@stackbody.
+%   * It is one axis, so it is built like \irspec@plotbody (a plain axis, 14.5 x
+%     9.5 cm, the kind's own keys, no groupplot, no `irspec kind .. stack`
+%     y-label shift), not like \irspec@stackbody.
 %   * The call's keys (#2) and the FIRST panel's own keys are the axis's
 %     (ylabel, ymin, ymax...). Later panels' keys cannot be: there is one
 %     axis, and a ymin chosen for one spectrum's labels would silently
@@ -1361,80 +1361,80 @@
 %   Pass 1 (in a box, nothing typeset) counts the panels and collects the
 %   first panel's keys, because \begin{axis} needs them before any panel is
 %   drawn; pass 2 draws.
-\newcount\Lab@ov@i
-\newcommand{\Lab@ovscan}[1]{%
-  \ifnum\Lab@ov@i=\@ne
-    \gdef\Lab@ov@axis{#1}%
+\newcount\irspec@ov@i
+\newcommand{\irspec@ovscan}[1]{%
+  \ifnum\irspec@ov@i=\@ne
+    \gdef\irspec@ov@axis{#1}%
   \else
-    \def\Lab@ov@tmp{#1}%
-    \ifx\Lab@ov@tmp\@empty\else
-      \PackageWarning{irspec}{Overlay panel \the\Lab@ov@i\space has
+    \def\irspec@ov@tmp{#1}%
+    \ifx\irspec@ov@tmp\@empty\else
+      \PackageWarning{irspec}{Overlay panel \the\irspec@ov@i\space has
         axis options (#1) that are ignored: an overlay has one axis. Put
         them in the call's first optional argument or in the first panel}%
     \fi
   \fi}
-\newcommand{\Lab@ovpanel}[4]{%
-  \Lab@ovpick{\the\Lab@ov@i}%
-  \expanded{\noexpand\addplot[color=\Lab@tc, line join=round]}
-    table[nulab kind #1 table,col sep=comma] {#2};
-  \Lab@tracemin{#1}{#2}
-  \csname Lab@kind@#1@peaks\endcsname{#3}}
-\newcommand{\Lab@overlaybody}[3]{%
-  \global\Lab@ov@i\z@ \gdef\Lab@ov@axis{}%
+\newcommand{\irspec@ovpanel}[4]{%
+  \irspec@ovpick{\the\irspec@ov@i}%
+  \expanded{\noexpand\addplot[color=\irspec@tc, line join=round]}
+    table[irspec kind #1 table,col sep=comma] {#2};
+  \irspec@tracemin{#1}{#2}
+  \csname irspec@kind@#1@peaks\endcsname{#3}}
+\newcommand{\irspec@overlaybody}[3]{%
+  \global\irspec@ov@i\z@ \gdef\irspec@ov@axis{}%
   \setbox\z@\hbox{%
-    \def\labpanel##1##2##3{\global\advance\Lab@ov@i\@ne
-      \Lab@panelsplit{##2}{\Lab@ovscan}}%
+    \def\labpanel##1##2##3{\global\advance\irspec@ov@i\@ne
+      \irspec@panelsplit{##2}{\irspec@ovscan}}%
     \let\irpanel\labpanel\let\chrompanel\labpanel#3}%
-  \global\Lab@ov@i\z@
-  \def\labpanel##1##2##3{\global\advance\Lab@ov@i\@ne
-    \Lab@panelsplit{##2}{\Lab@ovpanel{#1}{##1}{##3}}}%
+  \global\irspec@ov@i\z@
+  \def\labpanel##1##2##3{\global\advance\irspec@ov@i\@ne
+    \irspec@panelsplit{##2}{\irspec@ovpanel{#1}{##1}{##3}}}%
   \let\irpanel\labpanel\let\chrompanel\labpanel
   \begin{tikzpicture}
     % \expandafter: the first panel's keys must be in the list itself, not
     % behind a macro (pgfkeys reads a macro there as ONE key name)
-    \expandafter\Lab@ov@axisopen\expandafter{\Lab@ov@axis}{#1}{#2}
+    \expandafter\irspec@ov@axisopen\expandafter{\irspec@ov@axis}{#1}{#2}
     #3
     \end{axis}
   \end{tikzpicture}%
 }
-\newcommand{\Lab@ov@axisopen}[3]{%
+\newcommand{\irspec@ov@axisopen}[3]{%
     \begin{axis}[
       width=14.5cm, height=9.5cm,
-      nulab kind #2,
+      irspec kind #2,
       every axis plot/.append style={line width=0.5pt},
       #3,
       #1,
     ]}
-\newcommand{\Lab@labstack}[5]{%
-  \Lab@plotsplit{#1}{\Lab@labstack@i{#2}{#3}{#4}{#5}}}
-\newcommand{\Lab@labstack@i}[6]{%
-  \Lab@stack@noinsets
-  \Lab@placeplot{#1}{\Lab@stackselect{#2}{#5}{#6}{#3}}{#4}}
+\newcommand{\irspec@labstack}[5]{%
+  \irspec@plotsplit{#1}{\irspec@labstack@i{#2}{#3}{#4}{#5}}}
+\newcommand{\irspec@labstack@i}[6]{%
+  \irspec@stack@noinsets
+  \Lab@placeplot{#1}{\irspec@stackselect{#2}{#5}{#6}{#3}}{#4}}
 \ExplSyntaxOn
-\cs_new_protected:Npn \Lab@stack@noinsets
+\cs_new_protected:Npn \irspec@stack@noinsets
   {
-    \tl_if_empty:NF \l__nulab_plot_insets_tl { \msg_warning:nnn { irspec } { inset-stack } { inset } }
-    \tl_if_empty:NF \l__nulab_plot_integrals_tl { \msg_warning:nnn { irspec } { inset-stack } { integrals } }
+    \tl_if_empty:NF \l__irspec_plot_insets_tl { \msg_warning:nnn { irspec } { inset-stack } { inset } }
+    \tl_if_empty:NF \l__irspec_plot_integrals_tl { \msg_warning:nnn { irspec } { inset-stack } { integrals } }
   }
 \ExplSyntaxOff
 % mode: `stack` (the default, and what every call before v1.25.0 meant) or
-% `overlay` (one shared axis, see \Lab@overlaybody).
-\newcommand{\Lab@stackselect}[4]{%
-  \ifstrequal{#1}{overlay}{\Lab@overlaybody{#2}{#3}{#4}}{%
-    \ifstrequal{#1}{stack}{\Lab@stackbody{#2}{#3}{#4}}{%
+% `overlay` (one shared axis, see \irspec@overlaybody).
+\newcommand{\irspec@stackselect}[4]{%
+  \ifstrequal{#1}{overlay}{\irspec@overlaybody{#2}{#3}{#4}}{%
+    \ifstrequal{#1}{stack}{\irspec@stackbody{#2}{#3}{#4}}{%
       \PackageError{irspec}{Unknown stack mode `#1'}%
         {The third optional argument is `stack' (panels one under another, the
          default) or `overlay' (all traces on one axis).}}}}
 % \labstack[kind=..., keys][placement][mode]{\labpanel...\labpanel...}{caption}
 \NewDocumentCommand{\labstack}{O{} O{t} O{stack} m m}{%
-  \Lab@labstack{#1}{#2}{#3}{#4}{#5}}
+  \irspec@labstack{#1}{#2}{#3}{#4}{#5}}
 \NewDocumentCommand{\irspectrumstack}{O{} O{t} O{stack} m m}{%
-  \Lab@labstack{kind=ir,#1}{#2}{#3}{#4}{#5}}
+  \irspec@labstack{kind=ir,#1}{#2}{#3}{#4}{#5}}
 % \irspectrumoverlay[pgfplots options][placement]{panels}{caption}   (v1.25.0)
 %   \irspectrumstack with the third optional argument already set to
 %   `overlay`: the same \irpanel{csv}{panel options}{peaks} list, but all the
 %   spectra on one axis, each in its own colour with its labels to match
-%   (see \Lab@overlaybody). Placement default [H], like \irspectrum and unlike
+%   (see \irspec@overlaybody). Placement default [H], like \irspectrum and unlike
 %   the stack it wraps: an overlay is one 9.5 cm axis, the same kind of figure
 %   as a single spectrum, and belongs where it is written, not pinned to the
 %   top of a page. (\irspectrumstack[..][t][overlay] keeps the stack's [t].)
@@ -1446,7 +1446,7 @@
 %   reasoning as \irspectrumstack: a weak run next to a strong one is only
 %   readable on its own scale. Pass ymax per panel (gc_tool.py's value).
 \NewDocumentCommand{\chromatogramstack}{O{} O{t} O{stack} m m}{%
-  \Lab@labstack{technique=gc,#1}{#2}{#3}{#4}{#5}}
+  \irspec@labstack{technique=gc,#1}{#2}{#3}{#4}{#5}}
 
 % \irspectrumcompare: since v1.17.0 a wrapper, two \irpanel's with the
 % historical 6.2cm panel height (placed before #1, so a call's own
@@ -1454,12 +1454,12 @@
 % drawing body was replaced with the same pgfplots keys on both panels.
 % Nine arguments was already the ceiling (a macro body only has #1..#9), so
 % the third optional (v1.25.0) cannot simply be added: the three optionals
-% are taken first and written INTO a local \Lab@compare, which then takes
+% are taken first and written INTO a local \irspec@compare, which then takes
 % the seven mandatory ones. (Parking them in macros instead does not work: a
-% float placement in [..] is not expanded, \begin{figure}[\Lab@cmp@place]
+% float placement in [..] is not expanded, \begin{figure}[\irspec@cmp@place]
 % dies with "Unknown float option".) What the caller types is unchanged.
 \NewDocumentCommand{\irspectrumcompare}{O{} O{t} O{stack}}{%
-  \def\Lab@compare##1##2##3##4##5##6##7{%
+  \def\irspec@compare##1##2##3##4##5##6##7{%
     % the 6.2cm panel height is a stacked panel's; an overlay is ONE axis
     % and keeps \irspectrum's own 9.5cm
     \ifstrequal{#3}{overlay}{%
@@ -1467,7 +1467,7 @@
         {\irpanel{##1}{##3}{##5}\irpanel{##2}{##4}{##6}}{##7}}{%
       \irspectrumstack[height=6.2cm,#1][#2][#3]%
         {\irpanel{##1}{##3}{##5}\irpanel{##2}{##4}{##6}}{##7}}}%
-  \Lab@compare}
+  \irspec@compare}
 
 % ---------------------------------------------------------------------------
 % \irspectrumpage[pgfplots options][where]{panels}{caption}      (v1.20.0)
@@ -1503,7 +1503,7 @@
 %   How it is done (and why not a float): the stack and its caption are
 %   typeset into saved page boxes at the call site, where \label and
 %   \refstepcounter work normally. The call then leaves a zero-size
-%   insertion (class \Lab@pg@ins, \count 0, so it has no effect on page
+%   insertion (class \irspec@pg@ins, \count 0, so it has no effect on page
 %   breaking) as an anchor. When the output routine ships a page, the
 %   anchors that landed on it are counted from the insertion box, and the
 %   saved pages are shipped through \@outputpage itself, before or after
@@ -1522,33 +1522,33 @@
 %   same page ship in source order. The figure number is taken where the
 %   call is, so a figure that floats past the call keeps its lower number.
 % ---------------------------------------------------------------------------
-\newinsert\Lab@pg@ins
-\count\Lab@pg@ins=\z@ \dimen\Lab@pg@ins=\maxdimen \skip\Lab@pg@ins=\z@skip
-\newcount\Lab@pg@npages    % saved page boxes made so far
-\newcount\Lab@pg@nanchors  % anchors (calls) made so far
-\newcount\Lab@pg@nshipped  % anchors whose pages have been shipped
-\newcount\Lab@pg@here      % anchors on the page being output
-\newcount\Lab@pg@np        % panels in the current call
-\newcount\Lab@pg@nchunks   % pages the current call is split into
-\newcount\Lab@pg@base      % panels per page, before the remainder
-\newcount\Lab@pg@extra     % pages that take one more panel
-\newcount\Lab@pg@chunk     % page being built (1..nchunks)
-\newcount\Lab@pg@i         % panel index
-\newcount\Lab@pg@size      % panels on the page being built
-\newcount\Lab@pg@first     % first saved page of the current call
-\newcount\Lab@pg@a         % anchor loop index (output routine)
-\newcount\Lab@pg@p         % page loop index (output routine)
-\newcount\Lab@pg@tries
-\newbox\Lab@pg@hold
-\newbox\Lab@pg@stackbox
-\newbox\Lab@pg@capbox
-\newdimen\Lab@pg@avail
-\newdimen\Lab@pg@h
-\newdimen\Lab@pg@diff
-\newif\ifLab@pg@busy
+\newinsert\irspec@pg@ins
+\count\irspec@pg@ins=\z@ \dimen\irspec@pg@ins=\maxdimen \skip\irspec@pg@ins=\z@skip
+\newcount\irspec@pg@npages    % saved page boxes made so far
+\newcount\irspec@pg@nanchors  % anchors (calls) made so far
+\newcount\irspec@pg@nshipped  % anchors whose pages have been shipped
+\newcount\irspec@pg@here      % anchors on the page being output
+\newcount\irspec@pg@np        % panels in the current call
+\newcount\irspec@pg@nchunks   % pages the current call is split into
+\newcount\irspec@pg@base      % panels per page, before the remainder
+\newcount\irspec@pg@extra     % pages that take one more panel
+\newcount\irspec@pg@chunk     % page being built (1..nchunks)
+\newcount\irspec@pg@i         % panel index
+\newcount\irspec@pg@size      % panels on the page being built
+\newcount\irspec@pg@first     % first saved page of the current call
+\newcount\irspec@pg@a         % anchor loop index (output routine)
+\newcount\irspec@pg@p         % page loop index (output routine)
+\newcount\irspec@pg@tries
+\newbox\irspec@pg@hold
+\newbox\irspec@pg@stackbox
+\newbox\irspec@pg@capbox
+\newdimen\irspec@pg@avail
+\newdimen\irspec@pg@h
+\newdimen\irspec@pg@diff
+\newif\ifirspec@pg@busy
 % Left free at the foot of the page, so rounding can never push the caption
 % into the footer.
-\newcommand{\Lab@pg@safety}{2pt}
+\newcommand{\irspec@pg@safety}{2pt}
 
 \ExplSyntaxOn
 \msg_new:nnn { irspec } { stackpage-one }
@@ -1565,89 +1565,89 @@
 \msg_new:nnn { irspec } { stackpage-overfull }
   { A ~ stack ~ page ~ on ~ line ~ \msg_line_number: \c_space_tl is ~ #1 ~ taller ~
     than ~ the ~ page ~ after ~ correction; ~ shorten ~ its ~ caption. }
-\cs_new_protected:Npn \Lab@pg@warnone { \msg_warning:nn { irspec } { stackpage-one } }
-\cs_new_protected:Npn \Lab@pg@errnone { \msg_error:nn { irspec } { stackpage-none } }
-\cs_new_protected:Npn \Lab@pg@warnwhere #1 { \msg_warning:nnn { irspec } { stackpage-where } {#1} }
-\cs_new_protected:Npn \Lab@pg@warnfull #1 { \msg_warning:nnn { irspec } { stackpage-overfull } {#1} }
+\cs_new_protected:Npn \irspec@pg@warnone { \msg_warning:nn { irspec } { stackpage-one } }
+\cs_new_protected:Npn \irspec@pg@errnone { \msg_error:nn { irspec } { stackpage-none } }
+\cs_new_protected:Npn \irspec@pg@warnwhere #1 { \msg_warning:nnn { irspec } { stackpage-where } {#1} }
+\cs_new_protected:Npn \irspec@pg@warnfull #1 { \msg_warning:nnn { irspec } { stackpage-overfull } {#1} }
 \ExplSyntaxOff
 
-\def\Lab@pg@w@next{next}
-\def\Lab@pg@w@previous{previous}
-\def\Lab@pg@w@before{previous}
+\def\irspec@pg@w@next{next}
+\def\irspec@pg@w@previous{previous}
+\def\irspec@pg@w@before{previous}
 
 % The call. #1 where, #2 panels, #3 caption, #4 kind, #5 the other keys
-% (from \Lab@plotsplit).
-\newcommand{\Lab@labstackpage}[4]{%
-  \Lab@plotsplit{#1}{\Lab@labstackpage@i{#2}{#3}{#4}}}
-\newcommand{\Lab@labstackpage@i}[5]{%
-  \@ifundefined{Lab@pg@w@#1}%
-    {\Lab@pg@warnwhere{#1}\def\Lab@pg@where{next}}%
-    {\edef\Lab@pg@where{\csname Lab@pg@w@#1\endcsname}}%
+% (from \irspec@plotsplit).
+\newcommand{\irspec@labstackpage}[4]{%
+  \irspec@plotsplit{#1}{\irspec@labstackpage@i{#2}{#3}{#4}}}
+\newcommand{\irspec@labstackpage@i}[5]{%
+  \@ifundefined{irspec@pg@w@#1}%
+    {\irspec@pg@warnwhere{#1}\def\irspec@pg@where{next}}%
+    {\edef\irspec@pg@where{\csname irspec@pg@w@#1\endcsname}}%
   % collect the panels, one macro each (in a box, so nothing is typeset)
-  \global\Lab@pg@np\z@
+  \global\irspec@pg@np\z@
   \setbox\z@\hbox{%
-    \def\labpanel##1##2##3{\global\advance\Lab@pg@np\@ne
-      \expandafter\gdef\csname Lab@pg@panel@\the\Lab@pg@np\endcsname
+    \def\labpanel##1##2##3{\global\advance\irspec@pg@np\@ne
+      \expandafter\gdef\csname irspec@pg@panel@\the\irspec@pg@np\endcsname
         {\labpanel{##1}{##2}{##3}}}%
     \let\irpanel\labpanel\let\chrompanel\labpanel#2}%
-  \ifnum\Lab@pg@np<\@ne
-    \Lab@pg@errnone
+  \ifnum\irspec@pg@np<\@ne
+    \irspec@pg@errnone
   \else
-    \ifnum\Lab@pg@np=\@ne \Lab@pg@warnone \fi
+    \ifnum\irspec@pg@np=\@ne \irspec@pg@warnone \fi
     % pages: one for up to 4 panels, else ceil(N/3), filled as evenly as
     % possible (first pages take the remainder)
-    \ifnum\Lab@pg@np>4
-      \Lab@pg@nchunks=\Lab@pg@np \advance\Lab@pg@nchunks\tw@
-      \divide\Lab@pg@nchunks\thr@@ % ceil(N/3); \divide truncates
+    \ifnum\irspec@pg@np>4
+      \irspec@pg@nchunks=\irspec@pg@np \advance\irspec@pg@nchunks\tw@
+      \divide\irspec@pg@nchunks\thr@@ % ceil(N/3); \divide truncates
     \else
-      \Lab@pg@nchunks=\@ne
+      \irspec@pg@nchunks=\@ne
     \fi
-    \Lab@pg@base=\Lab@pg@np \divide\Lab@pg@base\Lab@pg@nchunks
-    \Lab@pg@extra=\numexpr\Lab@pg@np-\Lab@pg@base*\Lab@pg@nchunks\relax
-    \Lab@pg@first=\numexpr\Lab@pg@npages+1\relax
-    \Lab@pg@i=\@ne
-    \Lab@pg@chunk=\z@
-    \Lab@pg@buildall{#4}{#5}{#3}%
+    \irspec@pg@base=\irspec@pg@np \divide\irspec@pg@base\irspec@pg@nchunks
+    \irspec@pg@extra=\numexpr\irspec@pg@np-\irspec@pg@base*\irspec@pg@nchunks\relax
+    \irspec@pg@first=\numexpr\irspec@pg@npages+1\relax
+    \irspec@pg@i=\@ne
+    \irspec@pg@chunk=\z@
+    \irspec@pg@buildall{#4}{#5}{#3}%
     % the anchor
-    \global\advance\Lab@pg@nanchors\@ne
-    \expandafter\xdef\csname Lab@pg@anchor@\the\Lab@pg@nanchors\endcsname
-      {{\Lab@pg@where}{\the\Lab@pg@first}{\the\Lab@pg@npages}}%
-    \insert\Lab@pg@ins{\hbox{}}%
+    \global\advance\irspec@pg@nanchors\@ne
+    \expandafter\xdef\csname irspec@pg@anchor@\the\irspec@pg@nanchors\endcsname
+      {{\irspec@pg@where}{\the\irspec@pg@first}{\the\irspec@pg@npages}}%
+    \insert\irspec@pg@ins{\hbox{}}%
   \fi}
 
 % One saved page per chunk. #1 kind, #2 keys, #3 caption.
-\newcommand{\Lab@pg@buildall}[3]{%
-  \advance\Lab@pg@chunk\@ne
-  \Lab@pg@size=\Lab@pg@base
-  \ifnum\Lab@pg@chunk>\Lab@pg@extra\else \advance\Lab@pg@size\@ne \fi
-  \def\Lab@pg@panels{}%
-  \Lab@pg@collect
-  \Lab@pg@build{#1}{#2}{#3}%
-  \ifnum\Lab@pg@chunk<\Lab@pg@nchunks
+\newcommand{\irspec@pg@buildall}[3]{%
+  \advance\irspec@pg@chunk\@ne
+  \irspec@pg@size=\irspec@pg@base
+  \ifnum\irspec@pg@chunk>\irspec@pg@extra\else \advance\irspec@pg@size\@ne \fi
+  \def\irspec@pg@panels{}%
+  \irspec@pg@collect
+  \irspec@pg@build{#1}{#2}{#3}%
+  \ifnum\irspec@pg@chunk<\irspec@pg@nchunks
     \expandafter\@firstofone
   \else
     \expandafter\@gobble
   \fi
-  {\Lab@pg@buildall{#1}{#2}{#3}}}
-% Appends \Lab@pg@size panels, from \Lab@pg@i on, to \Lab@pg@panels.
-\newcommand{\Lab@pg@collect}{%
-  \ifnum\Lab@pg@size>\z@
-    \edef\Lab@pg@panels{\unexpanded\expandafter{\Lab@pg@panels}%
+  {\irspec@pg@buildall{#1}{#2}{#3}}}
+% Appends \irspec@pg@size panels, from \irspec@pg@i on, to \irspec@pg@panels.
+\newcommand{\irspec@pg@collect}{%
+  \ifnum\irspec@pg@size>\z@
+    \edef\irspec@pg@panels{\unexpanded\expandafter{\irspec@pg@panels}%
       \unexpanded\expandafter\expandafter\expandafter
-        {\csname Lab@pg@panel@\the\Lab@pg@i\endcsname}}%
-    \advance\Lab@pg@i\@ne
-    \advance\Lab@pg@size\m@ne
-    \expandafter\Lab@pg@collect
+        {\csname irspec@pg@panel@\the\irspec@pg@i\endcsname}}%
+    \advance\irspec@pg@i\@ne
+    \advance\irspec@pg@size\m@ne
+    \expandafter\irspec@pg@collect
   \fi}
 
 % The foot of a saved page: the real caption on the last page of a series,
 % a "continued" line on the others. #1 = 1 for the last page, #2 caption.
-\newcommand{\Lab@pg@foot}[2]{%
+\newcommand{\irspec@pg@foot}[2]{%
   \ifnum#1=\@ne
-    \ifLab@barecaptions
+    \ifirspec@barecaptions
       % A saved page activates its bare caption only when it ships.
     \else
-      \Lab@inlineplotcaption{#2}%
+      \irspec@inlineplotcaption{#2}%
     \fi
   \else
     \par\vskip\LabCaptionSkip
@@ -1655,200 +1655,202 @@
       Figure~\number\numexpr\value{figure}+1\relax, continued on the next
       page.\par}%
   \fi}
-\newcommand{\Lab@pg@pageinit}{%
+\newcommand{\irspec@pg@pageinit}{%
   \hsize\textwidth \linewidth\textwidth \columnwidth\textwidth
   \@parboxrestore \normalsize}
 
-% Renders the current chunk at height \Lab@pg@h into \Lab@pg@stackbox.
+% Renders the current chunk at height \irspec@pg@h into \irspec@pg@stackbox.
 % #1 kind, #2 keys.
-\newcommand{\Lab@pg@render}[2]{%
-  \edef\Lab@pg@keys{\unexpanded{#2},height=\the\Lab@pg@h}%
-  \setbox\Lab@pg@stackbox\hbox{%
-    \expandafter\Lab@pg@render@i\expandafter{\Lab@pg@keys}{#1}}}
-\newcommand{\Lab@pg@render@i}[2]{\Lab@stackbody{#2}{#1}{\Lab@pg@panels}}
+\newcommand{\irspec@pg@render}[2]{%
+  \edef\irspec@pg@keys{\unexpanded{#2},height=\the\irspec@pg@h}%
+  \setbox\irspec@pg@stackbox\hbox{%
+    \expandafter\irspec@pg@render@i\expandafter{\irspec@pg@keys}{#1}}}
+\newcommand{\irspec@pg@render@i}[2]{\irspec@stackbody{#2}{#1}{\irspec@pg@panels}}
 
-\newcommand{\Lab@pg@build}[3]{%
-  \ifnum\Lab@pg@chunk=\Lab@pg@nchunks \def\Lab@pg@islast{1}%
-  \else \def\Lab@pg@islast{0}\fi
+\newcommand{\irspec@pg@build}[3]{%
+  \ifnum\irspec@pg@chunk=\irspec@pg@nchunks \def\irspec@pg@islast{1}%
+  \else \def\irspec@pg@islast{0}\fi
   % 1. the caption, measured without stepping the counter or setting labels,
   %    under a 100pt stand-in for the plot (an \hbox of depth 0, as a
   %    tikzpicture is), so the interline glue TeX puts between the two on
   %    the real page is measured too -- measured alone, the "continued" note
   %    came out 2.9pt short and the page overfull
-  \setbox\Lab@pg@capbox\vbox{%
-    \Lab@pg@pageinit
+  \setbox\irspec@pg@capbox\vbox{%
+    \irspec@pg@pageinit
     \let\label\@gobble
-    \edef\Lab@pg@fig{\the\c@figure}%
+    \edef\irspec@pg@fig{\the\c@figure}%
     \hbox{\vrule\@width\z@\@height100\p@\@depth\z@}%
-    \Lab@pg@foot{\Lab@pg@islast}{#3}%
-    \global\c@figure\Lab@pg@fig\relax}%
-  \Lab@pg@avail=\dimexpr\textheight-\ht\Lab@pg@capbox-\dp\Lab@pg@capbox
-    +100\p@-\Lab@pg@safety\relax
+    \irspec@pg@foot{\irspec@pg@islast}{#3}%
+    \global\c@figure\irspec@pg@fig\relax}%
+  \irspec@pg@avail=\dimexpr\textheight-\ht\irspec@pg@capbox-\dp\irspec@pg@capbox
+    +100\p@-\irspec@pg@safety\relax
   % 2. the stack: a trial at an even share of the room, then corrected by
   %    the measured shortfall (pgfplots' `height` counts its own tick and
   %    axis labels only approximately, so the first render is never exact)
-  \Lab@pg@tries=\z@
-  \Lab@pg@h=\dimexpr\Lab@pg@avail/\Lab@pg@sizeof\relax
-  \Lab@pg@fit{#1}{#2}%
+  \irspec@pg@tries=\z@
+  \irspec@pg@h=\dimexpr\irspec@pg@avail/\irspec@pg@sizeof\relax
+  \irspec@pg@fit{#1}{#2}%
   % 3. the page itself
-  \global\advance\Lab@pg@npages\@ne
-  \expandafter\gdef\csname Lab@pg@bare@\the\Lab@pg@npages\endcsname{}%
-  \ifLab@barecaptions\ifnum\Lab@pg@islast=\@ne
-    \expandafter\gdef\csname Lab@pg@bare@\the\Lab@pg@npages\endcsname{#3}%
+  \global\advance\irspec@pg@npages\@ne
+  \expandafter\gdef\csname irspec@pg@bare@\the\irspec@pg@npages\endcsname{}%
+  \ifirspec@barecaptions\ifnum\irspec@pg@islast=\@ne
+    \expandafter\gdef\csname irspec@pg@bare@\the\irspec@pg@npages\endcsname{#3}%
   \fi\fi
-  \expandafter\newbox\csname Lab@pg@box@\the\Lab@pg@npages\endcsname
-  \global\setbox\csname Lab@pg@box@\the\Lab@pg@npages\endcsname
+  \expandafter\newbox\csname irspec@pg@box@\the\irspec@pg@npages\endcsname
+  \global\setbox\csname irspec@pg@box@\the\irspec@pg@npages\endcsname
     \vbox to\textheight{%
-      \Lab@pg@pageinit
-      \hbox to\textwidth{\hss\box\Lab@pg@stackbox\hss}%
-      \Lab@pg@foot{\Lab@pg@islast}{#3}%
+      \irspec@pg@pageinit
+      \hbox to\textwidth{\hss\box\irspec@pg@stackbox\hss}%
+      \irspec@pg@foot{\irspec@pg@islast}{#3}%
       \vfil}}
-% panels on this page (the loop in \Lab@pg@collect counted \Lab@pg@size
+% panels on this page (the loop in \irspec@pg@collect counted \irspec@pg@size
 % down to 0, so it is recomputed here)
-\newcommand{\Lab@pg@sizeof}{%
-  \numexpr\Lab@pg@base
-    +\ifnum\Lab@pg@chunk>\Lab@pg@extra 0\else 1\fi\relax}
-\newif\ifLab@pg@again
-\newcommand{\Lab@pg@fit}[2]{%
-  \Lab@pg@render{#1}{#2}%
-  \advance\Lab@pg@tries\@ne
-  \Lab@pg@diff=\dimexpr\Lab@pg@avail-\ht\Lab@pg@stackbox-\dp\Lab@pg@stackbox\relax
-  \Lab@pg@againfalse
-  \ifdim\ifdim\Lab@pg@diff<\z@ -\fi\Lab@pg@diff>0.5pt
-    \ifnum\Lab@pg@tries<4
-      \advance\Lab@pg@h by \dimexpr\Lab@pg@diff/\Lab@pg@sizeof\relax
-      \Lab@pg@againtrue
+\newcommand{\irspec@pg@sizeof}{%
+  \numexpr\irspec@pg@base
+    +\ifnum\irspec@pg@chunk>\irspec@pg@extra 0\else 1\fi\relax}
+\newif\ifirspec@pg@again
+\newcommand{\irspec@pg@fit}[2]{%
+  \irspec@pg@render{#1}{#2}%
+  \advance\irspec@pg@tries\@ne
+  \irspec@pg@diff=\dimexpr\irspec@pg@avail-\ht\irspec@pg@stackbox-\dp\irspec@pg@stackbox\relax
+  \irspec@pg@againfalse
+  \ifdim\ifdim\irspec@pg@diff<\z@ -\fi\irspec@pg@diff>0.5pt
+    \ifnum\irspec@pg@tries<4
+      \advance\irspec@pg@h by \dimexpr\irspec@pg@diff/\irspec@pg@sizeof\relax
+      \irspec@pg@againtrue
     \else
-      \ifdim\Lab@pg@diff<-\Lab@pg@safety
-        \Lab@pg@warnfull{\the\dimexpr-\Lab@pg@diff\relax}\fi
+      \ifdim\irspec@pg@diff<-\irspec@pg@safety
+        \irspec@pg@warnfull{\the\dimexpr-\irspec@pg@diff\relax}\fi
     \fi
   \fi
-  \ifLab@pg@again
+  \ifirspec@pg@again
     \expandafter\@firstofone
   \else
     \expandafter\@gobble
   \fi
-  {\Lab@pg@fit{#1}{#2}}}
+  {\irspec@pg@fit{#1}{#2}}}
 
 % Output side. Count the anchors that came out on this page (one empty
 % \hbox each), then ship `previous' pages before it and `next' pages after
-% it. \Lab@pg@busy keeps the saved pages' own trip through \@outputpage
+% it. \irspec@pg@busy keeps the saved pages' own trip through \@outputpage
 % from re-entering this.
-\def\Lab@pg@count{%
-  \global\Lab@pg@here\z@
-  \setbox\z@\vbox{\unvbox\Lab@pg@ins\Lab@pg@countloop}%
-  \global\setbox\Lab@pg@ins\box\voidb@x}
-\def\Lab@pg@countloop{%
+\def\irspec@pg@count{%
+  \global\irspec@pg@here\z@
+  \setbox\z@\vbox{\unvbox\irspec@pg@ins\irspec@pg@countloop}%
+  \global\setbox\irspec@pg@ins\box\voidb@x}
+\def\irspec@pg@countloop{%
   \unskip\unpenalty\unkern
   \setbox\tw@\lastbox
   \ifvoid\tw@\else
-    \global\advance\Lab@pg@here\@ne
-    \expandafter\Lab@pg@countloop
+    \global\advance\irspec@pg@here\@ne
+    \expandafter\irspec@pg@countloop
   \fi}
 % #1 = next or previous: ship every page of every anchor on this page that
 % asked for that position.
-\def\Lab@pg@shipall#1{%
-  \def\Lab@pg@mode{#1}%
-  \global\Lab@pg@a=\Lab@pg@nshipped
-  \Lab@pg@shipall@i}
-\def\Lab@pg@shipall@i{%
-  \ifnum\Lab@pg@a<\numexpr\Lab@pg@nshipped+\Lab@pg@here\relax
-    \global\advance\Lab@pg@a\@ne
-    \expandafter\expandafter\expandafter\Lab@pg@shipanchor
-      \csname Lab@pg@anchor@\the\Lab@pg@a\endcsname
-    \expandafter\Lab@pg@shipall@i
+\def\irspec@pg@shipall#1{%
+  \def\irspec@pg@mode{#1}%
+  \global\irspec@pg@a=\irspec@pg@nshipped
+  \irspec@pg@shipall@i}
+\def\irspec@pg@shipall@i{%
+  \ifnum\irspec@pg@a<\numexpr\irspec@pg@nshipped+\irspec@pg@here\relax
+    \global\advance\irspec@pg@a\@ne
+    \expandafter\expandafter\expandafter\irspec@pg@shipanchor
+      \csname irspec@pg@anchor@\the\irspec@pg@a\endcsname
+    \expandafter\irspec@pg@shipall@i
   \fi}
-\def\Lab@pg@shipanchor#1#2#3{%
-  \def\Lab@pg@tmp{#1}%
-  \ifx\Lab@pg@tmp\Lab@pg@mode
-    \global\Lab@pg@p=#2\relax
-    \def\Lab@pg@last{#3}%
-    \Lab@pg@shippages
+\def\irspec@pg@shipanchor#1#2#3{%
+  \def\irspec@pg@tmp{#1}%
+  \ifx\irspec@pg@tmp\irspec@pg@mode
+    \global\irspec@pg@p=#2\relax
+    \def\irspec@pg@last{#3}%
+    \irspec@pg@shippages
   \fi}
-\def\Lab@pg@shippages{%
-  \ifnum\Lab@pg@p>\Lab@pg@last\else
-    \Lab@pg@shipone{\the\Lab@pg@p}%
-    \global\advance\Lab@pg@p\@ne
-    \expandafter\Lab@pg@shippages
+\def\irspec@pg@shippages{%
+  \ifnum\irspec@pg@p>\irspec@pg@last\else
+    \irspec@pg@shipone{\the\irspec@pg@p}%
+    \global\advance\irspec@pg@p\@ne
+    \expandafter\irspec@pg@shippages
   \fi}
-\def\Lab@pg@shipone#1{%
-  \global\setbox\Lab@pg@hold\box\@outputbox
-  \global\setbox\@outputbox\box\csname Lab@pg@box@#1\endcsname
-  \global\Lab@pg@busytrue
+\def\irspec@pg@shipone#1{%
+  \global\setbox\irspec@pg@hold\box\@outputbox
+  \global\setbox\@outputbox\box\csname irspec@pg@box@#1\endcsname
+  \global\irspec@pg@busytrue
   % A `previous' page must also preserve the text page's pending caption.
-  \global\let\Lab@pg@holdbare\Lab@barefootertext
-  \expandafter\let\expandafter\Lab@barefootertext\csname Lab@pg@bare@#1\endcsname
+  \global\let\irspec@pg@holdbare\irspec@barefootertext
+  \expandafter\let\expandafter\irspec@barefootertext\csname irspec@pg@bare@#1\endcsname
   \@outputpage
-  \global\let\Lab@barefootertext\Lab@pg@holdbare
-  \global\Lab@pg@busyfalse
-  \global\setbox\@outputbox\box\Lab@pg@hold}
-\AddToHook{build/page/before}[nulabreport/stackpage]{%
-  \ifLab@pg@busy\else
-    \ifvoid\Lab@pg@ins\else
-      \Lab@pg@count
-      \Lab@pg@shipall{previous}%
+  \global\let\irspec@barefootertext\irspec@pg@holdbare
+  \global\irspec@pg@busyfalse
+  \global\setbox\@outputbox\box\irspec@pg@hold}
+\AddToHook{build/page/before}[irspec/stackpage]{%
+  \ifirspec@pg@busy\else
+    \ifvoid\irspec@pg@ins\else
+      \irspec@pg@count
+      \irspec@pg@shipall{previous}%
     \fi
   \fi}
-\AddToHook{build/page/after}[nulabreport/stackpage]{%
-  \ifLab@pg@busy\else
-    \ifnum\Lab@pg@here>\z@
-      \Lab@pg@shipall{next}%
-      \global\advance\Lab@pg@nshipped\Lab@pg@here
-      \global\Lab@pg@here\z@
+\AddToHook{build/page/after}[irspec/stackpage]{%
+  \ifirspec@pg@busy\else
+    \ifnum\irspec@pg@here>\z@
+      \irspec@pg@shipall{next}%
+      \global\advance\irspec@pg@nshipped\irspec@pg@here
+      \global\irspec@pg@here\z@
     \fi
   \fi}
 % A special output (a float being placed) gives the page back to the page
 % builder; put the anchors back with it, as the kernel does for footnotes.
 \g@addto@macro\@reinserts{%
-  \ifvoid\Lab@pg@ins\else\insert\Lab@pg@ins{\unvbox\Lab@pg@ins}\fi}
+  \ifvoid\irspec@pg@ins\else\insert\irspec@pg@ins{\unvbox\irspec@pg@ins}\fi}
 
 \NewDocumentCommand{\labstackpage}{O{} O{next} m m}{%
-  \Lab@labstackpage{#1}{#2}{#3}{#4}}
+  \irspec@labstackpage{#1}{#2}{#3}{#4}}
 \NewDocumentCommand{\irspectrumpage}{O{} O{next} m m}{%
-  \Lab@labstackpage{kind=ir,#1}{#2}{#3}{#4}}
+  \irspec@labstackpage{kind=ir,#1}{#2}{#3}{#4}}
 \NewDocumentCommand{\chromatogrampage}{O{} O{next} m m}{%
-  \Lab@labstackpage{technique=gc,#1}{#2}{#3}{#4}}
+  \irspec@labstackpage{technique=gc,#1}{#2}{#3}{#4}}
 
 % pdfmd picture-cache protocol and plot capture. Enabled for a LuaLaTeX
 % main job with \LabPlotCacheDir defined and \LabPlotRender undefined.
 % A miss writes a replay request to \jobname.plotreq. A hit restores the
 % cached PDF at the original box dimensions, with its margin and post-state.
+% The nulabreport kit sets the names of the dimension macros in the .dim
+% sidecar: \Lab@pc@wd, \Lab@pc@ht and \Lab@pc@dp.
 \ifdefined\LabPlotCacheDir\ifdefined\directlua\ifdefined\LabPlotRender\else
-  \newwrite\Lab@pc@req
-  \AtBeginDocument{\immediate\openout\Lab@pc@req=\jobname.plotreq\relax}
-  \newcommand{\Lab@pc@sep}{@@|@@}
+  \newwrite\irspec@pc@req
+  \AtBeginDocument{\immediate\openout\irspec@pc@req=\jobname.plotreq\relax}
+  \newcommand{\irspec@pc@sep}{@@|@@}
   % md5 of the macro named #1, or `skip` if its text holds a character that
   % would not survive being written to a file and read back (%, #)
   % (no % or # may appear in this Lua: TeX reads it first, as a comment/parameter.
   % An escaped \% or \# in the call is fine; a bare one would not survive being
   % written to a file and read back, so such a call is not cached.)
-  \newcommand{\Lab@pc@hash}[1]{%
+  \newcommand{\irspec@pc@hash}[1]{%
     \directlua{local s = token.get_macro('#1')
       local t = s:gsub(string.char(92, 37, 37), ''):gsub(string.char(92, 35), '')
       if t:find(string.char(37), 1, true) or t:find(string.char(35), 1, true)
       then tex.sprint('skip') else tex.sprint(md5.sumhexa(s)) end}}
   % The plot macros also read settings the CALL's own keys set before
   % they run (trace color, label color, overlay colors, insets, integrals:
-  % \Lab@plotsplit, plus the package trace colour). They are part of the key,
+  % \irspec@plotsplit, plus the package trace colour). They are part of the key,
   % and the standalone job sets them from the request.
   \ExplSyntaxOn
-  \cs_new:Npn \Lab@pc@state
+  \cs_new:Npn \irspec@pc@state
     {
-      \exp_not:N \def \exp_not:N \Lab@tracecolor { \exp_not:o { \Lab@tracecolor } }
-      \exp_not:N \tl_set:Nn \exp_not:N \l__nulab_plot_tcol_tl { \exp_not:V \l__nulab_plot_tcol_tl }
-      \exp_not:N \tl_set:Nn \exp_not:N \l__nulab_plot_lcol_tl { \exp_not:V \l__nulab_plot_lcol_tl }
-      \exp_not:N \clist_set:Nn \exp_not:N \l__nulab_plot_ovcols_clist { \exp_not:V \l__nulab_plot_ovcols_clist }
-      % v1.28.2: the insets are drawn by \Lab@plotbody too
-      \exp_not:N \tl_set:Nn \exp_not:N \l__nulab_plot_insets_tl { \exp_not:V \l__nulab_plot_insets_tl }
+      \exp_not:N \def \exp_not:N \irspec@tracecolor { \exp_not:o { \irspec@tracecolor } }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_tcol_tl { \exp_not:V \l__irspec_plot_tcol_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_lcol_tl { \exp_not:V \l__irspec_plot_lcol_tl }
+      \exp_not:N \clist_set:Nn \exp_not:N \l__irspec_plot_ovcols_clist { \exp_not:V \l__irspec_plot_ovcols_clist }
+      % v1.28.2: the insets are drawn by \irspec@plotbody too
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_insets_tl { \exp_not:V \l__irspec_plot_insets_tl }
       % v1.28.4: and the integral curves
-      \exp_not:N \tl_set:Nn \exp_not:N \l__nulab_plot_integrals_tl { \exp_not:V \l__nulab_plot_integrals_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_integrals_tl { \exp_not:V \l__irspec_plot_integrals_tl }
     }
   \ExplSyntaxOff
   \newcommand{\Lab@pc@extra}{}
-  % #1 the public macro (recorded), #2 the original it replaced, #3 its
+  % #1 the replay macro (recorded), #2 the original it replaced, #3 its
   % braced arguments
   \newcommand{\Lab@cached}[3]{%
-    \edef\Lab@pc@ctx{\noexpand\textheight=\the\textheight\space
+    \edef\irspec@pc@ctx{\noexpand\textheight=\the\textheight\space
       \noexpand\textwidth=\the\textwidth\space
       \noexpand\linewidth=\the\linewidth\space
       \noexpand\columnwidth=\the\columnwidth\space
@@ -1859,40 +1861,40 @@
       \noexpand\fontseries{\f@series}%
       \noexpand\fontshape{\f@shape}%
       \noexpand\fontsize{\f@size}{\f@baselineskip}\noexpand\selectfont
-      \Lab@pc@state\unexpanded\expandafter{\Lab@pc@extra}}%
-    \edef\Lab@pc@src{\string#1\detokenize{#3}\detokenize\expandafter{\Lab@pc@ctx}}%
-    \edef\Lab@pc@key{\Lab@pc@hash{Lab@pc@src}}%
-    \ifx\Lab@pc@key\Lab@pc@skip
+      \irspec@pc@state\unexpanded\expandafter{\Lab@pc@extra}}%
+    \edef\irspec@pc@src{\string#1\detokenize{#3}\detokenize\expandafter{\irspec@pc@ctx}}%
+    \edef\irspec@pc@key{\irspec@pc@hash{irspec@pc@src}}%
+    \ifx\irspec@pc@key\Lab@pc@skip
       #2#3%
     \else
-      \IfFileExists{\LabPlotCacheDir\Lab@pc@key.dim}{%
+      \IfFileExists{\LabPlotCacheDir\irspec@pc@key.dim}{%
         \gdef\pdfmdCacheMargin{0pt}\global\let\pdfmdCachePostStored\relax
         \begingroup\endlinechar=-1 \catcode`\@=11
-          \input{\LabPlotCacheDir\Lab@pc@key.dim}%
+          \input{\LabPlotCacheDir\irspec@pc@key.dim}%
         \endgroup
         \setbox\z@\hbox{\kern-\pdfmdCacheMargin\raise-\dimexpr\Lab@pc@dp+\pdfmdCacheMargin\relax\hbox{%
-          \includegraphics{\LabPlotCacheDir\Lab@pc@key.pdf}}}%
+          \includegraphics{\LabPlotCacheDir\irspec@pc@key.pdf}}}%
         \ht\z@=\Lab@pc@ht \dp\z@=\Lab@pc@dp \wd\z@=\Lab@pc@wd
         \pdfmdCachePostStored
         \leavevmode\box\z@
       }{%
         #2#3%
-        \immediate\write\Lab@pc@req{\Lab@pc@key\Lab@pc@sep\string#1\Lab@pc@sep
-          \detokenize{#3}\Lab@pc@sep\detokenize\expandafter{\Lab@pc@ctx}}%
+        \immediate\write\irspec@pc@req{\irspec@pc@key\irspec@pc@sep\string#1\irspec@pc@sep
+          \detokenize{#3}\irspec@pc@sep\detokenize\expandafter{\irspec@pc@ctx}}%
       }%
     \fi}
   \newcommand{\Lab@pc@skip}{skip}
-  \let\Lab@plotbody@raw\Lab@plotbody
-  \renewcommand{\Lab@plotbody}[4]{\Lab@cached\Lab@plotbody\Lab@plotbody@raw{{#1}{#2}{#3}{#4}}}
-  \let\Lab@stackbody@raw\Lab@stackbody
-  \renewcommand{\Lab@stackbody}[3]{\Lab@cached\Lab@stackbody\Lab@stackbody@raw{{#1}{#2}{#3}}}
-  \let\Lab@overlaybody@raw\Lab@overlaybody
-  \renewcommand{\Lab@overlaybody}[3]{\Lab@cached\Lab@overlaybody\Lab@overlaybody@raw{{#1}{#2}{#3}}}
-  % \irspectrumpage hands the panels over as a macro (\Lab@pg@panels): pass
+  \let\irspec@plotbody@raw\irspec@plotbody
+  \renewcommand{\irspec@plotbody}[4]{\Lab@cached\irspec@plotbody\irspec@plotbody@raw{{#1}{#2}{#3}{#4}}}
+  \let\irspec@stackbody@raw\irspec@stackbody
+  \renewcommand{\irspec@stackbody}[3]{\Lab@cached\irspec@stackbody\irspec@stackbody@raw{{#1}{#2}{#3}}}
+  \let\irspec@overlaybody@raw\irspec@overlaybody
+  \renewcommand{\irspec@overlaybody}[3]{\Lab@cached\irspec@overlaybody\irspec@overlaybody@raw{{#1}{#2}{#3}}}
+  % \irspectrumpage hands the panels over as a macro (\irspec@pg@panels): pass
   % their text, so the key and the request see it
-  \renewcommand{\Lab@pg@render@i}[2]{%
-    \expandafter\Lab@pc@pagestack\expandafter{\Lab@pg@panels}{#1}{#2}}
-  \newcommand{\Lab@pc@pagestack}[3]{\Lab@stackbody{#3}{#2}{#1}}
+  \renewcommand{\irspec@pg@render@i}[2]{%
+    \expandafter\irspec@pc@pagestack\expandafter{\irspec@pg@panels}{#1}{#2}}
+  \newcommand{\irspec@pc@pagestack}[3]{\irspec@stackbody{#3}{#2}{#1}}
 \fi\fi\fi
 
 \endinput

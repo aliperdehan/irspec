@@ -124,7 +124,7 @@ class StyleCompile(unittest.TestCase):
 \newcommand{\ExamplePlot}{\rule{0.5\linewidth}{2cm}}
 \newcommand{\ExampleCaption}{''' + caption + r'''}
 \makeatletter
-\renewcommand{\Lab@plotbody}[4]{\ExamplePlot}
+\renewcommand{\irspec@plotbody}[4]{\ExamplePlot}
 \makeatother
 \begin{document}
 ''' + setup + '\n' + actual + r'''
@@ -162,7 +162,7 @@ class StyleCompile(unittest.TestCase):
             (folder / 'figure.tex').write_text(r'''\documentclass{article}
 \usepackage{irspec}
 \makeatletter
-\renewcommand{\Lab@plotbody}[4]{\rule{2cm}{1cm}}
+\renewcommand{\irspec@plotbody}[4]{\rule{2cm}{1cm}}
 \DeclareCaptionFont{logskips}{%
   \typeout{Caption \thefigure: \the\abovecaptionskip, \the\belowcaptionskip}}
 \makeatother
@@ -193,7 +193,7 @@ class StyleCompile(unittest.TestCase):
 ''' + package + r'''
 \pagestyle{empty}
 \makeatletter
-\renewcommand{\Lab@plotbody}[4]{\rule{2cm}{1cm}}
+\renewcommand{\irspec@plotbody}[4]{\rule{2cm}{1cm}}
 \DeclareCaptionFont{loglook}{%
   \typeout{Look \thefigure: \f@size, \f@shape, \the\leftskip, \the\rightskip}%
   \typeout{Skips \thefigure: \the\abovecaptionskip, \the\belowcaptionskip}}
@@ -410,7 +410,7 @@ Ordinary centered text.
                     r'{trace.csv}{ymin=20,trace color=nuirred}{1700/38}'), encoding='utf-8')
                 self.build(folder)
                 request = (folder / 'figure.plotreq').read_text(encoding='utf-8')
-                self.assertRegex(request, r'\\def\s*\\Lab@tracecolor\s*\{irspecred\}')
+                self.assertRegex(request, r'\\def\s*\\irspec@tracecolor\s*\{irspecred\}')
 
     def test_standalone_plot_kinds(self):
         pdftotext = shutil.which('pdftotext')
@@ -439,6 +439,31 @@ Ordinary centered text.
             request = (folder / 'figure.plotreq').read_text(encoding='utf-8')
             key, macro, args, context = request.strip().split('@@|@@')
             self.assertRegex(key, r'^[0-9a-fA-F]{32}$')
-            self.assertEqual(macro, r'\Lab@plotbody')
+            self.assertEqual(macro, r'\irspec@plotbody')
             self.assertIn('{trace.csv}{1700/42}', args)
-            self.assertRegex(context, r'\\def\s*\\Lab@tracecolor\s*\{blue\}')
+            self.assertRegex(context, r'\\def\s*\\irspec@tracecolor\s*\{blue\}')
+
+            # A pdfmd replay job receives the command and context verbatim.
+            replay = folder / 'replay'
+            replay.mkdir()
+            for filename in ('trace.csv', STYLE.name):
+                shutil.copyfile(folder / filename, replay / filename)
+            (replay / 'figure.tex').write_text(
+                r'\documentclass{article}\def\LabPlotRender{1}\usepackage{irspec}' '\n'
+                r'\begin{document}\makeatletter\catcode95=11 \catcode58=11' '\n'
+                + context + '\n' + macro + args + '\n' +
+                r'\end{document}', encoding='utf-8')
+            self.build(replay)
+
+            # The nulabreport kit tells pdfmd to write these three names.
+            cache = folder / 'cache'
+            cache.mkdir()
+            shutil.copyfile(replay / 'figure.pdf', cache / f'{key}.pdf')
+            (cache / f'{key}.dim').write_text(
+                r'\gdef\Lab@pc@wd{10pt}\gdef\Lab@pc@ht{20pt}\gdef\Lab@pc@dp{0pt}'
+                r'\gdef\pdfmdCachePostStored{\typeout{Plot cache dimensions loaded}}',
+                encoding='utf-8')
+            self.build(folder)
+            self.assertEqual((folder / 'figure.plotreq').read_text(encoding='utf-8'), '')
+            self.assertIn('Plot cache dimensions loaded',
+                          (folder / 'figure.log').read_text(encoding='utf-8'))
