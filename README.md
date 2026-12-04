@@ -555,14 +555,6 @@ gold (`#E0B154`), pass `trace color=irspecgold`. Existing documents can
 still use `nuirred` and `nugold`. The package supplies these as aliases when
 the names are free and respects existing colour definitions.
 
-Numbered plot captions use the document's font family in centered footnote-size
-italics, with a period after the figure number. Use the `caption` package's
-options in `\irspecsetup{caption style={font=small,labelsep=colon}}` to change
-the style. `captionskip` sets both skips and defaults to `0.3\baselineskip`.
-Use `caption above skip` and `caption below skip` to set the skips separately.
-The `caption style` options apply last, so `caption style={belowskip=0pt}`
-overrides the lower skip. See the [TeX caption keys](docs/tex.md).
-
 Use `[none]` to place a plot at the call site with ordinary page breaking.
 For numbered captions this uses the caption skip and removes the extra
 vertical spacing from the plot's centered block.
@@ -570,6 +562,25 @@ vertical spacing from the plot's centered block.
 `\irspecbeforefloat` runs before plots requested with `[H]` and full-width
 gels are placed in the text flow. LaTeX's page builder places `[t]` floats,
 so spacing at the call site does not set the space above the float.
+
+#### Caption look
+
+Numbered plot captions use the document's font family. The default `report`
+look uses centred footnote-size italics and a period after the figure number.
+The `plain` look uses centred normal-size upright type and a colon.
+Choose one of these forms after `\usepackage{irspec}`.
+
+```latex
+\irspecsetup{caption look=report}
+\irspecsetup{caption look=plain}
+\irspecsetup{caption size=small,caption shape=up,caption label separator=space,caption justification=raggedright}
+```
+
+`captionskip` sets both skips and defaults to `0.3\baselineskip`. For separate
+skips, use `caption above skip=10pt,caption below skip=0pt`. The raw
+`caption style` options apply last, so `caption style={belowskip=0pt}`
+overrides the lower skip. You can also give these keys as package options.
+See the [full TeX caption key reference](docs/tex.md).
 
 ## The other commands
 

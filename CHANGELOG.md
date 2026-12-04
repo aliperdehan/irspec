@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.13 (2026-12-04)
+
+- Document report, plain and custom caption looks with standalone LaTeX
+  examples. Advance the bundled `irspec.sty` to v0.4.1.
+
 ## 0.4.12 (2026-12-04)
 
 - Add report and plain presets for numbered TeX captions, with separate

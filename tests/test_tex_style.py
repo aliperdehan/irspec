@@ -282,6 +282,22 @@ class StyleCompile(unittest.TestCase):
                     self.assertRegex(errors,
                                      rf"PackageirspecError:Invalid`{name}'value`invalid'\.Choose[^.]*{choice}")
 
+    def test_readme_caption_look_examples(self):
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        block = re.search(r'^#### Caption look\n.*?^```latex\n(.*?)^```', readme, re.M | re.S)
+        self.assertIsNotNone(block, 'README needs a Caption look example block')
+        examples = block[1].strip().splitlines()
+        self.assertEqual(len(examples), 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_caption_probe(folder, '\n'.join(line + '\n' + r'\Example' for line in examples))
+            log, pages = self.caption_probe(folder)
+        self.assertIn('Look 1: 8, it, 0.0pt plus 1.0fil, 0.0pt plus 1.0fil', log)
+        self.assertIn('Look 2: 10, n, 0.0pt plus 1.0fil, 0.0pt plus 1.0fil', log)
+        self.assertIn('Look 3: 9, n, 0.0pt, 0.0pt plus 1.0fil', log)
+        for text in ('Figure 1. Trace', 'Figure 2: Trace', 'Figure 3 Trace'):
+            self.assertIn(text, pages)
+
     def test_numbered_plot_caption_overrides_are_local(self):
         plain = r'''\begin{figure}[H]
   \centering
