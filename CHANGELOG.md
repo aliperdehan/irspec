@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.12 (2026-12-04)
+
+- Add report and plain presets for numbered TeX captions, with separate
+  controls for size, shape, label separator and justification. Accept irspec
+  setup keys as LaTeX package options.
+
 ## 0.4.11 (2026-12-04)
 
 - Set the upper and lower skips of numbered TeX captions separately. Options

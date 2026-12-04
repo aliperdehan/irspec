@@ -79,13 +79,19 @@ class StyleCopies(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('lualatex'), 'needs LuaLaTeX')
 class StyleCompile(unittest.TestCase):
-    def build(self, folder):
-        result = subprocess.run(['lualatex', '-recorder', '-interaction=nonstopmode',
-                                 '-halt-on-error', 'figure.tex'], cwd=folder,
+    def compile(self, folder, *, halt_on_error=True):
+        command = ['lualatex', '-recorder', '-interaction=nonstopmode']
+        if halt_on_error:
+            command.append('-halt-on-error')
+        result = subprocess.run([*command, 'figure.tex'], cwd=folder,
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=90)
         missing = re.search(r"LaTeX Error: File \x60([^']+\.sty)' not found", result.stdout)
         if missing and missing[1] != STYLE.name:
             self.skipTest(f'LuaLaTeX cannot find {missing[1]}')
+        return result
+
+    def build(self, folder):
+        result = self.compile(folder)
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr)
         self.assertTrue((folder / 'figure.pdf').is_file())
         recorder = (folder / 'figure.fls').read_text(encoding='utf-8')
@@ -170,6 +176,111 @@ class StyleCompile(unittest.TestCase):
             self.assertEqual(re.findall(r'^Caption \d+: (.+)$', log, re.M),
                              [f'{shared}, {shared}', '10.0pt, 0.0pt',
                               '14.0pt, 14.0pt', '14.0pt, 0.0pt'])
+
+    def write_caption_probe(self, folder, body, *, options='', preamble=''):
+        shutil.copyfile(STYLE, folder / STYLE.name)
+        package = rf'\usepackage[{options}]{{irspec}}' if options else r'\usepackage{irspec}'
+        (folder / 'figure.tex').write_text(r'''\documentclass{article}
+''' + package + r'''
+\pagestyle{empty}
+\makeatletter
+\renewcommand{\Lab@plotbody}[4]{\rule{2cm}{1cm}}
+\DeclareCaptionFont{loglook}{%
+  \typeout{Look \thefigure: \f@size, \f@shape, \the\leftskip, \the\rightskip}%
+  \typeout{Skips \thefigure: \the\abovecaptionskip, \the\belowcaptionskip}}
+\makeatother
+\captionsetup{textfont=loglook}
+\newcommand{\Example}{\irspectrum{unused.csv}{Intensity}{}{Trace}}
+''' + preamble + r'''
+\begin{document}
+''' + body + r'''
+\end{document}
+''', encoding='utf-8')
+
+    def caption_probe(self, folder):
+        extractor = shutil.which('pdftotext')
+        if not extractor:
+            self.skipTest('needs pdftotext to read the caption label separator')
+        self.build(folder)
+        log = (folder / 'figure.log').read_text(encoding='utf-8')
+        pages = subprocess.check_output([extractor, '-layout', 'figure.pdf', '-'],
+                                        cwd=folder, encoding='utf-8')
+        return log, pages
+
+    def test_numbered_plot_caption_look_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_caption_probe(folder, r'''
+\Example
+\irspecsetup{caption size=small,caption shape=up,caption label separator=space,
+  caption justification=raggedright}
+\Example
+\irspecsetup{caption size=large,caption shape=sl,caption label separator=none,
+  caption justification=justified}
+\Example
+\irspecsetup{caption look=report}
+\Example''')
+            log, pages = self.caption_probe(folder)
+            self.assertIn('Look 2: 9, n, 0.0pt, 0.0pt plus 1.0fil', log)
+            self.assertIn('Look 3: 12, sl, 0.0pt, 0.0pt\n', log)
+            self.assertIn('Look 4: 8, it, 0.0pt plus 1.0fil, 0.0pt plus 1.0fil', log)
+            for text in ('Figure 1. Trace', 'Figure 2 Trace', 'Figure 3Trace',
+                         'Figure 4. Trace'):
+                self.assertIn(text, pages)
+
+    def test_numbered_plot_caption_package_options_and_raw_precedence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_caption_probe(
+                folder, r'\Example',
+                options='caption style={font={small,it},labelsep=period,belowskip=0pt},'
+                        'caption look=plain,caption size=large,caption shape=up,'
+                        'caption label separator=space,caption justification=raggedright,'
+                        'caption above skip=10pt,caption below skip=9pt',
+                preamble=r'\irspecsetup{caption shape=sl,caption size=Large}',
+            )
+            log, pages = self.caption_probe(folder)
+            self.assertIn('Look 1: 9, it, 0.0pt, 0.0pt plus 1.0fil', log)
+            self.assertIn('Skips 1: 10.0pt, 0.0pt', log)
+            self.assertIn('Figure 1. Trace', pages)
+
+    def test_numbered_plot_caption_plain_matches_caption_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_caption_probe(folder, r'''
+\Example
+\clearpage
+\setcounter{figure}{0}
+\begin{figure}[H]
+  \centering
+  \rule{2cm}{1cm}
+  \caption{Trace}
+\end{figure}''',
+                preamble=r'\irspecsetup{caption look=plain,caption above skip=10pt,caption below skip=0pt}')
+            log, pages = self.caption_probe(folder)
+            actual, expected, trailing = pages.split('\f')
+            self.assertEqual(actual, expected)
+            self.assertEqual(trailing, '')
+            self.assertIn('Look 1: 10, n, 0.0pt plus 1.0fil, 0.0pt plus 1.0fil', log)
+            self.assertIn('Figure 1: Trace', actual)
+
+    def test_numbered_plot_caption_invalid_look_values(self):
+        choices = {'caption size': 'normalsize', 'caption shape': 'up',
+                   'caption label separator': 'colon', 'caption justification': 'centering',
+                   'caption look': 'plain'}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            invalid = '\n'.join(rf'\irspecsetup{{{key}=invalid}}' for key in choices)
+            self.write_caption_probe(folder, r'\Example', preamble=invalid)
+            result = self.compile(folder, halt_on_error=False)
+            self.assertNotEqual(result.returncode, 0)
+            log = (folder / 'figure.log').read_text(encoding='utf-8')
+            errors = re.sub(r'\s+', '', log.replace('(irspec)', ''))
+            for key, choice in choices.items():
+                with self.subTest(key=key):
+                    name = key.replace(' ', '')
+                    self.assertRegex(errors,
+                                     rf"PackageirspecError:Invalid`{name}'value`invalid'\.Choose[^.]*{choice}")
 
     def test_numbered_plot_caption_overrides_are_local(self):
         plain = r'''\begin{figure}[H]
