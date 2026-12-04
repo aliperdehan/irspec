@@ -132,7 +132,8 @@ Straighten and clean page photos into PNGs and size-budgeted JPEGs with `irspec 
 
 ## 0.3.8 (2026-11-14)
 
-Measure synthetic or photographed gels, calibrate band masses and write labelled figures with `irspec gel`.
+Measure synthetic or photographed gels, calibrate band masses and write labelled figures
+with `irspec gel`.
 
 - Move nulabreport's `gel_tool.py` into irspec with its existing options and output.
 - Check generated files and command output against recordings on synthetic inputs.
@@ -155,16 +156,19 @@ Digitize ms and nmr spectrum pictures into csvs, peak tables and tex calls with 
 
 Edit UV-Vis picks and GC compound requests from the command line.
 
-- UV-Vis `peak add` keeps the exact wavelength and computes its label height; `remove` uses a 5 nm window.
+- UV-Vis `peak add` keeps the exact wavelength and computes its label height; `remove`
+  uses a 5 nm window.
 - GC `peak add` accepts a time and optional name; `remove` uses the entry's retention-time window.
-- `clear` empties UV-Vis picks; `auto` restores stored picks. For GC, both restore automatic picking, leaving solvent requests intact.
+- `clear` empties UV-Vis picks; `auto` restores stored picks. For GC, both restore
+  automatic picking, leaving solvent requests intact.
 
 ## 0.3.4 (2026-11-14)
 
 Use the same GC run for a full chromatogram and a crop in a batch.
 
 - Repeated inputs share one stem and CSV pair, with a chromatogram for each entry.
-- Refuse two crops of the same file before writing; different files with matching names keep distinct stems.
+- Refuse two crops of the same file before writing; different files with matching names
+  keep distinct stems.
 
 ## 0.3.3 (2026-11-14)
 
@@ -215,10 +219,10 @@ Read Thermo Xcalibur GC chromatograms with `irspec gc`. 0.3 opens the GC line: n
 
 ## 0.2.30 (2026-11-12)
 
-- The bundled TeX figure macros pick up review fixes from nulabreport v1.31.30:
-  an empty `overlay colors` palette is a LaTeX error that names the setting and goes on with the default palette
-  (it divided by zero), the plot cache key includes the inherited font, and a dedicated spectrum page keeps a bare
-  caption.
+- The bundled TeX figure macros pick up review fixes from nulabreport v1.31.30: an empty
+  `overlay colors` palette is a LaTeX error that names the setting and goes on with the
+  default palette (it divided by zero), the plot cache key includes the inherited font,
+  and a dedicated spectrum page keeps a bare caption.
 
 ## 0.2.29 (2026-11-12)
 
@@ -572,9 +576,9 @@ Everything in 0.1.0:
   `figures/matplotlib/` or `figures/r/`. matplotlib: png, tiff, pdf, svg,
   svg-text; R (`data/irspec.R`, also runnable alone with `Rscript`): the same five
   (pdf and svg need an R with working cairo).
-- STIX Two Text (Regular, Italic) and STIX Two Math bundled, unmodified, under the
-  SIL OFL 1.1 (`data/fonts/`, with `OFL.txt`); matplotlib, R and the plain-lualatex
-  fallback use them when STIX Two is not installed. One shared geometry, `layout.py`, measured on the
+- STIX Two Text (Regular, Italic) and STIX Two Math bundled, unmodified, under the SIL OFL
+  1.1 (`data/fonts/`, with `OFL.txt`); matplotlib, R and the plain-lualatex fallback use
+  them when STIX Two is not installed. One shared geometry, `layout.py`, measured on the
   TeX figure.
 
 ## Development history, unreleased
