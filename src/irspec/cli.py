@@ -9,6 +9,7 @@
     irspec jdx ...          JCAMP-DX -> CSVs                          (jdx_tool)
     irspec peaks ...        peak-pick a .SPA, .jdx or CSV             (spa_peaks)
     irspec digitize ...     a spectrum published as a picture -> CSVs (ir_digitize)
+    irspec palleros ...     Palleros PDF pages and figure crops -> PNGs (palleros_figs)
     irspec a2t ...          Absorbance <-> %Transmittance             (absorbance_to_transmittance)
     irspec absorptivity ... QUANT-IR absorptivity -> Absorbance       (absorptivity_to_absorbance)
     irspec corr ...         Pearson r between spectra                 (ir_corr)
@@ -40,6 +41,7 @@ COMMANDS = {
     "jdx": "jdx_tool",
     "peaks": "spa_peaks",
     "digitize": "ir_digitize",
+    "palleros": "palleros_figs",
     "a2t": "absorbance_to_transmittance",
     "absorptivity": "absorptivity_to_absorbance",
     "corr": "ir_corr",

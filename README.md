@@ -603,6 +603,7 @@ all you need. Each has its own `--help`.
 | `irspec jdx` | `.jdx` → CSVs, one file or a folder | `irspec jdx convert X.jdx --name X --out csv/X.csv --plain-out plain/X.csv` |
 | `irspec peaks` | peak-pick a `.SPA`, `.jdx` or CSV (`--json` for a script) | `irspec peaks plain/X.csv` |
 | `irspec digitize` | a picture → CSVs, with a redraw check | `irspec digitize convert img/X.gif --name X --out csv/X.csv --plain-out plain/X.csv` |
+| `irspec palleros` | extract pages and crop figures from a Palleros PDF | `irspec palleros page Palleros.pdf 22 --out-dir pages` |
 | `irspec a2t` | Absorbance → %T (`--to absorbance` for the other way) | `irspec a2t plain/X.csv --out plain/X_T.csv` |
 | `irspec absorptivity` | QUANT-IR absorptivity → Absorbance | `irspec absorptivity X.jdx --name X --out csv/X.csv --plain-out plain/X.csv --peak-a 1` |
 | `irspec corr` | Pearson r between spectra (the first is the reference) | `irspec corr plain/REF.csv plain/UNKNOWN.csv` |
