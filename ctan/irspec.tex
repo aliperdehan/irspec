@@ -1,0 +1,278 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{longtable}
+\usepackage{irspec}
+
+\newcommand{\cmd}[1]{\expandafter\texttt\expandafter{\string#1}}
+\newcommand{\key}[1]{\texttt{#1}}
+\newenvironment{reference}{%
+  \begin{longtable}{@{}p{.30\linewidth}p{.66\linewidth}@{}}%
+}{\end{longtable}}
+
+\begin{filecontents*}{irspec-manual-trace.csv}
+wavenumber,intensity
+4000,91
+3300,85
+2500,92
+1700,53
+1450,76
+1000,86
+650,82
+\end{filecontents*}
+
+\title{irspec}
+\makeatletter
+\date{\csname ver@irspec.sty\endcsname}
+\makeatother
+\begin{document}
+\maketitle
+
+\section{Installation}
+
+Install \key{irspec} through your TeX distribution once it is available on
+CTAN, or unpack the TDS archive into a local TeX tree. If you have the Python
+package or checkout, run \verb|irspec tex link| to expose its style to TeX.
+On Overleaf, put an up-to-date \key{irspec.sty} beside the main document when
+needed. The project copy takes precedence over the distribution copy.
+
+The package needs LaTeX from June 2022 or later, PGF/TikZ, pgfplots with
+compatibility level 1.18, keyval, xcolor, etoolbox, graphicx, caption, eso-pic,
+iftex and float. The core CSV interface works under pdfLaTeX, XeLaTeX and
+LuaLaTeX. Future instrument-file readers use LuaLaTeX.
+
+\section{Quick start}
+
+Save a file called \key{irspec-manual-trace.csv} with a header and two
+numeric columns. This manual creates a small example with these rows.
+
+\begin{verbatim}
+wavenumber,intensity
+4000,91
+3300,85
+2500,92
+1700,53
+1450,76
+1000,86
+650,82
+\end{verbatim}
+
+Add \verb|\usepackage{irspec}| to the preamble. The peaks argument below
+places a label at wavenumber 1700 and y position 42. Leave the argument
+empty for an unlabelled trace. Set \key{ymin} low enough to fit the labels.
+
+\begin{verbatim}
+\irspectrum[width=11cm,height=5cm,ymin=20]
+  {irspec-manual-trace.csv}{Transmittance \%}{1700/42}{One spectrum.}
+\end{verbatim}
+\irspectrum[width=11cm,height=5cm,ymin=20]
+  {irspec-manual-trace.csv}{Transmittance \%}{1700/42}{One spectrum.}
+
+Use one \cmd\irpanel per trace to stack spectra on a shared x-axis with
+independent y-axes. The example reuses the same data for both panels.
+For a dedicated plot page, put the same panels in \cmd\irspectrumpage.
+Place the page call between paragraphs in the main text.
+
+\begin{verbatim}
+\irspectrumstack[width=11cm,height=3cm][H]{
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/42}
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/38}
+}{Two panels.}
+
+\irspectrumpage[width=11cm][next]{
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/42}
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/38}
+}{A dedicated page.}
+\end{verbatim}
+\irspectrumstack[width=11cm,height=3cm][H]{
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/42}
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/38}
+}{Two panels.}
+
+\irspectrumpage[width=11cm][next]{
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/42}
+  \irpanel{irspec-manual-trace.csv}{ymin=20}{1700/38}
+}{A dedicated page.}
+
+\section{Plot commands}
+
+\begin{verbatim}
+\labplot[keys][placement]{csv}{peaks}{caption}
+\irspectrum[keys][placement]{csv}{y-label}{peaks}{caption}
+\chromatogram[keys][placement]{csv}{peaks}{caption}
+\labstack[keys][placement][mode]{panels}{caption}
+\irspectrumstack[keys][placement][mode]{panels}{caption}
+\chromatogramstack[keys][placement][mode]{panels}{caption}
+\irspectrumoverlay[keys][placement]{panels}{caption}
+\irspectrumcompare[keys][placement][mode]{top-csv}{bottom-csv}
+  {top-keys}{bottom-keys}{top-peaks}{bottom-peaks}{caption}
+\labstackpage[keys][where]{panels}{caption}
+\irspectrumpage[keys][where]{panels}{caption}
+\chromatogrampage[keys][where]{panels}{caption}
+\labpanel{csv}{panel-keys}{peaks}
+\irpanel{csv}{panel-keys}{peaks}
+\chrompanel{csv}{panel-keys}{peaks}
+\labdefineplotkind{name}{x-column}{y-column}{label-style}{axis-keys}
+\end{verbatim}
+
+Optional key lists start empty. The generic commands require \key{kind}.
+The spectrum wrappers select \key{ir}, and the chromatogram wrappers select
+\key{gc}. \cmd\irspectrum takes the y-axis label as an argument.
+\cmd\labpanel, \cmd\irpanel and \cmd\chrompanel are interchangeable within
+a panel list. A stack or overlay uses one kind throughout.
+
+Placement defaults to \key{H} for single plots and \cmd\irspectrumoverlay,
+and \key{t} for stacks and comparisons. Use standard float letters, or
+\key{none} to place a centred block in the text flow. The
+\key{landscape} environment creates physical landscape pages with the
+document's margins. Use \key{H} for floats in that environment.
+
+Mode defaults to \key{stack}. Select \key{overlay} to put the traces on one
+axis. The first panel's axis keys apply to that axis. Later panels can
+set their own colours. Page stacks default to \key{next}, after the page
+where the call falls. Use \key{previous} or \key{before} to place them
+before that page. Two to four panels fit on one page, and larger stacks
+divide into pages of two or three. The caption goes on the last page.
+
+\subsection{Plot and panel keys}
+
+\begin{reference}
+\key{kind}, \key{technique} & Synonyms. Select a built-in or registered kind.
+  The generic commands require a value. \\
+\key{trace color} & Defaults to the setup trace colour for a single plot or
+  stack. On an overlay, use this key on a panel to override its palette colour. \\
+\key{label color} & Defaults to the document's text colour and
+  \key{gray!65} leaders, or the trace colour on an overlay. A panel can
+  override the call's label colour. \\
+\key{overlay colors} & Defaults to black followed by the setup trace
+  colour. Give a braced list. Colours cycle if the list is short. \\
+\key{width}, \key{height} & Ordinary pgfplots options. Single plots and overlays
+  default to 14.5\,cm by 9.5\,cm. Stacks use the same width and size the
+  panels to the space allowed by \cmd\topfraction and \cmd\textfraction,
+  with a 2\,cm allowance for other material. Comparisons start at 6.2\,cm
+  per panel. Page stacks fit the panels to the page and caption. \\
+\key{xsize}, \key{ysize} & Fractions of the computed axis size, default
+  1 on each axis. Tick and label sizes are unaffected. \\
+\key{inset} & No inset by default. Repeat this key on a single plot to
+  add multiple insets. Supply \key{csv} and \key{box}, the latter as
+  \key{\{left,bottom,right,top\}} in the main axis's coordinates.
+  Optional \key{peaks} and \key{options} default to empty. \\
+\key{integrals} & No integrals by default. On a single plot, give a CSV
+  in the same columns as the main trace. Separate curves with
+  \key{nan} rows. \\
+\end{reference}
+
+Remaining options are pgfplots keys. Use \key{xmin}, \key{xmax},
+\key{ymin}, \key{ymax}, \key{xlabel} and \key{ylabel} to change the kind's
+axis defaults.
+
+\subsection{Kinds and peak lists}
+
+\begin{reference}
+\key{ir} & \key{wavenumber,intensity}. Reversed 4000--650\,cm$^{-1}$
+  x-axis. Trough labels. Supply a y label if you want one. \\
+\key{gc} & \key{time,signal}. Retention time in minutes, signal in counts.
+  Apex labels. \\
+\key{titration} & \key{volume,ph}. Titrant volume in mL, pH from 0 to 14.
+  Apex labels. \\
+\key{ms} & \key{mz,intensity}. Sticks from zero showing relative
+  abundance against \textit{m/z}. Apex labels. \\
+\key{nmr} & \key{shift,intensity}. Reversed chemical shift in ppm,
+  with the y-axis hidden. Fan labels. \\
+\key{uvvis} & \key{wavelength,absorbance}. Wavelength in nm against
+  absorbance. Apex labels. \\
+\end{reference}
+
+Use \cmd\labdefineplotkind\ to supply new column names, a label style and
+pgfplots axis defaults. Peak lists use comma-separated entries in the
+following formats. Brace a label containing a comma or slash.
+
+\begin{reference}
+\key{trough} & \verb|x/label_y| labels the x coordinate below the trough. \\
+\key{apex} & \verb|x/apex_y/label_y/name| places the name over x.
+  An empty name prints just x. \\
+\key{fan} & \verb|x/apex_y/knee_y/label_x/label_y/text| draws bent
+  leaders and rotated labels. \\
+\end{reference}
+
+\section{Setup and numbered captions}
+
+Pass these keys to \verb|\irspecsetup{...}| or as package options.
+A caption preset sets size, shape, separator and justification together.
+Apply individual overrides after the preset. The document font family is
+retained. Both presets use the current caption skips.
+
+\begin{reference}
+\key{furniture} & Accepted for handout compatibility. It has no effect or
+  default setting in irspec. \\
+\key{trace color} & \key{irspecred}, HTML \key{B03A2E}. The additional
+  colour \key{irspecgold} is HTML \key{E0B154}. Legacy aliases
+  \key{nuirred} and \key{nugold} are available. \\
+\key{captions} & Numbered by default. \key{bare} puts an unnumbered caption
+  at the foot of the page for floating plots and page stacks.
+  Gels and \key{none} plots retain their usual caption form. \\
+\key{captionskip} & \verb|0.3\baselineskip|. Sets both numbered caption
+  skips and resets any previous individual skip settings. \\
+\key{caption above skip} & Initially follows \key{captionskip}.
+  Sets the space above a numbered caption. \\
+\key{caption below skip} & Initially follows \key{captionskip}.
+  Sets the space below a numbered caption. \\
+\key{caption look} & \key{report} selects the defaults below.
+  \key{plain} sets \key{normalsize}, \key{up}, \key{colon}, \key{centering}. \\
+\key{caption size} & \key{footnotesize}. Use the \key{caption} package's
+  sizes from \key{tiny} to \key{Huge}, \key{smaller}, \key{larger}, or
+  \key{none} to keep the current size. \\
+\key{caption shape} & \key{it}. Also accepts \key{up}, \key{sl} and \key{sc}. \\
+\key{caption label separator} & \key{period}. Accepts any declared
+  \key{caption} separator, such as \key{colon}, \key{space} or \key{none}. \\
+\key{caption justification} & \key{centering}. Accepts any declared
+  \key{caption} justification, such as \key{justified} or \key{raggedright}.
+  A non-centred setting also applies to single-line captions. \\
+\key{caption style} & Empty. Raw \key{caption} options, applied after
+  the spacing and look settings. \\
+\end{reference}
+
+The length \cmd\LabBareFooterGap\ defaults to 0.350\,in and sets the
+distance from the page edge to the bottom of a bare footer caption.
+
+\section{Gels and integration hooks}
+
+\begin{verbatim}
+\gelfigure[keys]{image}{caption}
+\end{verbatim}
+
+A labels CSV has columns \key{kind,x,y,text}. Positions are fractions
+measured from the image's top left. Rows can be \key{lane}, \key{mark}
+(ladder labels) or \key{arrow}. An empty caption suppresses the caption.
+
+\begin{reference}
+\key{width} & \verb|0.4\linewidth|. \\
+\key{labels} & By default, the image's base name plus
+  \verb|_labels.csv| beside the image. If absent, the image is shown bare. \\
+\key{place} & \key{r}. Use \key{full} for an in-flow figure.
+  Other values reach the side placement hook and default to a plain figure. \\
+\key{unit} & \key{kDa}. Use an empty value to omit it. \\
+\key{font} & \cmd\footnotesize. \\
+\key{tick} & \key{3pt}, the ladder tick length. \\
+\key{leader} & \key{5pt}, the horizontal reach added after the tick. \\
+\end{reference}
+
+\cmd\irspecbeforefloat\ runs before an \key{H} plot or full-width gel.
+It defaults to \cmd\par. nulabreport fills it with \cmd\LabEndWrap\ to
+close a side wrap and flush deferred tables.
+\verb|\irspecgelside{place}{contents}| handles gel side placement.
+It defaults to a full-width figure. nulabreport sends its contents to
+\key{sidefigure}. The packages share the \cmd\LabCaptionSkip\ length,
+initially \verb|0.3\baselineskip|. Change it through \key{captionskip}.
+The nulabreport kit also uses irspec's LuaLaTeX picture-cache protocol
+to replay plots and chemistry schemes with pdfmd.
+
+\section{Compatibility}
+
+From the first CTAN release, public names for commands, kinds and keys
+will only be added. Retired names will keep working. Use
+\verb|\usepackage{irspec}[YYYY/MM/DD]| with the date of the release you
+need. LaTeX warns if it finds an older copy.
+
+The package is distributed under the MIT licence. See \key{LICENSE}.
+
+\end{document}
