@@ -61,7 +61,11 @@ class TexLink(unittest.TestCase):
         self.assertIn('could not find', self.run_link('--status'))
 
     def test_same_or_newer_distribution_copy_takes_precedence(self):
-        for v in ('0.4.0', '0.4.10'):
+        current = tex_link.version(STYLE)
+        self.assertIsNotNone(current)
+        prefix, patch_number = current.rsplit('.', 1)
+        newer = f'{prefix}.{int(patch_number) + 1}'
+        for v in (current, newer):
             with self.subTest(version=v):
                 self.write_distribution_style(v)
                 self.assertIn('no link is needed', self.run_link())
