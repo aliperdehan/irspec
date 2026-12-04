@@ -550,6 +550,11 @@ document's directory to see which style file TeX finds. If an existing managed
 link shadows a newer copy, both commands report it. Use
 `irspec tex link --unlink` to remove the link and stop shadowing the newer copy.
 
+To build the CTAN TDS archive from a checkout, run
+`python3 scripts/build_ctan.py "$TMPDIR/irspec-ctan"`. The versioned zip contains
+the style, the [short manual and installation notes](ctan/), and the MIT licence.
+The builder uses LuaLaTeX when available, otherwise pdfLaTeX.
+
 The default trace colour is `irspecred` (`#B03A2E`). To draw a trace in
 gold (`#E0B154`), pass `trace color=irspecgold`. Existing documents can
 still use `nuirred` and `nugold`. The package supplies these as aliases when

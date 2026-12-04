@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.0 (2026-12-04)
+
+- Rename private TeX internals to use the irspec namespace. Public commands, keys
+  and the nulabreport integration retain their names and render as before.
+- Add a CTAN bundle builder with the style, a short LaTeX manual and its PDF,
+  installation notes and the MIT licence.
+
 ## 0.5.0 (2026-12-04)
 
 - One version for everything: the Python package and `irspec.sty` (both copies) now
