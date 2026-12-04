@@ -1,4 +1,5 @@
 """Standalone TeX examples using only public plot commands and small fixtures."""
+import re
 import shutil
 import subprocess
 import tempfile
@@ -82,6 +83,9 @@ class StyleCompile(unittest.TestCase):
         result = subprocess.run(['lualatex', '-recorder', '-interaction=nonstopmode',
                                  '-halt-on-error', 'figure.tex'], cwd=folder,
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=90)
+        missing = re.search(r"LaTeX Error: File \x60([^']+\.sty)' not found", result.stdout)
+        if missing and missing[1] != STYLE.name:
+            self.skipTest(f'LuaLaTeX cannot find {missing[1]}')
         self.assertEqual(result.returncode, 0, result.stdout[-3000:] + result.stderr)
         self.assertTrue((folder / 'figure.pdf').is_file())
         recorder = (folder / 'figure.fls').read_text(encoding='utf-8')
@@ -136,6 +140,37 @@ class StyleCompile(unittest.TestCase):
             'A synthetic trace with a marked trough. ' * 4,
         )
 
+    def test_numbered_plot_caption_skips(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            shutil.copyfile(STYLE, folder / STYLE.name)
+            (folder / 'figure.tex').write_text(r'''\documentclass{article}
+\usepackage{irspec}
+\makeatletter
+\renewcommand{\Lab@plotbody}[4]{\rule{2cm}{1cm}}
+\DeclareCaptionFont{logskips}{%
+  \typeout{Caption \thefigure: \the\abovecaptionskip, \the\belowcaptionskip}}
+\makeatother
+\irspecsetup{caption style={font+=logskips,singlelinecheck=false}}
+\newcommand{\Example}{\irspectrum{unused.csv}{Intensity}{}{Trace}}
+\begin{document}
+\typeout{Shared skip: \the\LabCaptionSkip}
+\Example
+\irspecsetup{caption above skip=10pt,caption below skip=0pt}
+\Example
+\irspecsetup{captionskip=14pt}
+\Example
+\irspecsetup{caption below skip=3pt,caption style={belowskip=0pt}}
+\Example
+\end{document}
+''', encoding='utf-8')
+            self.build(folder)
+            log = (folder / 'figure.log').read_text(encoding='utf-8')
+            shared = re.search(r'^Shared skip: (.+)$', log, re.M)[1]
+            self.assertEqual(re.findall(r'^Caption \d+: (.+)$', log, re.M),
+                             [f'{shared}, {shared}', '10.0pt, 0.0pt',
+                              '14.0pt, 14.0pt', '14.0pt, 0.0pt'])
+
     def test_numbered_plot_caption_overrides_are_local(self):
         plain = r'''\begin{figure}[H]
   \centering
@@ -148,7 +183,7 @@ class StyleCompile(unittest.TestCase):
   \centering
   \ExamplePlot
   \captionsetup{font={small,bf},labelsep=colon,justification=raggedright,
-    singlelinecheck=false,skip=14pt,belowskip=14pt}
+    singlelinecheck=false,skip=14pt,belowskip=0pt}
   \caption{\ExampleCaption}
 \end{figure}
 \begin{figure}[H]
@@ -160,7 +195,7 @@ class StyleCompile(unittest.TestCase):
             'Short plot caption',
             r'''\irspecsetup{captionskip=14pt,
   caption style={font={small,bf},labelsep=colon,justification=raggedright,
-    singlelinecheck=false}}''',
+    singlelinecheck=false,belowskip=0pt}}''',
         )
 
     def test_numbered_none_plot_spacing_is_local(self):

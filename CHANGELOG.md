@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.4.11 (2026-12-04)
+
+- Set the upper and lower skips of numbered TeX captions separately. Options
+  passed through `caption style` take precedence over the caption skips.
+
 ## 0.4.10 (2026-11-26)
 
 - Remove the extra centered-list padding around `[none]` plots with

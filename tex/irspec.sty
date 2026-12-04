@@ -1,4 +1,8 @@
 % irspec.sty is licensed under the MIT License. See LICENSE in irspec.
+% Numbered caption spacing (\irspecsetup):
+%   captionskip sets both skips (default 0.3\baselineskip).
+%   caption above skip and caption below skip set either side separately.
+%   caption style passes options to caption after the skips are set.
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{irspec}[2026/11/25 v0.4.0 CSV spectrum and gel figures]
 \RequirePackage{keyval}
@@ -30,12 +34,25 @@
 
 \newlength{\LabCaptionSkip}
 \setlength{\LabCaptionSkip}{0.3\baselineskip}
+\newlength{\Lab@captionabove}
+\newlength{\Lab@captionbelow}
+\let\Lab@captionaboveskip\LabCaptionSkip
+\let\Lab@captionbelowskip\LabCaptionSkip
 \newcommand{\Lab@plotcaptionskip}{%
-  \captionsetup{skip=\LabCaptionSkip,belowskip=\LabCaptionSkip}}
+  \captionsetup{skip=\Lab@captionaboveskip,belowskip=\Lab@captionbelowskip}}
 \newcommand{\Lab@barecaptionsetup}{}
 \define@key{irspecsetup}{captionskip}{%
   \setlength{\LabCaptionSkip}{#1}%
-  \let\Lab@barecaptionsetup\Lab@plotcaptionskip}
+  \let\Lab@captionaboveskip\LabCaptionSkip
+  \let\Lab@captionbelowskip\LabCaptionSkip
+  \def\Lab@barecaptionsetup{%
+    \captionsetup{skip=\LabCaptionSkip,belowskip=\LabCaptionSkip}}}
+\define@key{irspecsetup}{caption above skip}{%
+  \setlength{\Lab@captionabove}{#1}%
+  \let\Lab@captionaboveskip\Lab@captionabove}
+\define@key{irspecsetup}{caption below skip}{%
+  \setlength{\Lab@captionbelow}{#1}%
+  \let\Lab@captionbelowskip\Lab@captionbelow}
 % Caption package options for numbered plots only. The document owns the font family.
 \captionsetup*[Lab@plotcaption]{font={footnotesize,it},labelfont={},%
   labelsep=period,justification=centering,singlelinecheck=true}
@@ -99,8 +116,8 @@
     % Gels and [none] plots still use their existing captions in bare mode.
     \Lab@barecaptionsetup
   \else
-    \captionsetup{options=Lab@plotcaption}%
     \Lab@plotcaptionskip
+    \captionsetup{options=Lab@plotcaption}%
   \fi}
 \newcommand{\Lab@inlineplotcaption}[1]{%
   \setcaptiontype*{figure}% as in \captionof{figure}
