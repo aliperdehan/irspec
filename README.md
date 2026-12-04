@@ -23,11 +23,10 @@ irspec session my_lab_folder/ --formats png,svg
 
 ## Status
 
-**Alpha, version 0.2.** The command line and the folder layout below work and are
-tested, but before 1.0 a new minor version (0.3, 0.4, ...) may change them: pin
-the minor version if something depends on irspec. The Python code (`import
-irspec`) is not a stable interface before 1.0: use the command line. See
-[Versioning](#versioning) and `CHANGELOG.md`.
+**Alpha.** The command line and the folder layout below are tested. Before 1.0,
+a new minor version may change them. Pin the minor version if something depends
+on irspec. Use the command line for scripts that depend on irspec. The Python
+interface may change before 1.0. See [Versioning](#versioning) and `CHANGELOG.md`.
 
 ## What it does, and what it does not
 
@@ -85,6 +84,7 @@ only the ones for the output you ask for are needed:
 | matplotlib figures (`irspec plot`) | the matplotlib package: `pip install ".[matplotlib]"` | | |
 | R figures (`irspec plot --backend r`) | R with `ggplot2`, `jsonlite`; `ragg`, `svglite` recommended | `brew install --cask r` | `apt install r-base` |
 | `tlc` with PDF input | `pdftoppm` (poppler) | `brew install poppler` | `apt install poppler-utils` |
+| `irspec palleros` PDF input | `pdfimages` and, for `auto`, `pdftotext` (poppler) | `brew install poppler` | `apt install poppler-utils` |
 | `digitize --omnic` | `tesseract` | `brew install tesseract` | `apt install tesseract-ocr` |
 
 The figures use the font STIX Two when it is installed. When it is not, they use
@@ -621,10 +621,25 @@ coverage restricts the comparison, a NOTE on stderr gives the actual range.
 With fewer than two shared grid points, the command exits with status 2,
 naming both measured ranges and printing no correlations.
 
-`digitize` has two more layouts than SDBS: `--palleros` for book figures and
-`--omnic` for OMNIC screenshots (this one reads the tick labels with tesseract).
+For `irspec digitize convert --palleros`, prepare the book figure with
+[`irspec palleros`](#extracting-book-figures-with-irspec-palleros). For OMNIC
+screenshots, `--omnic` reads the tick labels with tesseract.
 The module docstrings are the long documentation of each tool: what was checked,
 and how.
+
+### Extracting book figures with `irspec palleros`
+
+Use your own PDF copy of *Experimental Organic Chemistry*. The book and its pages
+are excluded from the irspec distribution.
+
+- `irspec palleros page PDF PAGE ...` extracts whole pages as black-on-white
+  1-bit PNGs. Use the PDF's page numbers.
+- `irspec palleros auto PDF PAGE ...` proposes crop boxes from the caption text
+  and saves an annotated preview for checking the boxes.
+- `irspec palleros crop PAGE.png NAME x0,y0,x1,y1` saves `Palleros_NAME.png`.
+  Coordinates refer to the page after any `--rotate` adjustment.
+- `irspec palleros build MANIFEST.tsv` rebuilds crops from a manifest of page
+  numbers and boxes. See `irspec palleros --help` for the manifest format.
 
 ## Can I trust the output?
 

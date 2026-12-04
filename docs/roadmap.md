@@ -423,9 +423,9 @@ geometry is measured on TeX's output; IR's `enlarge y limits` of 0.15/0.08 gives
 of 0.0985/0.0017 of the span). The handover is the last step, after the kinds are in, and is done
 together with nulabreport.
 
-The author decided on 2026-11-25 to move the `palleros_figs.py` script here in a separate run.
-Wave 4 covers the TeX namespace and CTAN bundle. The repository's data rules still exclude
-textbook pages and instructors' and classmates' files from the fixtures.
+The `palleros_figs.py` extraction script moved into irspec in 0.6.1 as `irspec palleros`.
+It works on the user's own copy of the book PDF. The distribution excludes the book and its
+pages. The extraction tests use a generated page.
 
 - **Not hard-wired.** Today everything assumes IR: the axis (wavenumber, 4000-650), %T, the
   peak picker's defaults, the file kinds (`SPA/`, `jdx/`, `img/`), the figure style. A new kind must
@@ -561,8 +561,6 @@ translate almost line for line into `.ksy`.
   family. If ever needed: an overlay of a two-column frequency/intensity file, not an ORCA parser.
 - **Functional-group assignment and compound identification.** `ir_corr` is a correlation lookup;
   identifying an unknown is a different product.
-- Book-figure extraction via `palleros_figs.py` is a separate migration (see item 6). The
-  repository does not distribute textbook or instructor-supplied pages as data.
 
 ## Later, in nulabreport (not irspec work, recorded because it touches this)
 

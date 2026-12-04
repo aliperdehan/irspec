@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.1 (2026-12-04)
+
+- Move Palleros figure extraction into irspec as `irspec palleros`, with `page`, `auto`,
+  `crop` and `build` for the user's own copy of the book PDF.
+
 ## 0.6.0 (2026-12-04)
 
 - Rename private TeX internals to use the irspec namespace. Public commands, keys

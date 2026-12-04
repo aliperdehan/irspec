@@ -130,11 +130,11 @@ on SDBS images for this reason, not as an error.
 ===============================================================================
 5. --palleros (--layout palleros): the book's own spectra (Units 21, 22, ...)
 ===============================================================================
-    python3 ir_digitize.py convert Palleros_Fig22-3_IR_methyl-trans-cinnamate.png --palleros \\
+    irspec digitize convert Palleros_Fig22-3_IR_methyl-trans-cinnamate.png --palleros \\
         --name METHYL_TRANS_CINNAMATE --x-ticks 3500,3000,2500,2000,1500,1000 \\
         --y-ends 72.70:24.50 --out csv/NAME.csv --plain-out plain/NAME.csv \\
         --overlay check.png --check "3027.1,2948.8,1717.2,..."
-Input: the clean black-on-white figure palleros_figs.py writes (a Nicolet-style
+Input: the clean black-on-white figure irspec palleros writes (a Nicolet-style
 plot: an L of axis lines, long x ticks at the labelled wavenumbers, five y
 ticks, only the two end values printed on the y axis, band positions printed
 vertically under the troughs).
@@ -959,7 +959,7 @@ def main():
     p.add_argument("--plain-out", help="plain CSV path (>=650 cm-1, %%T)")
     p.add_argument("--layout", choices=["sdbs", "manual", "palleros", "omnic"], default="sdbs")
     p.add_argument("--palleros", dest="layout", action="store_const", const="palleros",
-                   help="shortcut for --layout palleros")
+                   help="shortcut for --layout palleros (extract the figure with irspec palleros)")
     p.add_argument("--omnic", dest="layout", action="store_const", const="omnic",
                    help="shortcut for --layout omnic")
     p.add_argument("--x-ticks", help="palleros: wavenumbers of the long x tick marks, left to right "

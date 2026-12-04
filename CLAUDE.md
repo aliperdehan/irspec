@@ -27,9 +27,9 @@ which now forward to it. Read `PROVENANCE.md` for where the code came from.
   strings blanked).
   The other groups' rows in those instrument files, the `.vqut` template (it names classmates) and
   the scrub settings (they hold the instrument serial number and the institution) stay out. Never
-  add a classmate's file, an instructor's images, or a page of a textbook (that is why
-  `palleros_figs` stays out); every new instrument file is checked for names first, in every OLE
-  stream and in the raw bytes. The coursework folders (OneDrive,
+  add a classmate's file, an instructor's images, or a page of a textbook. `irspec palleros`
+  works on the user's own book PDF. Every new instrument file is checked for names first, in
+  every OLE stream and in the raw bytes. The coursework folders (OneDrive,
   `LR6/...`) are read-only: copy to the scratchpad and run there. `IRSPEC_LR6_IR=<LR6/ir>` turns on
   three oracle tests that compare with the author's hand-made CSVs byte for byte.
 - **Measure, never guess.** Constants in `layout.py` were measured on the TeX figure; say how
