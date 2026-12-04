@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.5.0 (2026-12-04)
+
+- One version for everything: the Python package and `irspec.sty` (both copies) now
+  carry the same number, 0.5.0, and a test fails when they differ. The style file had
+  its own number (v0.4.0, then v0.4.1 with the caption keys); from here every release
+  bumps both together. No behaviour change.
+
 ## 0.4.13 (2026-12-04)
 
 - Document report, plain and custom caption looks with standalone LaTeX

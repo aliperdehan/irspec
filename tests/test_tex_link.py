@@ -102,13 +102,16 @@ class TexLink(unittest.TestCase):
 
         with patch.object(tex_link, 'kpse', side_effect=lookup):
             self.assertIn('Linked', run())
-            self.write_distribution_style('0.4.10')
+            current = tex_link.version(STYLE)
+            prefix, patch_number = current.rsplit('.', 1)
+            newer = f'{prefix}.{int(patch_number) + 10}'
+            self.write_distribution_style(newer)
             for args in ((), ('--status',)):
                 with self.subTest(args=args):
                     output = run(*args)
                     self.assertIn('shadows the newer copy', output)
                     self.assertIn(str(distributed), output)
-                    self.assertIn('v0.4.10', output)
+                    self.assertIn(f'v{newer}', output)
                     self.assertIn('--unlink', output)
                     self.assertTrue(self.link.is_symlink())
             run('--unlink')

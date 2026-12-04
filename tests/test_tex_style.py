@@ -70,6 +70,15 @@ def write_example(folder, name, preamble=''):
 
 
 class StyleCopies(unittest.TestCase):
+    def test_style_version_is_the_package_version(self):
+        from irspec import __version__
+        for style in (STYLE, WHEEL_STYLE):
+            with self.subTest(style=str(style.relative_to(ROOT))):
+                found = re.search(r'\\ProvidesPackage\{irspec\}\[[^\]]*? v([0-9.]+) ',
+                                  style.read_text(encoding='utf-8'))
+                self.assertIsNotNone(found)
+                self.assertEqual(found.group(1), __version__)
+
     def test_wheel_copy_matches_source(self):
         self.assertEqual(STYLE.read_bytes(), WHEEL_STYLE.read_bytes())
 
