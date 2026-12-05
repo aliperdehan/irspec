@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.5 (2026-12-06)
+
+- Document standalone and session calibration workflows, with command-line
+  examples and a worked LaTeX example in the manual.
+
 ## 0.6.4 (2026-12-06)
 
 - Export Shimadzu quantitation runs in `irspec session`. Keep calibration settings

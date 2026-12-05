@@ -20,6 +20,13 @@ wavenumber,intensity
 650,82
 \end{filecontents*}
 
+\begin{filecontents*}{irspec-manual-standards.csv}
+Concentration (mg/L),Absorbance,spread
+0,0.12,0.03
+1,0.56,0.04
+2,1.11,0.03
+\end{filecontents*}
+
 \title{irspec}
 \makeatletter
 \date{\csname ver@irspec.sty\endcsname}
@@ -99,6 +106,7 @@ Place the page call between paragraphs in the main text.
 \labplot[keys][placement]{csv}{peaks}{caption}
 \irspectrum[keys][placement]{csv}{y-label}{peaks}{caption}
 \chromatogram[keys][placement]{csv}{peaks}{caption}
+\irspeccalibration[keys][placement]{csv}{caption}
 \labstack[keys][placement][mode]{panels}{caption}
 \irspectrumstack[keys][placement][mode]{panels}{caption}
 \chromatogramstack[keys][placement][mode]{panels}{caption}
@@ -180,6 +188,9 @@ axis defaults.
   with the y-axis hidden. Fan labels. \\
 \key{uvvis} & \key{wavelength,absorbance}. Wavelength in nm against
   absorbance. Apex labels. \\
+\key{calibration} & First two columns are concentration and absorbance.
+  Draws standards and a supplied line or polynomial. Leave the peaks
+  argument empty with \cmd\labplot. \\
 \end{reference}
 
 Use \cmd\labdefineplotkind\ to supply new column names, a label style and
@@ -192,6 +203,39 @@ following formats. Brace a label containing a comma or slash.
   An empty name prints just x. \\
 \key{fan} & \verb|x/apex_y/knee_y/label_x/label_y/text| draws bent
   leaders and rotated labels. \\
+\end{reference}
+
+\subsection{Calibration curves}
+
+Use \key{irspec calibrate} to fit the standards and obtain a figure call.
+The first two columns of the standards CSV give concentration and
+absorbance. TeX draws the supplied coefficients and uses the headings as
+axis labels. For example, draw a line with optional replicate error bars.
+
+\begin{verbatim}
+\irspeccalibration[width=11cm,height=4.5cm,slope=.5,intercept=.1,
+  r2=.99,errorbars=true][H]{irspec-manual-standards.csv}
+  {Calibration of the standards.}
+\end{verbatim}
+\irspeccalibration[width=11cm,height=4.5cm,slope=.5,intercept=.1,
+  r2=.99,errorbars=true][H]{irspec-manual-standards.csv}
+  {Calibration of the standards.}
+
+\begin{reference}
+\key{slope}, \key{intercept} & Supply both for a straight line in
+  absorbance as a function of concentration. \\
+\key{coeffs} & A braced list in increasing power order for a polynomial,
+  for example \verb|coeffs={.1,.5,.02}|. \\
+\key{xlabel}, \key{ylabel} & Override the CSV headings. \\
+\key{equation}, \key{r2} & The equation box is on by default and
+  shows R$^2$ when supplied. Hide it with \verb|equation=false|. \\
+\key{digits}, \key{eqpos} & Four decimal places and \key{north west}
+  by default. The other corners are \key{north east}, \key{south west}
+  and \key{south east}. \\
+\key{errorbars} & Defaults to \key{false}. Use \key{true} to draw
+  symmetric error bars from the optional \key{spread} column. \\
+\key{unknowns} & A CSV with a \key{concentration} column. Each filled
+  value marks a point on the curve with dashed guides to the axes. \\
 \end{reference}
 
 \section{Setup and numbered captions}

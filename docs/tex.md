@@ -1,10 +1,12 @@
-# Numbered captions in irspec.sty
+# Using irspec.sty
+
+## Numbered captions
 
 Set these keys in `\irspecsetup{...}` in the preamble or document body,
 or as options to `\usepackage[...]{irspec}`. The style uses the LaTeX key
 interface introduced in June 2022.
 
-## Spacing
+### Spacing
 
 | Key | Effect |
 | --- | --- |
@@ -17,7 +19,7 @@ For 10 pt above a numbered caption and 0 pt below, use
 A subsequent `captionskip` sets both again. `caption style={belowskip=0pt}`
 takes precedence over either way of setting the lower skip.
 
-## Caption look
+### Caption look
 
 | Key | Default | Choices |
 | --- | --- | --- |
@@ -31,3 +33,30 @@ takes precedence over either way of setting the lower skip.
 A preset sets all four look keys. Put individual overrides after the preset.
 Changing the preset also works for subsequent captions in the document body.
 Both presets keep the document's font family and the current irspec skips.
+
+## Calibration figures
+
+```latex
+\irspeccalibration[keys][H]{standards.csv}{Calibration curve}
+```
+
+The first two CSV columns are concentration and absorbance. Their headings
+supply the labels by default. The optional `spread` column gives a symmetric
+error in absorbance units for each standard. The CSV from `irspec calibrate`
+uses the sample standard deviation when a standard has at least two replicates.
+
+| Key | Effect |
+| --- | --- |
+| `slope`, `intercept` | Supply both for a straight line in absorbance as a function of concentration. |
+| `coeffs` | For a polynomial, supply a braced list in increasing power order, e.g. `coeffs={0.02,0.45,0.01}`. |
+| `xlabel`, `ylabel` | Override the headings, including the units where needed. |
+| `equation`, `r2` | The equation box is on by default. Supply `r2` to show R² in the box. Use `equation=false` to hide the box. |
+| `digits`, `eqpos` | Use four decimal places and the `north west` corner by default. The other corners are `north east`, `south west` and `south east`. |
+| `errorbars` | Defaults to `false`. Turn on with `errorbars=true` to draw `spread` where available. |
+| `unknowns` | Optional CSV with a `concentration` column. Each filled value puts a hollow marker on the model curve with dashed guides to the axes. |
+
+This is a single-plot kind and uses the shared plot dimensions, caption and
+placement options. The generic form is
+`\labplot[kind=calibration, …][H]{standards.csv}{}{Calibration curve}`.
+Use Python to fit the standards and supply the coefficients to TeX. See the
+[calibration workflow](../README.md#calibration-curves) for generated calls and session snippets.

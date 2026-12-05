@@ -1,5 +1,6 @@
 """The README and CHANGELOG must keep up with the code they describe."""
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -17,6 +18,16 @@ class Docs(unittest.TestCase):
     def test_every_command_is_documented(self):
         for cmd in cli.COMMANDS:
             self.assertIn(f"`irspec {cmd}", self.readme, f"README does not mention `irspec {cmd}`")
+
+    def test_calibration_workflow_is_in_readme_and_help(self):
+        self.assertIn("## Calibration curves", self.readme)
+        self.assertIn(r"\input{calibration_run.tex}", self.readme)
+        help_text = subprocess.check_output([sys.executable, "-m", "irspec", "calibrate", "--help"],
+                                            text=True)
+        for detail in ("irspec calibrate standards.csv --model ols", "_fit.csv", "_points.csv",
+                       "_unknowns.csv", r"\irspeccalibration"):
+            with self.subTest(detail=detail):
+                self.assertIn(detail, help_text)
 
     def test_every_export_format_is_documented(self):
         for fmt in export.FORMATS:

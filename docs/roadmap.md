@@ -521,10 +521,11 @@ pages. The extraction tests use a generated page.
   that command's output, a test), apex heights off the trace, the suggested `ymax`; preview and
   edit read it; a loose file's extension names its kind. A lualatex test: a session of the scan
   is one page, with the measured TeX frame.
-  **Not done:** `edit … peak` for UV-Vis (refused with a message; the manifest's `peaks` are
-  edited by hand), the `vqud` tables in a
-  session (a calibration figure: nulabreport has no macro for it yet), `--json` on `vspd`/`vqud`,
-  and the report's name (done in 0.3.3: `uvvis_<dd-mm>`). GC follows in 0.3.1 (above).
+  **Quantitation calibration (0.6.2–0.6.4):** `irspec calibrate` fits or evaluates one block
+  of standards. `\irspeccalibration` draws the supplied coefficients. A session files
+  `.vqud` inputs in `uv/`, stores the fit settings in the manifest and writes a snippet
+  for a report to input. See [Calibration curves](../README.md#calibration-curves).
+  Standalone `vspd` and `vqud` still have no `--json` mode.
 - A kind's readers are plain Python with numpy and scipy only, like the IR ones; a format that
   cannot be read without a vendor library is not added.
 - `--json` and its written schema (item 1b) come before the second kind, because the schema must

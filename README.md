@@ -14,7 +14,8 @@ irspec session my_lab_folder/ --formats png,svg
 ```
 
 **Contents:** [Status](#status) · [What it does](#what-it-does-and-what-it-does-not) ·
-[Install](#install) · [Quick start](#quick-start) · [Inputs](#the-three-kinds-of-input) ·
+[Install](#install) · [Quick start](#quick-start) · [Inputs](#session-inputs) ·
+[Calibration curves](#calibration-curves) ·
 [Names](#names) · [CSV files](#csv-files) · [Manifest](#the-manifest) · [Editing](#editing-the-manifest-irspec-edit) ·
 [Pictures](#pictures-png-tiff-svg) · [Without TeX](#drawing-without-tex-matplotlib-and-r) ·
 [PDF build](#how-the-pdf-is-made) · [All commands](#the-other-commands) ·
@@ -46,9 +47,9 @@ It does:
   you would rather have those ([below](#drawing-without-tex-matplotlib-and-r));
 - read Shimadzu LabSolutions UV-Vis files (a UV-2600): a `.vspd` spectrum as a CSV with the
   peak picks stored in it (`irspec vspd`), and the quantitation tables of a `.vqud`
-  (standards, unknowns and the calibration line) as CSVs (`irspec vqud`); a `.vspd` in a
-  session folder becomes a UV-Vis figure beside the IR ones ([below](#uv-vis-scans)). irspec is
-  growing from IR to the other plots of a chemistry lab report, one kind at a time;
+  (standards, unknowns and the calibration line) as CSVs (`irspec vqud`). Sessions draw
+  [UV-Vis scans](#uv-vis-scans) alongside IR spectra and write [calibration curves](#calibration-curves)
+  as LaTeX snippets for reports;
 - digitize MS and NMR spectrum pictures into CSVs, peak tables and TeX calls (`irspec spectrum`);
 - turn TLC plate images or PDF pages into black-line contour PNGs (`irspec tlc`);
 - measure synthetic or photographed gels, calibrate band masses and write labelled figures (`irspec gel`);
@@ -99,7 +100,8 @@ managed environment"); use a virtual environment
 ## Quick start
 
 1. Make a folder and drop the files in it. Loose files are sorted for you:
-   `.SPA`/`.SPG` into `SPA/`, `.jdx` into `jdx/`, anything else into `other/`.
+   `.SPA`/`.SPG` into `SPA/`, `.jdx` into `jdx/`, `.vspd` and `.vqud` into `uv/`,
+   and `.RAW` into `gc/`. Other loose inputs go to `other/`.
    **Pictures are the exception**: put an SDBS plot (`.gif`, `.jpg`, `.png`,
    `.bmp`) in `img/` yourself, because a screenshot of the instrument and a
    published plot are both "an image" and irspec cannot tell which you mean.
@@ -149,13 +151,16 @@ folder that holds several kinds.
 | `--md-name NAME` | base name of the `.md`/`.tex`/`.pdf` |
 | `--formats LIST`, `--dpi N` | also write PNG/TIFF/SVG, see [Pictures](#pictures-png-tiff-svg) |
 
-## The three kinds of input
+## Session inputs
 
 | Source | Goes in | What happens |
 |---|---|---|
 | The lab's own instrument file (`.SPA`, `.SPG`) | `SPA/` | decoded directly (checked against a Spectragryph export to 0.0000 %T); peaks picked |
 | NIST WebBook `.jdx` | `jdx/` | **Transmittance** is rescaled 0–1 → 0–100; **Absorbance** is converted to %T; **QUANT-IR gas-phase** files (absorptivity, not an absorbance) need `peak_a` or `cl` in the manifest, see below |
 | A spectrum published only as a picture (SDBS) | `img/` | the trace is read off the image and drawn back over it as a check; a failed calibration or redraw check **stops the run** and names the log in `check/` |
+| A Shimadzu UV-Vis scan (`.vspd`) | `uv/` | absorbance against wavelength with stored peak picks |
+| Shimadzu quantitation data (`.vqud`) | `uv/` | calibration tables, fit and [report snippet](#calibration-curves) |
+| A Thermo Xcalibur chromatogram (`.RAW`) | `gc/` | detector signal against time with labelled peaks and integration tables |
 
 `.jdx` files that use JCAMP's compressed number formats (SQZ/DIF/DUP) are
 refused with a message rather than decoded wrongly.
@@ -227,6 +232,45 @@ and say so in your caption:
 ```
 
 `"cl": <c×L in µmol/mol·m>` is the alternative when you know the product.
+
+## Calibration curves
+
+Put a Shimadzu quantitation file such as `run.vqud` in a session folder or its `uv/`
+subfolder, then run `irspec session DIR`. It exports the instrument tables, the fit CSV
+and the plotting CSVs to `csv/calibration/`. In a report that loads `irspec.sty` and builds
+from `DIR`, include the figure with `\input{calibration_run.tex}`. A folder containing
+only quantitation runs produces the snippets directly. A mixed session also builds its
+ordinary spectrum or chromatogram report according to `--build`.
+
+The `"calibration"` entry in `manifest.json` starts with `"model": "file"` (the
+instrument's stored K1 and K0) and `"equation": true`. Edit those keys, add
+`"weights": "1/y^2"` for a weighted fit, or set the caption in `title`, then rerun.
+Each figure uses one standards block, the last by default. Set `block` to pick an
+earlier one and choose a fitted model if that block has no stored coefficients.
+
+For a standalone fit, use an `irspec vqud` standard summary or full CSV, or a plain
+two-column CSV with headings for concentration and absorbance. For example:
+
+```sh
+irspec calibrate run_standard_summary.csv --unknowns run_sample_summary.csv
+irspec calibrate standards.csv --model ols --x Concentration --y Absorbance
+```
+
+| Model | What it uses |
+|---|---|
+| `file` | Stored K1 and K0 from the companion `_calibration.csv` (default). Use `--calibration` to supply another path. |
+| `ols` | Ordinary least squares with an intercept. |
+| `zero` | Least squares through the origin. |
+| `wls` | Weighted least squares. Supply `--weights` as `1/y`, `1/y^2`, `1/x` or `1/x^2`. A zero in the weight's denominator gives an error. |
+| `poly` | Polynomial least squares. Set `--degree` (default 2) or `degree` in the manifest. |
+
+`irspec calibrate --help` lists all options. The command writes `_fit.csv`, `_points.csv`
+and, when given unknowns with readings, `_unknowns.csv`. It prints a ready-to-paste
+`\irspeccalibration` call and the calculated concentrations. For a polynomial, the
+calculation requires exactly one root in the standards' range.
+Python computes the fit. LaTeX draws the supplied coefficients, the equation and R²
+when available, and guides for any solved unknowns. The [TeX reference](docs/tex.md#calibration-figures)
+lists keys for labels, replicate error bars and equation placement.
 
 ## Names
 
@@ -609,7 +653,7 @@ all you need. Each has its own `--help`.
 | `irspec corr` | Pearson r between spectra (the first is the reference) | `irspec corr plain/REF.csv plain/UNKNOWN.csv` |
 | `irspec vspd` | a Shimadzu UV-Vis `.vspd` → `wavelength,absorbance` CSV; `info`, `peaks` (the picks stored in the file, as a `\labplot[kind=uvvis]` peak list), `verify` against the instrument's text export | `irspec vspd convert scan.vspd --out scan.csv` |
 | `irspec vqud` | a Shimadzu quantitation file (`.vqud`) → CSVs of the standards, the unknowns and the calibration (refitted, and compared with the fit the file stores); `info` reads a `.vqud`, `.vqut` or `.vqum` without writing | `irspec vqud run.vqud out/run` |
-| `irspec calibrate` | fit a concentration–absorbance calibration from standard CSVs | `irspec calibrate run_standard_summary.csv` |
+| `irspec calibrate` | evaluate an instrument calibration or fit standards, calculate unknown concentrations and print a TeX figure call | `irspec calibrate run_standard_summary.csv` |
 | `irspec spectrum` | digitize MS and NMR spectrum pictures into CSVs, peak tables and TeX calls | `irspec spectrum ms PIC.png --x-ticks 10:10 --y-ticks 0:20 --out trace.csv` |
 | `irspec tlc` | turn TLC plate images or PDF pages into black-line contour PNGs | `irspec tlc plate.png --out contour.png` |
 | `irspec gel` | measure synthetic or photographed gels, calibrate band masses and write labelled figures | `irspec gel all gel.json` |
@@ -661,7 +705,10 @@ moved here without changing what they compute. The tests
   CSV and the peak list; the R script's limits and ticks are compared with the
   Python ones; the UV-Vis and GC labels of the matplotlib PDF and the R SVG
   (baseline, line spacing, leader) are measured as the TeX figure's were and
-  held to them.
+  held to them;
+- calibration fits are checked against numerical references. LaTeX tests measure the
+  frame, annotations, replicate bars and unknown guides, and compile a session snippet
+  after changing the model and equation settings in the manifest.
 
 Three more checks run on the author's own coursework folders (the environment
 variable `IRSPEC_LR6_IR` points at them) and are skipped everywhere else; they
@@ -724,7 +771,7 @@ Anything that depends on irspec before 1.0 should pin the minor version
 
 The reasons and the design are in [`docs/roadmap.md`](docs/roadmap.md).
 
-UV-Vis and GC session figures are in. Coming, one kind at a time
+UV-Vis and GC session figures and calibration snippets are in. Coming, one kind at a time
 ([`docs/roadmap.md`](docs/roadmap.md), item 6): MS and NMR spectra digitized from pictures, TLC plates. Out of scope:
 identifying compounds, and anything that extracts figures from copyrighted books.
 

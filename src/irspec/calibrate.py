@@ -1,4 +1,15 @@
-"""Fit a concentration–absorbance calibration and print a LaTeX figure call."""
+r"""Fit a concentration–absorbance calibration and print a LaTeX figure call.
+
+Examples:
+  irspec calibrate run_standard_summary.csv --unknowns run_sample_summary.csv
+  irspec calibrate standards.csv --model ols --x Concentration --y Absorbance
+
+Writes <prefix>_fit.csv (coefficients, R², size and residual standard error),
+<prefix>_points.csv (standards and available replicate spread), and
+<prefix>_unknowns.csv when unknowns have readings. The output includes a
+\irspeccalibration call, the fit summary and unknown concentrations. Polynomial
+inversion requires a unique root in the standards' concentration range.
+"""
 import argparse
 import csv
 import math
@@ -345,21 +356,23 @@ def write_session(folder, entry, prefix, snippet):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="irspec calibrate", description=__doc__)
+    ap = argparse.ArgumentParser(prog="irspec calibrate", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("standards", type=Path, help="vqud standard summary/full or two-column CSV")
     ap.add_argument("--x", help="concentration column name")
     ap.add_argument("--y", help="absorbance column name")
-    ap.add_argument("--block", help="Block to fit (default: last)")
+    ap.add_argument("--block", help="standards block to fit (default: last, one per figure)")
     ap.add_argument("--model", choices=MODELS, default="file",
                     help="stored instrument line (default), ordinary least squares, through "
                          "zero, weighted least squares or polynomial")
-    ap.add_argument("--weights", choices=WEIGHTS, help="weight per standard for wls")
+    ap.add_argument("--weights", choices=WEIGHTS, help="required for wls; denominators must be nonzero")
     ap.add_argument("--degree", type=int, default=2, help="polynomial degree (default: 2)")
-    ap.add_argument("--calibration", type=Path, help="instrument coefficients CSV (file model)")
+    ap.add_argument("--calibration", type=Path,
+                    help="instrument coefficients CSV for the file model (default: companion _calibration.csv)")
     ap.add_argument("--file-direction", choices=DIRECTIONS, default="auto",
                     help="dependent variable of stored K1/K0 (default: best match to standards)")
     ap.add_argument("--unknowns", type=Path, help="unknown sample CSV, e.g. vqud sample summary")
-    ap.add_argument("--output", type=Path, help="output prefix (default: standards export prefix)")
+    ap.add_argument("--output", type=Path, help="output prefix (default: derived from standards filename)")
     args = ap.parse_args(argv)
     prefix = export_prefix(args.standards)
     calibration = args.calibration or (suffixed(prefix, "_calibration.csv") if prefix else None)

@@ -50,6 +50,14 @@ class CtanBundle(unittest.TestCase):
                              (ROOT / "LICENSE").read_bytes())
             self.assertTrue(bundle.read((DOC / "irspec.pdf").as_posix()).startswith(b"%PDF-"))
 
+    @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext to check the manual figure")
+    def test_calibration_example_is_drawn(self):
+        with ZipFile(self.archive) as bundle:
+            pdf = bundle.read((DOC / "irspec.pdf").as_posix())
+        text = subprocess.check_output(["pdftotext", "-layout", "-", "-"], input=pdf).decode()
+        self.assertRegex(text, r"Figure \d+\. Calibration of the standards\.")
+        self.assertIn("0.9900", text)
+
     def test_extracted_manual_compiles(self):
         for name in ("lualatex", "pdflatex"):
             with self.subTest(engine=name):
