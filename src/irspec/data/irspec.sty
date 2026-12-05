@@ -9,7 +9,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/05 v0.6.2 CSV spectrum and gel figures]
+\ProvidesPackage{irspec}[2026/12/05 v0.6.3 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -19,6 +19,7 @@
 \RequirePackage{iftex}
 \RequirePackage{float}
 \RequirePackage{pgfplots}
+\RequirePackage{pgfplotstable}
 \RequirePackage{tikz}
 \usetikzlibrary{pgfplots.groupplots,positioning}
 
@@ -759,6 +760,167 @@
   clip mode=individual,
   every axis plot/.append style={irspec uvvis window},
 }
+% Calibration is a single-plot kind. Its CSV starts with concentration and
+% absorbance (the headings also serve as labels unless overridden).
+\let\irspec@peaks@none\@gobble
+\labdefineplotkind{calibration}{[index]0}{[index]1}{none}{%
+  axis lines=box, tick align=outside, clip mode=individual,
+  enlarge x limits=0.05, enlarge y limits=0.08,
+  xlabel={\irspec@cal@xlabel}, ylabel={\irspec@cal@ylabel},
+  slope=, intercept=, coeffs=, r2=, digits=4, eqpos=north west,
+  equation=true, errorbars=false, unknowns=,
+}
+\pgfplotsset{
+  slope/.store in=\irspec@cal@slope,
+  intercept/.store in=\irspec@cal@intercept,
+  coeffs/.store in=\irspec@cal@coeffs,
+  r2/.store in=\irspec@cal@r,
+  digits/.store in=\irspec@cal@digits,
+  equation/.is choice,
+  equation/true/.code={\let\irspec@cal@equation\@firstofone},
+  equation/false/.code={\let\irspec@cal@equation\@gobble},
+  errorbars/.is choice,
+  errorbars/true/.code={\let\irspec@cal@errors\@firstofone},
+  errorbars/false/.code={\let\irspec@cal@errors\@gobble},
+  unknowns/.store in=\irspec@cal@unknowns,
+  eqpos/.is choice,
+  eqpos/north west/.code={\def\irspec@cal@pos{0,1}\def\irspec@cal@anchor{north west}},
+  eqpos/north east/.code={\def\irspec@cal@pos{1,1}\def\irspec@cal@anchor{north east}},
+  eqpos/south west/.code={\def\irspec@cal@pos{0,0}\def\irspec@cal@anchor{south west}},
+  eqpos/south east/.code={\def\irspec@cal@pos{1,0}\def\irspec@cal@anchor{south east}},
+}
+\newcommand{\irspec@prepare@calibration}[1]{%
+  \pgfplotstableread[col sep=comma,text indicator="]{#1}\irspec@cal@table
+  \pgfplotstablegetcolumnnamebyindex{0}\of\irspec@cal@table\to\irspec@cal@xlabel
+  \pgfplotstablegetcolumnnamebyindex{1}\of\irspec@cal@table\to\irspec@cal@ylabel
+  \ifdefstring{\irspec@cal@xlabel}{concentration}{\def\irspec@cal@xlabel{Concentration}}{}%
+  \ifdefstring{\irspec@cal@ylabel}{absorbance}{\def\irspec@cal@ylabel{Absorbance}}{}%
+}
+\newcommand{\irspec@cal@number}[1]{%
+  \pgfmathprintnumber[fixed,fixed zerofill,precision=\irspec@cal@digits,1000 sep={}]{#1}}
+\ExplSyntaxOn
+\clist_new:N \l__irspec_cal_coeffs_clist
+\tl_new:N \l__irspec_cal_expr_tl
+\tl_new:N \l__irspec_cal_equation_tl
+\fp_new:N \l__irspec_cal_lo_fp
+\fp_new:N \l__irspec_cal_hi_fp
+
+\cs_new_protected:Npn \irspec@cal@limit #1
+  {
+    \tl_if_blank:VF #1
+      {
+        \fp_set:Nn \l__irspec_cal_lo_fp { min(\l__irspec_cal_lo_fp,#1) }
+        \fp_set:Nn \l__irspec_cal_hi_fp { max(\l__irspec_cal_hi_fp,#1) }
+      }
+  }
+\cs_new_protected:Npn \irspec@cal@model
+  {
+    \tl_if_blank:VTF \irspec@cal@coeffs
+      {
+        \bool_lazy_or:nnT
+          { \tl_if_blank_p:V \irspec@cal@slope }
+          { \tl_if_blank_p:V \irspec@cal@intercept }
+          { \PackageError{irspec}{Calibration~needs~slope~and~intercept~or~coeffs}
+              {Give~the~coefficients~from~irspec~calibrate.} }
+        \clist_set:Nx \l__irspec_cal_coeffs_clist {\irspec@cal@intercept,\irspec@cal@slope}
+        \def\irspec@cal@samples{2}
+      }
+      {
+        \clist_set:NV \l__irspec_cal_coeffs_clist \irspec@cal@coeffs
+        \def\irspec@cal@samples{101}
+      }
+    % Build a Horner expression once. PGF uses x, while the guide marks
+    % evaluate the same expression with their numeric concentration.
+    \tl_set:Nn \l__irspec_cal_expr_tl {0}
+    \tl_clear:N \l__irspec_cal_equation_tl
+    \int_step_inline:nnnn {\clist_count:N \l__irspec_cal_coeffs_clist} {-1} {1}
+      {
+        \edef\irspec@cal@a{\clist_item:Nn \l__irspec_cal_coeffs_clist {##1}}
+        \tl_set:Nx \l__irspec_cal_expr_tl
+          {(\exp_not:V \l__irspec_cal_expr_tl * \exp_not:N \irspec@cal@x + (\irspec@cal@a))}
+        \fp_compare:nTF {\irspec@cal@a < 0}
+          { \tl_put_right:Nn \l__irspec_cal_equation_tl {-} }
+          { \tl_if_empty:NF \l__irspec_cal_equation_tl
+              { \tl_put_right:Nn \l__irspec_cal_equation_tl {+} } }
+        \tl_put_right:Nx \l__irspec_cal_equation_tl
+          {\exp_not:N \irspec@cal@number {\fp_eval:n {abs(\irspec@cal@a)}}}
+        \int_compare:nNnT {##1} > {1}
+          { \tl_put_right:Nn \l__irspec_cal_equation_tl {\,c} }
+        \int_compare:nNnT {##1} > {2}
+          { \tl_put_right:Nx \l__irspec_cal_equation_tl {^{\int_eval:n {##1-1}}} }
+      }
+  }
+\cs_new_protected:Npn \irspec@draw@calibration
+  {
+    \irspec@cal@model
+    \fp_set:Nn \l__irspec_cal_lo_fp {inf}
+    \fp_set:Nn \l__irspec_cal_hi_fp {-inf}
+    \pgfplotstableforeachcolumnelement{[index]0}\of\irspec@cal@table\as\irspec@cal@x
+      {\irspec@cal@limit{\irspec@cal@x}}
+    \tl_if_blank:VF \irspec@cal@unknowns
+      {
+        \pgfplotstableread[col~sep=comma,text~indicator="]{\irspec@cal@unknowns}\irspec@cal@samplescsv
+        \pgfplotstableforeachcolumnelement{concentration}\of\irspec@cal@samplescsv\as\irspec@cal@x
+          {\irspec@cal@limit{\irspec@cal@x}}
+      }
+    \def\irspec@cal@x{x}
+    \expanded{
+      \noexpand\addplot[color=\irspec@tc,no~marks,samples=\irspec@cal@samples,
+        domain=\fp_to_decimal:N \l__irspec_cal_lo_fp \c_colon_str \fp_to_decimal:N \l__irspec_cal_hi_fp]
+        {\l__irspec_cal_expr_tl};
+    }
+    \cs_set:Npn \irspec@cal@erroropts {}
+    \irspec@cal@errors
+      {
+        \pgfplotstablegetcolumnindexforname{spread}\of\irspec@cal@table\to\irspec@cal@spread
+        \ifnum\irspec@cal@spread>-1\relax
+          \cs_set:Npn \irspec@cal@erroropts
+            {,error~bars/.cd,y~dir=both,y~explicit}
+        \fi
+      }
+    \expanded{
+      \noexpand\addplot[black,only~marks,mark=*,mark~size=1.6pt\irspec@cal@erroropts]
+        table[irspec~kind~calibration~table,y~error~expr={0\noexpand\thisrow{spread}}]
+        \noexpand\irspec@cal@table;
+    }
+    \pgfplotsextra{\irspec@cal@annotations}
+  }
+\cs_new_protected:Npn \irspec@cal@annotations
+  {
+    \tl_if_blank:VF \irspec@cal@unknowns
+      {
+        \begin{scope}
+        \expanded{
+          \noexpand\clip (rel~axis~cs\c_colon_str 0,0) rectangle (rel~axis~cs\c_colon_str 1,1);
+          \noexpand\coordinate (irspec-cal-origin) at (rel~axis~cs\c_colon_str 0,0);
+        }
+        \pgfplotstableforeachcolumnelement{concentration}\of\irspec@cal@samplescsv\as\irspec@cal@x
+          {
+            \tl_if_blank:VF \irspec@cal@x
+              {
+                \expanded{\noexpand\coordinate (irspec-cal-sample) at
+                  (axis~cs\c_colon_str \irspec@cal@x,\fp_eval:n {\l__irspec_cal_expr_tl});}
+                \draw[thin,densely~dashed,black!65]
+                  (irspec-cal-sample |- irspec-cal-origin) --
+                  (irspec-cal-sample) -- (irspec-cal-sample -| irspec-cal-origin);
+                \filldraw[fill=white,draw=black] (irspec-cal-sample) circle[radius=2pt];
+              }
+          }
+        \end{scope}
+      }
+    \irspec@cal@equation
+      {
+        \expanded{
+          \noexpand\node[anchor=\irspec@cal@anchor,inner~sep=3pt,outer~sep=3pt,
+            draw=black!40,fill=white,font=\noexpand\scriptsize]
+            at (rel~axis~cs\c_colon_str \irspec@cal@pos)
+        }
+          {$A=\l__irspec_cal_equation_tl
+            \tl_if_blank:VF \irspec@cal@r {,\quad R^2=\irspec@cal@number{\irspec@cal@r}}$};
+      }
+  }
+\ExplSyntaxOff
+
 % xsize / ysize (v1.28.4): a plot's width / height as a fraction of what it
 % would otherwise be -- the 14.5 x 9.5 cm default, or the call's own width=/
 % height= -- e.g. \labplot[kind=ms, xsize=0.9, ysize=0.3]: 90 % as wide, 30 %
@@ -1046,6 +1208,9 @@
 \newcommand{\irspec@plotbody}[4]{%
   \irspec@pickstd@single
   \irspec@insets@build{#1}%
+  \ifcsname irspec@prepare@#1\endcsname
+    \csname irspec@prepare@#1\endcsname{#3}%
+  \fi
   \begin{tikzpicture}
     \begin{axis}[
       width=14.5cm, height=9.5cm,
@@ -1053,10 +1218,14 @@
       every axis plot/.append style={line width=0.5pt},
       #2,
     ]
-    \addplot[color=\irspec@tc, line join=round] table[irspec kind #1 table,col sep=comma] {#3};
-    \irspec@tracemin{#1}{#3}
-    \irspec@inintegrals
-    \csname irspec@kind@#1@peaks\endcsname{#4}
+    \ifcsname irspec@draw@#1\endcsname
+      \csname irspec@draw@#1\endcsname
+    \else
+      \addplot[color=\irspec@tc, line join=round] table[irspec kind #1 table,col sep=comma] {#3};
+      \irspec@tracemin{#1}{#3}
+      \irspec@inintegrals
+      \csname irspec@kind@#1@peaks\endcsname{#4}%
+    \fi
     \irspec@inmarks
     \end{axis}
     \irspec@inaxes
@@ -1209,6 +1378,10 @@
 \newcommand{\irspec@labplot@i}[6]{%
   \Lab@placeplot{#1}{\irspec@plotbody{#5}{#6}{#2}{#3}}{#4}}
 \NewDocumentCommand{\labplot}{O{} O{H} m m m}{\irspec@labplot{#1}{#2}{#3}{#4}{#5}}
+
+% One fitted calibration per figure, with the usual plot and placement keys.
+\NewDocumentCommand{\irspeccalibration}{O{} O{H} m m}{%
+  \irspec@labplot{kind=calibration,#1}{#2}{#3}{}{#4}}
 
 % \irspectrum[pgfplots options][placement]{csv}{y-axis label}{peaks}{caption}
 %   peaks = comma list of x/label_y pairs: 3320.8/70.9,3160.8/61.6,...

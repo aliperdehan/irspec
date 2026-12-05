@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.3 (2026-12-05)
+
+- Draw calibration figures with `\irspeccalibration`. Plot the standards, a
+  supplied line or polynomial, an equation and optional replicate bars and
+  unknown-sample guides.
+
 ## 0.6.2 (2026-12-05)
 
 - Add `irspec calibrate` to evaluate the instrument's calibration or fit a new
