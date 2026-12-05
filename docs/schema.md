@@ -18,12 +18,13 @@ Two numbers version it:
   `"uvvis"` (absorbance against wavelength, `uv/`), or `"gc"` (signal against time, `gc/`). Roadmap item 6 adds others (chromatograms,
   ...). Every `--json` object says it
   (`kind` on the object, and on each spectrum inside it), so a reader never has to assume. In a
-  file (`manifest.json` entry, `figures.json` entry) `kind` is optional and **absent means
+  trace entry (`manifest.json` or `figures.json`) `kind` is optional and **absent means
   `"ir"`**; irspec writes it there only for a kind other than `ir` (`src/irspec/kinds.py`; a
   kind owns folders, and `session` fills in the kind of a file in another kind's folder, and
   refuses an entry whose stated kind does not own its folder). A reader that finds a value it does not know must refuse rather than
   draw it as IR: `Figure.from_entry`, `session`, `preview` and `edit peak` do (`edit set`, `unset`,
   `move` and `remove` work on any entry, and their `--json` `kind` is the entry's as stored).
+  Session manifests also support `"calibration"` for quantitation data.
 - **`format` is the file's own format**: `"spa"`, `"jdx"`, `"csv"`, `"vspd"`, `"raw"` (and, for a
   picture, the extension). Not to be confused with `kind`.
 - **Paths** are relative to the session folder and use `/`. The one exception is the top-level
@@ -42,12 +43,12 @@ Two numbers version it:
 
 ## `manifest.json`
 
-A JSON list, one object per spectrum, in figure order. The first `session` run writes it; every
+A JSON list, one object per input, in figure order. The first `session` run writes it; every
 later run keeps it. All keys except `file` are optional.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `file` | string | the spectrum, relative to the folder: `SPA/…`, `jdx/…`, `img/…` |
+| `file` | string | input path relative to the folder, e.g. `SPA/…`, `jdx/…`, `img/…`, `uv/…` or `gc/…` |
 | `title` | string | the caption under the figure |
 | `peaks` | list of `[wavenumber, label_y]` | the labelled bands; `[]` is none, an absent key means "pick them" |
 | `axis` | string | y-axis label, default `Transmittance %` |
@@ -79,9 +80,21 @@ with time in minutes and signal in counts. `axis` overrides the detector's y lab
 | `crop` | object | `xmin`, `xmax` (minutes), `correct` (bool, default false), `exclude` (comma-separated time ranges), `title` (string); adds a second figure; requests outside the crop or inside exclusions are dropped |
 | `full` | boolean | default true; false keeps only the crop and requires `crop` |
 
+Quantitation inputs (`uv/*.vqud`, any case) carry `kind: "calibration"`. The `title`
+is the caption. The generated figure is a TeX snippet for a report to input.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `model` | string | `"file"` (stored coefficients, default), `"ols"`, `"zero"`, `"wls"`, or `"poly"` |
+| `weights` | string | required for `"wls"`: `"1/y"`, `"1/y^2"`, `"1/x"`, or `"1/x^2"` |
+| `equation` | boolean | show the equation and available R² (default true) |
+| `block` | string or integer | standards block to fit (default last) |
+| `degree` | integer | positive degree for `"poly"` (default 2) |
+
 ## `figures.json`
 
-What `session` writes beside the manifest, after the run: the list every drawing backend reads.
+What `session` writes beside the manifest, after the run: the list of trace figures every
+drawing backend reads.
 A list of objects, in figure order.
 
 | Key | Type | Meaning |
@@ -107,7 +120,7 @@ A real run, `--dry-run`, or (with `--preview`) the preview below. The progress l
 
 | Key | Type | Meaning |
 |---|---|---|
-| `kind` | string | the one kind of the folder's spectra (`"ir"`), or `"mixed"` |
+| `kind` | string | the one kind of the folder's inputs (e.g. `"ir"` or `"calibration"`), or `"mixed"` |
 | `folder` | string | the folder, absolute |
 | `dry_run` | boolean | true under `--dry-run`: then only `kind`, `folder`, `dry_run` and `moves` exist |
 | `moves` | list of objects with `from` and `to` | loose files filed into `SPA/`, `jdx/`, … (made, or planned) |
@@ -128,9 +141,11 @@ A `spectra` item:
 | `csv`, `plain` | string | the archival and the plain CSV |
 | `integrate` | string | GC only: this figure's triangulation and integration tables, relative to the session folder |
 
-`outputs`: `manifest`, `figures`, `markdown` (strings), `tex` and `pdf` (string, or null when not
-made), `pictures` (list of strings, from `--formats`). GC sessions also include `integrate`
-(a list of relative table paths, one per GC figure, in figure order).
+`outputs`: `manifest` and `figures` (strings), `markdown`, `tex` and `pdf` (string, or null
+when not made), `pictures` (list of strings, from `--formats`). GC sessions also include
+`integrate` (a list of relative table paths, one per GC figure, in figure order). Sessions
+with `.vqud` inputs include `calibrations` (a list of relative TeX snippet paths in manifest
+order). With only calibration inputs, `build.mode` is `"none"`.
 
 ## `irspec session DIR --preview --json`
 
@@ -139,6 +154,9 @@ Writes nothing. `{kind, moves, spectra, images}`: `kind` as in a real run; `move
 (or `error`, with the exit status 1, for one that could not be read); `images` one object per
 picture (`file`, `kind`, `name`, `csv`, `plain`, `note`): pictures are digitized by a real run,
 not drawn here.
+
+With quantitation inputs, `calibrations` lists the planned `uv/…` input paths. A full run
+exports and fits their standards.
 
 ## `irspec preview FILE --json`
 

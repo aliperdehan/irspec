@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.4 (2026-12-06)
+
+- Export Shimadzu quantitation runs in `irspec session`. Keep calibration settings
+  in the manifest and write a TeX snippet for each run.
+
 ## 0.6.3 (2026-12-05)
 
 - Draw calibration figures with `\irspeccalibration`. Plot the standards, a

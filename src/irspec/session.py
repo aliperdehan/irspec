@@ -12,7 +12,8 @@ did for the instrument's own .SPA files, in the same folder layout:
       SPA/   *.SPA          the instrument's own spectra
       jdx/   *.jdx          JCAMP-DX reference spectra (NIST WebBook, QUANT-IR)
       img/   *.gif|jpg|...  spectra published only as a picture (SDBS)
-      csv/   archival CSVs        plain/  the CSVs the figures read (always %T)
+      uv/    *.vspd, *.vqud       Shimadzu scans and quantitation runs
+      csv/   archival CSVs        plain/  the CSVs the trace figures read
       check/ digitiser logs and overlays          manifest.json
       ir_<dd-mm>.md / .tex / .pdf  (uvvis_, gc_ for those folders, figures_ for several kinds)
 
@@ -37,6 +38,9 @@ prominence, distance):
     check    images only: the peak table printed under the plot, typed as
              "3490:84,2977:6,...", for ir_digitize's own cross-check
     args     images only: more ir_digitize flags, as a list
+    model, weights, equation, block, degree
+             .vqud only: calibration settings (see docs/schema.md). The run
+             writes calibration_STEM.tex for a report to input.
 
 What it does to a reference spectrum is exactly what the WebBook/SDBS HOWTO
 recipes did by hand, so the CSVs are byte-identical to the ones made that way
@@ -47,13 +51,14 @@ recipes did by hand, so the CSVs are byte-identical to the ones made that way
                        absorbance_to_transmittance
   image                ir_digitize convert (a failed calibration or redraw
                        check stops the session and names the log)
-Every figure is %Transmittance. Peaks are picked (or taken from the manifest,
+IR figures are %Transmittance. Peaks are picked (or taken from the manifest,
 where you can edit them) and the figure list is written as a Markdown file for
 pdfmd and, with --build latex, as a plain .tex built by lualatex. Both load
 irspec.sty.
 """
 import argparse
 import contextlib
+import csv
 import importlib
 import io
 import json
@@ -62,22 +67,26 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 
 from . import ir_organize as _io
-from . import export, jdx_tool, kinds, layout, spa_tool, texout
+from . import calibrate, export, jdx_tool, kinds, layout, spa_tool, texout
 from .figure import FIGURES_NAME, Figure, write_figures
 from .filenames import contained_path, filename_component
+from .naming import allocate
 
 IMG_EXT = kinds.IMG_EXT
 CAS_RE = re.compile(r"^(\d{2,7}-\d\d-\d)")
 KIND_DIRS = kinds.IR.folders   # SPA/, jdx/, img/: IR's; kind_dirs() has every registered kind's
+CALIBRATION = "calibration"
+QUANT_DIR, QUANT_EXT = "uv", (".vqud",)
 
 
 def kind_dirs():
-    """(subfolder, extensions) of every registered kind, read now (a kind may be registered late)."""
-    return tuple(d for k in kinds.all_kinds() for d in k.folders)
+    """Session input folders, including quantitation tables and the registered trace kinds."""
+    return ((QUANT_DIR, QUANT_EXT), *(d for k in kinds.all_kinds() for d in k.folders))
 TRANSMITTANCE = "Transmittance %"
 
 
@@ -125,6 +134,8 @@ GENERATED_EXT = _io.GENERATED_EXT + (".tex", ".sty", ".aux", ".log")
 def filing_folder(name):
     """The subfolder a loose file goes to: a kind's own (other than IR's, whose filing is
     ir_organize.classify: SPA/, jdx/, other/, and pictures are not filed), else classify's."""
+    if name.lower().endswith(QUANT_EXT):
+        return QUANT_DIR
     for k in kinds.all_kinds():
         if k is kinds.IR:
             continue
@@ -134,10 +145,18 @@ def filing_folder(name):
     return _io.classify(name)
 
 
+def input_kind(rel):
+    """The manifest kind of a filed input, including non-trace calibration figures."""
+    if rel.startswith(QUANT_DIR + "/") and rel.lower().endswith(QUANT_EXT):
+        return CALIBRATION
+    kind = kinds.for_path(rel)
+    return kind.name if kind is not None else None
+
+
 def folder_kind(rels):
-    """The `kind` of a folder's --json object: the one kind of all its spectra, the default when
+    """The `kind` of a folder's --json object: the one kind of all its inputs, the default when
     there are none, "mixed" when there are several. Files no kind owns (other/) do not count."""
-    names = {k.name for k in map(kinds.for_path, rels) if k is not None}
+    names = set(map(input_kind, rels)) - {None}
     return names.pop() if len(names) == 1 else ("mixed" if names else kinds.DEFAULT.name)
 
 
@@ -243,16 +262,22 @@ def build_manifest(folder, titles, sort, planned=None):
         stem = spa_tool.clean_stem(_io.entry_file(e))
         if stem in titles:
             e["title"] = titles[stem]
+        owner = input_kind(e["file"])
+        if owner == CALIBRATION:
+            if e.setdefault("kind", CALIBRATION) != CALIBRATION:
+                raise ValueError(f"{e['file']}: its kind must be {CALIBRATION!r}")
+            e.setdefault("model", "file")
+            e.setdefault("equation", True)
+            continue
         try:
             stated = kinds.of(e)
         except ValueError as err:   # a `kind` this irspec does not draw: refused, never drawn as IR
             raise ValueError(f"{e['file']}: {err}")
-        owner = kinds.for_path(e["file"])
-        if "kind" not in e and owner is not None and owner is not kinds.DEFAULT:
-            e["kind"] = owner.name      # absent means IR, so a file of another kind says so
-        elif owner is not None and stated is not owner:
+        if "kind" not in e and owner is not None and owner != kinds.DEFAULT.name:
+            e["kind"] = owner           # absent means IR, so a file of another kind says so
+        elif owner is not None and stated.name != owner:
             raise ValueError(f"{e['file']}: its kind is {stated.name!r}, but it is in "
-                             f"{e['file'].rsplit('/', 1)[0]}/, the folder of {owner.name!r} files")
+                             f"{e['file'].rsplit('/', 1)[0]}/, the folder of {owner!r} files")
     return entries
 
 
@@ -446,6 +471,24 @@ def allocate_output_names(folder, entries):
         raise SessionError(str(err)) from err
 
 
+def write_calibrations(folder, entries, csv_dir):
+    if not entries:
+        return []
+    directory = Path(csv_dir) / CALIBRATION
+    directory.mkdir(exist_ok=True)
+    names = allocate([e["file"] for e in entries], [reference_name(folder, e) for e in entries])
+    snippets = []
+    for e, name in zip(entries, names):
+        snippet = Path(reference_output(folder, f"calibration_{name}.tex", e))
+        try:
+            calibrate.write_session(Path(folder), e, directory / name, snippet)
+        except (OSError, ValueError, csv.Error) as err:
+            raise SessionError(f"{e['file']}: {err} (see manifest.json)") from err
+        snippets.append(snippet.name)
+        print(f"wrote {snippet}")
+    return snippets
+
+
 def planned_names(folder, e):
     """(name, csv, plain) a spectrum's CSVs get, relative to the folder, as `process` writes them."""
     if e["file"].startswith("SPA/"):
@@ -483,7 +526,7 @@ def preview_folder(folder, titles, sort, width, height, braille, as_json):
     planned = {}
     for src, dst in moves:
         r = _rel(folder, dst)
-        if kinds.for_path(r) is not None and not r.lower().endswith(IMG_EXT):
+        if input_kind(r) is not None and not r.lower().endswith(IMG_EXT):
             planned[r] = src
     mpath = os.path.join(folder, "manifest.json")
     listed = set()
@@ -497,9 +540,11 @@ def preview_folder(folder, titles, sort, width, height, braille, as_json):
     if not entries:
         stop("no spectra found (SPA/, jdx/ or img/)")
 
-    allocate_output_names(folder, entries)
+    calibrations = [e["file"] for e in entries if e.get("kind") == CALIBRATION]
+    traces = [e for e in entries if e.get("kind") != CALIBRATION]
+    allocate_output_names(folder, traces)
     spectra, images, blocks, failed = [], [], [], False
-    for e in entries:
+    for e in traces:
         rel = e["file"]
         name, csv, plain = planned_names(folder, e)
         if rel.lower().endswith(IMG_EXT):
@@ -523,10 +568,12 @@ def preview_folder(folder, titles, sort, width, height, braille, as_json):
         blocks.append(f"=== {rel}  ({where}) ===\ntitle:   {head['title']}\n"
                       f"csv:     {csv}\nplain:   {plain}\n\n{text}")
     if as_json:
-        print(json.dumps({"kind": folder_kind(e["file"] for e in entries),
-                          "moves": [{"from": _rel(folder, a), "to": _rel(folder, b)}
-                                    for a, b in moves],
-                          "spectra": spectra, "images": images}, ensure_ascii=False))
+        report = {"kind": folder_kind(e["file"] for e in entries),
+                  "moves": [{"from": _rel(folder, a), "to": _rel(folder, b)} for a, b in moves],
+                  "spectra": spectra, "images": images}
+        if calibrations:
+            report["calibrations"] = calibrations
+        print(json.dumps(report, ensure_ascii=False))
         return 1 if failed else 0
     for src, dst in moves:
         print(move_line(folder, src, dst, True))
@@ -537,6 +584,8 @@ def preview_folder(folder, titles, sort, width, height, braille, as_json):
         for im in images:
             print(f"{im['file']}  ->  {im['csv']}, {im['plain']}")
         print()
+    for rel in calibrations:
+        print(f"{rel}: calibration snippet written by a full session")
     print("preview only: nothing was written.")
     return 1 if failed else 0
 
@@ -567,18 +616,21 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
         raise SessionError(f"manifest.json cannot be used ({err})")
     if not entries:
         raise SessionError("no spectra found (SPA/, jdx/ or img/)")
-    allocate_output_names(folder, entries)
+    calibrations = [e for e in entries if e.get("kind") == CALIBRATION]
+    traces = [e for e in entries if e.get("kind") != CALIBRATION]
+    allocate_output_names(folder, traces)
     csv_dir, plain_dir = os.path.join(folder, "csv"), os.path.join(folder, "plain")
     os.makedirs(csv_dir, exist_ok=True)
     os.makedirs(plain_dir, exist_ok=True)
     results = []
-    for e in entries:
+    for e in traces:
         r = process(folder, e, csv_dir, plain_dir)
         for result in (r if isinstance(r, list) else [r]):
             results.append((e, result))
             print(f"# {result['stem']}: axis={result['axis_label']} "
                   f"peaks={result['n_peaks']} ymin={result['ymin']}")
     _io.save_manifest(folder, entries)
+    snippets = write_calibrations(folder, calibrations, csv_dir)
     if report is not None:
         report["kind"] = folder_kind(e["file"] for e in entries)
     figures = [Figure.from_organize_result(r, folder, kinds.of(e).name)
@@ -590,16 +642,23 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
             raise SessionError(f"{e['file']}: {err} (in manifest.json; `irspec edit` can "
                                f"change or unset it)")
     write_figures(figures, os.path.join(folder, FIGURES_NAME))
-    base = md_name or _io.default_md_name(folder, md_prefix(e["file"] for e in entries))
-    md = os.path.join(folder, base + ".md")
-    with open(md, "w", encoding="utf-8") as f:
-        f.write(texout.render_md(figures))
-    print(f"wrote {md} ({len(figures)} spectra)")
+    base = md_name or _io.default_md_name(folder, md_prefix(e["file"] for e in traces))
+    md = None
+    if figures:
+        md = os.path.join(folder, base + ".md")
+        with open(md, "w", encoding="utf-8") as f:
+            f.write(texout.render_md(figures))
+        print(f"wrote {md} ({len(figures)} spectra)")
 
-    if build == "auto":
+    if not figures:
+        build = "none"
+    elif build == "auto":
         build = "pdfmd" if find_pdfmd(pdfmd) else "latex"
-    out = {"manifest": "manifest.json", "figures": FIGURES_NAME, "markdown": _rel(folder, md),
+    out = {"manifest": "manifest.json", "figures": FIGURES_NAME,
+           "markdown": _rel(folder, md) if md else None,
            "tex": None, "pdf": None, "pictures": []}
+    if snippets:
+        out["calibrations"] = snippets
     tables = [_rel(folder, r["integrate_path"]) for _, r in results if r.get("integrate_path")]
     if tables:
         out["integrate"] = tables
@@ -624,6 +683,8 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
             print(f"wrote {pdf}")
         if formats:
             pdf = os.path.join(folder, base + ".pdf")
+            if not figures:
+                raise SessionError("--formats needs a spectrum or chromatogram in the session")
             if not os.path.exists(pdf):
                 raise SessionError("--formats needs the PDF: use --build pdfmd or latex")
             for p in export.export_pdf(pdf, formats, os.path.join(folder, "figures"),

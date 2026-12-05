@@ -4,6 +4,7 @@ import csv
 import math
 import os
 import statistics
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Tuple
@@ -11,6 +12,7 @@ from typing import Optional, Tuple
 import numpy as np
 from numpy.polynomial import Polynomial
 
+from .filenames import contained_path
 from .spa_tool import latex_escape
 
 MODELS = ("file", "ols", "zero", "wls", "poly")
@@ -303,6 +305,43 @@ def write_outputs(prefix, standards, result, samples=()):
                   ((number(x), number(a), name, result.model, status)
                    for name, a, x, status in predictions))
     return points_path, unknowns_path, predictions
+
+
+def write_session(folder, entry, prefix, snippet):
+    """Export one .vqud, evaluate the selected block and publish its report snippet."""
+    from .session import must
+
+    equation = entry["equation"]
+    if type(equation) is not bool:
+        raise ValueError("equation must be true or false")
+    # Read this run's tables only. The instrument exporter omits files when
+    # the input has no corresponding readings.
+    with tempfile.TemporaryDirectory(dir=prefix.parent) as scratch:
+        staged = Path(scratch) / prefix.name
+        must("vqud_tool", [folder / entry["file"], staged], entry["file"])
+        summary = suffixed(staged, STANDARD_SUMMARY)
+        if not summary.is_file():
+            raise ValueError("no standards table was exported")
+        standards = read_standards(summary, block=entry.get("block"))
+        calibration = suffixed(staged, "_calibration.csv")
+        result = fit_export(standards, calibration if calibration.is_file() else None,
+                            model=entry["model"], weights=entry.get("weights"),
+                            degree=entry.get("degree", 2))
+        sample_summary = suffixed(staged, "_sample_summary.csv")
+        samples = (read_unknowns(sample_summary, standards.y_label)
+                   if sample_summary.is_file() else [])
+        points, unknowns, predictions = write_outputs(staged, standards, result, samples)
+        points = (prefix.parent / points.name).relative_to(folder)
+        unknowns = ((prefix.parent / unknowns.name).relative_to(folder)
+                    if any(x is not None for _, _, x, _ in predictions) else None)
+        call = tex_call(result, standards, points, unknowns, caption=entry["title"],
+                        equation=equation)
+        tables = [(p, contained_path(prefix.parent, p.name)) for p in staged.parent.iterdir()]
+        staged_snippet = staged.parent / snippet.name
+        staged_snippet.write_text(call + "\n", encoding="utf-8")
+        for source, destination in tables:
+            source.replace(destination)
+        staged_snippet.replace(snippet)
 
 
 def main(argv=None):
