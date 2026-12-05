@@ -15,6 +15,7 @@
     irspec corr ...         Pearson r between spectra                 (ir_corr)
     irspec vspd ...         Shimadzu UV-Vis .vspd -> CSV, stored picks (vspd_tool)
     irspec vqud ...         Shimadzu UV-Vis quantitation tables -> CSVs (vqud_tool)
+    irspec calibrate ...    fit calibration standards -> CSVs and a TeX call
     irspec gc ...           Thermo Xcalibur .RAW (GC) -> CSVs, crop, baseline, peak areas (gc_tool)
     irspec spectrum ...      digitize MS and NMR spectrum pictures into CSVs, peak tables and TeX calls (spectrum_digitize)
     irspec tlc ...      turn TLC plate images or PDF pages into black-line contour PNGs (tlc_contour)
@@ -47,6 +48,7 @@ COMMANDS = {
     "corr": "ir_corr",
     "vspd": "vspd_tool",
     "vqud": "vqud_tool",
+    "calibrate": "calibrate",
     "gc": "gc_tool",
     "scan": "scan_clean",
     "gel": "gel_tool",

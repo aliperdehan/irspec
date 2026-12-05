@@ -609,6 +609,7 @@ all you need. Each has its own `--help`.
 | `irspec corr` | Pearson r between spectra (the first is the reference) | `irspec corr plain/REF.csv plain/UNKNOWN.csv` |
 | `irspec vspd` | a Shimadzu UV-Vis `.vspd` → `wavelength,absorbance` CSV; `info`, `peaks` (the picks stored in the file, as a `\labplot[kind=uvvis]` peak list), `verify` against the instrument's text export | `irspec vspd convert scan.vspd --out scan.csv` |
 | `irspec vqud` | a Shimadzu quantitation file (`.vqud`) → CSVs of the standards, the unknowns and the calibration (refitted, and compared with the fit the file stores); `info` reads a `.vqud`, `.vqut` or `.vqum` without writing | `irspec vqud run.vqud out/run` |
+| `irspec calibrate` | fit a concentration–absorbance calibration from standard CSVs | `irspec calibrate run_standard_summary.csv` |
 | `irspec spectrum` | digitize MS and NMR spectrum pictures into CSVs, peak tables and TeX calls | `irspec spectrum ms PIC.png --x-ticks 10:10 --y-ticks 0:20 --out trace.csv` |
 | `irspec tlc` | turn TLC plate images or PDF pages into black-line contour PNGs | `irspec tlc plate.png --out contour.png` |
 | `irspec gel` | measure synthetic or photographed gels, calibrate band masses and write labelled figures | `irspec gel all gel.json` |

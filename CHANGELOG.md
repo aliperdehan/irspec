@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.2 (2026-12-05)
+
+- Add `irspec calibrate` to evaluate the instrument's calibration or fit a new
+  model to the standards, calculate unknown concentrations and print a TeX call.
+
 ## 0.6.1 (2026-12-04)
 
 - Move Palleros figure extraction into irspec as `irspec palleros`, with `page`, `auto`,
