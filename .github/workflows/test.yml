@@ -10,10 +10,11 @@ on:
 
 jobs:
   test:
+    # ubuntu-latest became Ubuntu 26.04 (2026-11), for which setup-python has no Python 3.9: the Linux leg is pinned to 24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]
         python: ["3.9", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
