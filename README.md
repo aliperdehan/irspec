@@ -796,7 +796,11 @@ PyPI project lists this repository, `publish.yml` and the environment `pypi`).
 
 ## Licence
 
-irspec is MIT, see `LICENSE`. It bundles three unmodified fonts from the STIX
+irspec has two licences, by role. `tex/irspec.sty` (and its identical copy in
+`src/irspec/data/`) and the CTAN bundle's manual and readme (`ctan/`) are under the LaTeX
+Project Public License 1.3c or later (`LICENSE-LPPL-1.3c.txt`: you may use, copy and
+modify them, and a modified copy distributed under the same name must be renamed or clearly
+marked as changed). The Python program and everything else are MIT (`LICENSE`). It bundles three unmodified fonts from the STIX
 Fonts Project (STIX Two Text Regular and Italic, STIX Two Math; about 1.9 MB), which
 are under the SIL Open Font License 1.1, not MIT: the notice and the license text
 are in `src/irspec/data/fonts/` (`OFL.txt`, `README.txt`) and travel with every copy,

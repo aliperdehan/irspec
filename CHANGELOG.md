@@ -2,6 +2,16 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.6 (2026-12-09)
+
+- License by component (the author): `irspec.sty` (and its identical copy in the wheel),
+  with the CTAN bundle's manual and readme, now under the LaTeX Project Public License
+  1.3c or later, maintenance status `maintained`; the Python program and everything else
+  stay MIT. New `LICENSE-LPPL-1.3c.txt`; the style's header carries the notice; the
+  README, the CTAN readme and the manual say so; the package metadata reads
+  `MIT AND LPPL-1.3c`. The CTAN bundle now ships the LPPL text instead of the MIT one.
+  Earlier releases stay MIT for whoever has them. No change to what the package does.
+
 ## 0.6.5 (2026-12-06)
 
 - Document standalone and session calibration workflows, with command-line

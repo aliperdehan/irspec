@@ -7,7 +7,7 @@ name = "irspec"
 dynamic = ["version"]
 description = "Infrared spectra for chemistry students: OMNIC .SPA and JCAMP-DX in, tidy CSVs, peak lists and report-ready figures out."
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "MIT AND LPPL-1.3c" }
 keywords = ["infrared", "IR", "FTIR", "spectroscopy", "chemistry", "OMNIC", "SPA", "JCAMP-DX", "teaching"]
 authors = [{ name = "Ali Perdekhan" }]
 requires-python = ">=3.9"

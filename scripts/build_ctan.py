@@ -28,7 +28,7 @@ def build(output, engine):
         shutil.copyfile(ROOT / "tex/irspec.sty", tree / STYLE)
         for name in ("irspec.tex", "README.md"):
             shutil.copyfile(ROOT / "ctan" / name, doc / name)
-        shutil.copyfile(ROOT / "LICENSE", doc / "LICENSE")
+        shutil.copyfile(ROOT / "LICENSE-LPPL-1.3c.txt", doc / "LICENSE-LPPL-1.3c.txt")
 
         env = {**os.environ, "TEXMFHOME": str(tree), "TEXINPUTS": os.pathsep}
         for variable, directory in (("TEXMFVAR", "var"), ("TEXMFCONFIG", "config"),
@@ -47,7 +47,7 @@ def build(output, engine):
 
         archive = stage / filename
         members = (STYLE, *(DOC / name for name in
-                            ("irspec.pdf", "irspec.tex", "README.md", "LICENSE")))
+                            ("irspec.pdf", "irspec.tex", "README.md", "LICENSE-LPPL-1.3c.txt")))
         with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
             for member in members:
                 bundle.write(tree / member, member.as_posix())

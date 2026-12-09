@@ -15,7 +15,7 @@ from irspec import __version__
 ROOT = Path(__file__).resolve().parents[1]
 STYLE = Path("tex/latex/irspec/irspec.sty")
 DOC = Path("doc/latex/irspec")
-MANUAL_FILES = {"irspec.pdf", "irspec.tex", "README.md", "LICENSE"}
+MANUAL_FILES = {"irspec.pdf", "irspec.tex", "README.md", "LICENSE-LPPL-1.3c.txt"}
 
 
 def missing_package(output):
@@ -46,8 +46,8 @@ class CtanBundle(unittest.TestCase):
         with ZipFile(self.archive) as bundle:
             self.assertEqual(set(bundle.namelist()), members)
             self.assertEqual(bundle.read(STYLE.as_posix()), (ROOT / "tex/irspec.sty").read_bytes())
-            self.assertEqual(bundle.read((DOC / "LICENSE").as_posix()),
-                             (ROOT / "LICENSE").read_bytes())
+            self.assertEqual(bundle.read((DOC / "LICENSE-LPPL-1.3c.txt").as_posix()),
+                             (ROOT / "LICENSE-LPPL-1.3c.txt").read_bytes())
             self.assertTrue(bundle.read((DOC / "irspec.pdf").as_posix()).startswith(b"%PDF-"))
 
     @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext to check the manual figure")

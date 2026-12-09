@@ -28,5 +28,8 @@ picture cache uses LuaLaTeX and pdfmd.
 
 ## Licence and contact
 
-MIT. See the included `LICENSE`. Report issues through the
+The package (`irspec.sty`, `irspec.tex`, this `README.md` and the generated `irspec.pdf`)
+is under the LaTeX Project Public License 1.3c or later, maintenance status `maintained`;
+the text is in `LICENSE-LPPL-1.3c.txt`. The Python program in the irspec repository is
+MIT. Report issues through the
 [irspec repository](https://github.com/aliperdehan/irspec).
