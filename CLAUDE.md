@@ -119,6 +119,12 @@ PyPI gets that one; the versions in between stay changelog headings with no tag 
 opens (README "Versioning"; 2026-11-13: "gc tool can become 0.3.x series", so the GC port is
 0.3.0 and the GC slices after it are 0.3.N). Tell the author when a new minor line seems due.
 
+**Documentation-only commits are not versioned** (the author, 2026-12-13, the same rule as nulabreport's): a commit
+that changes only the README, `docs/`, gallery images or the manual's prose gets no patch bump, no `CHANGELOG.md`
+entry and no lettered entry; the README and the wheel's description catch up at the next release. Subject style:
+`Add a README gallery of irspec figures (docs only, no version bump)`. Open: how a tests-only commit is treated.
+README images use absolute `raw.githubusercontent.com/.../main/` URLs so the PyPI page shows them.
+
 CI (`test.yml`): Linux and macOS, Python 3.9 and 3.13; tests that need lualatex, R, poppler or
 MuPDF skip themselves, so a green CI does not cover the TeX/R paths: run the suite locally with the
 tools installed before releasing.

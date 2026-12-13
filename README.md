@@ -4,7 +4,7 @@ Infrared spectra for chemistry students. Put the files from the instrument, from
 NIST WebBook or from SDBS in a folder, run one command, and get tidy CSVs, peak
 lists and report-quality figures (PDF, PNG, TIFF, SVG) back.
 
-![An IR spectrum of phenacetin, drawn by irspec](docs/example-phenacetin.png)
+![An IR spectrum of phenacetin, drawn by irspec](https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/example-phenacetin.png)
 
 *Above: the author's own phenacetin spectrum, from `irspec session` with
 `--formats png`.*
@@ -71,24 +71,24 @@ row, which are the author's own. `docs/gallery/README.md` lists the source of ea
 
 <table>
 <tr>
-<td align="center" valign="top"><img src="docs/gallery/ir-compare.png" width="400" alt="Two IR spectra, stacked"><br><sub><code>\irspectrumcompare</code>: two spectra, independent y-scales (the author's own scans)</sub></td>
-<td align="center" valign="top"><img src="docs/gallery/ir-overlay.png" width="400" alt="Three IR traces on one axis"><br><sub><code>\irspectrumoverlay</code>: traces on one axis, colours per trace</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/ir-compare.png" width="400" alt="Two IR spectra, stacked"><br><sub><code>\irspectrumcompare</code>: two spectra, independent y-scales (the author's own scans)</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/ir-overlay.png" width="400" alt="Three IR traces on one axis"><br><sub><code>\irspectrumoverlay</code>: traces on one axis, colours per trace</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="docs/gallery/nmr-1h.png" width="400" alt="Proton NMR with insets"><br><sub><code>irspec spectrum</code>: a printed <sup>1</sup>H spectrum, with multiplet insets and integrals</sub></td>
-<td align="center" valign="top"><img src="docs/gallery/nmr-13c-inset.png" width="400" alt="Carbon NMR with an inset"><br><sub><code>irspec spectrum</code>: a <sup>13</sup>C spectrum with the expansion inside the plot</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/nmr-1h.png" width="400" alt="Proton NMR with insets"><br><sub><code>irspec spectrum</code>: a printed <sup>1</sup>H spectrum, with multiplet insets and integrals</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/nmr-13c-inset.png" width="400" alt="Carbon NMR with an inset"><br><sub><code>irspec spectrum</code>: a <sup>13</sup>C spectrum with the expansion inside the plot</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="docs/gallery/ms.png" width="400" alt="Mass spectrum"><br><sub><code>kind=ms</code>: an EI mass spectrum, labelled by m/z</sub></td>
-<td align="center" valign="top"><img src="docs/gallery/gc-stack.png" width="400" alt="Two gas chromatograms stacked"><br><sub><code>\chromatogramstack</code>: GC runs with named peaks</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/ms.png" width="400" alt="Mass spectrum"><br><sub><code>kind=ms</code>: an EI mass spectrum, labelled by m/z</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/gc-stack.png" width="400" alt="Two gas chromatograms stacked"><br><sub><code>\chromatogramstack</code>: GC runs with named peaks</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="docs/gallery/gel.png" width="400" alt="SDS-PAGE gel with labels"><br><sub><code>irspec gel</code>: lanes, ladder sizes and an arrow, written beside the image</sub></td>
-<td align="center" valign="top"><img src="docs/gallery/uvvis.png" width="400" alt="UV-Vis absorption band"><br><sub><code>kind=uvvis</code>: a UV-Vis scan, peak labelled by wavelength</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/gel.png" width="400" alt="SDS-PAGE gel with labels"><br><sub><code>irspec gel</code>: lanes, ladder sizes and an arrow, written beside the image</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/uvvis.png" width="400" alt="UV-Vis absorption band"><br><sub><code>kind=uvvis</code>: a UV-Vis scan, peak labelled by wavelength</sub></td>
 </tr>
 <tr>
-<td align="center" valign="top"><img src="docs/gallery/titration.png" width="400" alt="Titration curve"><br><sub><code>kind=titration</code>: a plot kind, defined in a few lines</sub></td>
-<td align="center" valign="top"><img src="docs/gallery/calibration.png" width="400" alt="Calibration line with an unknown"><br><sub><code>irspec calibrate</code> and <code>\irspeccalibration</code>: fit, equation and unknown guides</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/titration.png" width="400" alt="Titration curve"><br><sub><code>kind=titration</code>: a plot kind, defined in a few lines</sub></td>
+<td align="center" valign="top"><img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/gallery/calibration.png" width="400" alt="Calibration line with an unknown"><br><sub><code>irspec calibrate</code> and <code>\irspeccalibration</code>: fit, equation and unknown guides</sub></td>
 </tr>
 </table>
 
@@ -772,6 +772,10 @@ student's data and no instructor's material is in this repository.
   `CHANGELOG.md` entry, so nothing waits unreleased. Only the newest version at
   each push is tagged and uploaded to PyPI, so a version in between may exist only
   in the changelog.
+- **No version** for a commit that changes documentation only (the README, `docs/`,
+  gallery images, the CTAN manual's prose): no bump, no `CHANGELOG.md` entry and no
+  lettered entry. It reaches PyPI with the next release. This is the same rule as in
+  nulabreport.
 - **`SPEC_VERSION`** (in `irspec/figure.py`, now 1) is a separate integer, written
   into figure descriptions. It changes only when the manifest/figure format breaks,
   and it is frozen at 1.0.
