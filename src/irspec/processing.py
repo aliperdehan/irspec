@@ -1,0 +1,102 @@
+"""Opt-in IR corrections. All curves here are in absorbance."""
+import numpy as np
+from scipy import sparse
+from scipy.interpolate import PchipInterpolator
+from scipy.sparse.linalg import spsolve
+
+
+DEFAULT_WINDOWS = ((3900, 3700), (2700, 2500), (1850, 1800))
+DEFAULT_LAM = 1e6
+DEFAULT_P = .01
+
+
+def baseline_settings(method, **options):
+    """Return a fresh JSON-ready dict, including the effective defaults."""
+    if method == "anchors":
+        anchors = sorted(map(float, options.pop("anchors", [])))
+        if (len(anchors) < 2 or not np.isfinite(anchors).all()
+                or len(set(anchors)) != len(anchors)):
+            raise ValueError("supply at least two distinct finite --anchors")
+        settings = {"anchors": anchors}
+    elif method == "asls":
+        lam = float(options.pop("lam", DEFAULT_LAM))
+        p = float(options.pop("p", DEFAULT_P))
+        if not (np.isfinite(lam) and lam > 0 and 0 < p < 1):
+            raise ValueError("--lam must be positive and finite and --p between 0 and 1")
+        settings = {"lam": lam, "p": p}
+    elif method == "offset":
+        windows = [[float(a), float(b)] for a, b in options.pop("flat_windows", DEFAULT_WINDOWS)]
+        if not windows or not np.isfinite(windows).all() or any(a == b for a, b in windows):
+            raise ValueError("flat windows need two different finite endpoints")
+        settings = {"flat_windows": windows}
+    else:
+        raise ValueError(f"unknown baseline method {method!r}")
+    if options:
+        raise ValueError(f"unexpected setting for {method}: {next(iter(options))}")
+    return settings
+
+
+def spectrum(x, y):
+    """Check sample order without sorting the trace or changing its direction."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.ndim != 1 or x.shape != y.shape or x.size < 2 or not np.isfinite([x, y]).all():
+        raise ValueError("expected at least two finite wavenumber and intensity pairs")
+    if not (np.all(np.diff(x) > 0) or np.all(np.diff(x) < 0)):
+        raise ValueError("wavenumbers must increase or decrease strictly")
+    return x, y
+
+
+def _asls(y, lam, p):
+    """Asymmetric least squares with a second-difference penalty on sample indices."""
+    n = len(y)
+    if n < 3:
+        raise ValueError("asls needs at least three points")
+    d = sparse.diags([1., -2., 1.], [0, 1, 2], shape=(n - 2, n))
+    penalty = lam * (d.T @ d).tocsc()
+    weights = np.ones(n)
+    for _ in range(50):
+        base = spsolve(penalty + sparse.diags(weights), weights * y)
+        updated = np.where(y > base, p, 1 - p)
+        if np.array_equal(updated, weights):
+            break
+        weights = updated
+    if not np.isfinite(base).all():
+        raise ValueError("asls failed to fit a finite baseline")
+    return base
+
+
+def estimate_baseline(x, y, method, params):
+    """Fit the background alone so a caller can preview it before subtraction."""
+    x, y = spectrum(x, y)
+    settings = baseline_settings(method, **params)
+    if method == "asls":
+        return _asls(y, **settings)
+    if method == "anchors":
+        anchors = settings["anchors"]
+        if anchors[0] < x.min() or anchors[-1] > x.max():
+            raise ValueError("anchors must lie within the sampled wavenumber range")
+        if x[0] > x[-1]:
+            heights = np.interp(anchors, x[::-1], y[::-1])
+        else:
+            heights = np.interp(anchors, x, y)
+        # Extend the two end heights horizontally. Cubic extrapolation can
+        # introduce a steep slope well away from the chosen anchors.
+        curve = PchipInterpolator(anchors, heights, extrapolate=False)
+        base = curve(x)
+        base[x < anchors[0]] = heights[0]
+        base[x > anchors[-1]] = heights[-1]
+        return base
+
+    selected = np.zeros(x.shape, dtype=bool)
+    for a, b in settings["flat_windows"]:
+        selected |= (min(a, b) <= x) & (x <= max(a, b))
+    if not selected.any():
+        raise ValueError("no samples in the flat windows, choose --flat-windows")
+    return np.full_like(y, np.median(y[selected]))
+
+
+def apply_baseline(y, baseline):
+    """Subtract the fitted curve without modifying either input."""
+    if np.shape(y) != np.shape(baseline):
+        raise ValueError("baseline and trace must have the same shape")
+    return np.subtract(y, baseline, dtype=float)

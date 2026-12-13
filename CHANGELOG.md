@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.0 (2026-12-14)
+
+- Estimate and preview an IR baseline in absorbance with PCHIP anchors,
+  asymmetric least squares or a constant offset from flat windows. The
+  Python functions keep fitting and subtraction separate.
+
 ## 0.6.8 (2026-12-13)
 
 - Matplotlib now makes room below deep IR peaks when a short panel would

@@ -1,0 +1,57 @@
+"""Synthetic spectra in absorbance, with wavenumbers in cm^-1."""
+import json
+import unittest
+
+import numpy as np
+
+from irspec import processing as ir
+
+
+class Baselines(unittest.TestCase):
+    def setUp(self):
+        self.x = np.arange(4000., 649., -1)
+        self.band = .35 * np.exp(-.5 * ((self.x - 1200) / 15)**2)
+
+    def correct(self, y, method, **params):
+        settings = ir.baseline_settings(method, **params)
+        saved = json.dumps(settings, allow_nan=False)
+        original = y.copy()
+        base = ir.estimate_baseline(self.x, y, method, settings)
+        result = ir.apply_baseline(y, base)
+        np.testing.assert_array_equal(y, original)
+        self.assertEqual(json.loads(saved), settings)
+        return result
+
+    def test_offset(self):
+        np.testing.assert_allclose(self.correct(.07 + self.band, 'offset'), self.band, atol=1e-12)
+
+    def test_hump_and_band_depth(self):
+        hump = .1 * np.exp(-.5 * ((self.x - 1200) / 270)**2)
+        anchors = [650, 800, 950, 1130, 1270, 1450, 1650, 1950, 2500, 3900]
+        result = self.correct(hump + self.band, 'anchors', anchors=anchors)
+        np.testing.assert_allclose(result, self.band, atol=.004)
+        self.assertAlmostEqual(result.max(), .35, delta=.004)
+
+    def test_inverted_and_ascending(self):
+        self.x = self.x[::-1]
+        y = .1 - self.band[::-1]
+        result = self.correct(y, 'anchors', anchors=[3900, 1500, 850])
+        np.testing.assert_allclose(result, -self.band[::-1], atol=1e-12)
+
+    def test_between_samples_and_outside_anchors(self):
+        result = self.correct(self.x / 1000, 'anchors', anchors=[1000.5, 3100.5])
+        np.testing.assert_allclose(result[[0, 2000, -1]], [.8995, 0, -.3505], atol=1e-12)
+
+    def test_asls(self):
+        y = .02 + self.x / 50000 + self.band
+        result = self.correct(y, 'asls', lam=1e7, p=.001)
+        np.testing.assert_allclose(result, self.band, atol=.004)
+        self.assertLess(self.correct(y, 'asls', lam=10, p=.4).max(), .05)
+
+    def test_bad_settings(self):
+        for method, params in [('anchors', {}), ('anchors', dict(anchors=[1000, 1000])),
+                               ('anchors', dict(anchors=[600, 2500])),
+                               ('asls', dict(lam=-1)), ('asls', dict(p=1)),
+                               ('offset', dict(flat_windows=[[100, 200]]))]:
+            with self.subTest(method=method, params=params), self.assertRaises(ValueError):
+                self.correct(self.band, method, **params)

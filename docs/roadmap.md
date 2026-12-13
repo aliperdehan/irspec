@@ -1,4 +1,4 @@
-# Roadmap and decisions (recorded 2026-10-17, nothing here is implemented)
+# Roadmap and decisions (recorded 2026-10-17)
 
 This is the author's working list, not a promise to users: the README's "Roadmap" is the public one.
 Each item says what was **decided**, why, and what to **check first** before building. A future
@@ -30,7 +30,7 @@ repositories**: check what they really do and, above all, their licences before 
 | 1 | CLI foundation: `irspec edit` (manifest editing), `--json`, the manifest schema, `irspec preview` | 0.2.0 | Everything else (TUI, app, agents) is a client of it |
 | 2a | Tidy first: one trace macro in `irspec.sty` replaces the four copies, output pixel-identical | irspec patch | A refactor with no new behaviour, so any pixel difference is a bug |
 | 2b | `\irspectrum` reads `.SPA`/`.jdx` itself, `peaks=auto`, x/y ranges | 0.3.0 (+ nulabreport minor) | Measured feasible; a change in one place, thanks to 2a |
-| 3 | Optional processing: smoothing, band area, baseline | 0.4.0 | Opt-in, never touches raw files |
+| 3 | Optional IR processing: baseline, despiking and smoothing | 0.7.x | Opt-in, never touches raw files |
 | 4 | Mac app (SwiftUI), in this repository under `app/` | not on PyPI | Go/no-go after a prototype on top of 1 |
 | 5 | Export for publishing a spectra collection (JCAMP-DX writer, per-spectrum metadata, dataset README) | not scheduled; after the author's course ends | The author plans a Zenodo/GitHub collection of their own SPA spectra; see item 5 |
 | 6 | Other plot kinds (GC, UV-Vis, MS/NMR from pictures, TLC), through a registry of kinds | after 1; one kind at a time | Decided 2026-11-10; replaces the old "out of scope". See item 6 |
@@ -243,10 +243,9 @@ small key family that reads them and still hands everything to pgfplots unchange
 
 ## 3. Optional processing
 
-**Decided: implement it ourselves in `numpy`/`scipy` (already dependencies); do not depend on
-the other tools and do not copy their code.** The algorithms are published: asymmetric least
-squares baseline (Eilers and Boelens 2005), Savitzky-Golay smoothing (`scipy.signal.savgol_filter`),
-min-max / area normalisation, trapezoid band area. Their licences then do not matter.
+**Built in 0.7.0.** The NumPy and SciPy functions in `processing.py` fit a baseline in
+absorbance using PCHIP through chosen anchors, asymmetric least squares or a flat-window
+median. A client can save the settings as JSON and draw the fitted curve before applying it.
 
 **What baseline correction is, for the record.** A real spectrum sits on a slowly varying
 background: scattering from the sample, a sloping or curved offset, drift, the ATR crystal's
@@ -259,19 +258,9 @@ absorbance (subtraction is meaningful there), so a %T spectrum is converted, cor
 converted back. The risk is a wrong baseline: too flexible and it eats a broad band (an O-H
 stretch), too stiff and it leaves the slope in. Hence the rules below.
 
-- **Off by default.** A report figure is the raw %T spectrum with labelled peaks unless asked.
-- **Raw is never overwritten.** Processed data goes to its own file; the manifest records the
-  step and parameters (`process`: method, parameters, irspec version), so the figure regenerates.
-- **A processed figure says so**, in a note irspec adds to the caption ("baseline-corrected, ALS,
-  lambda=..., p=..."), not left to memory.
-- Peaks are picked on the data the figure shows, and the manifest says which.
-- `irspec process FILE --baseline als --smooth 9 --normalise max`, `irspec area FILE
-  --range 1700-1650`; as `edit set` keys in a session. Names provisional.
-- **Show the baseline.** The preview and the figure option draw the estimated baseline under
-  the trace, because the only way to trust one is to look at it.
-
-The author's courses do not ask for baselines, so this ships small first: smoothing and band area,
-then ALS with the visible-baseline check, as a "would be nice" and a learning exercise.
+The agreed scope is opt-in correction with a separate CSV, a processing record,
+a check for new bands and a labelled plot. Band areas and normalisation remain outside
+this work.
 
 ## 4. Mac app (see the 2026-11-10 note below: this is now a GUI for other people)
 
