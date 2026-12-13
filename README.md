@@ -14,6 +14,7 @@ irspec session my_lab_folder/ --formats png,svg
 ```
 
 **Contents:** [Status](#status) · [What it does](#what-it-does-and-what-it-does-not) ·
+[Gallery](#gallery) ·
 [Install](#install) · [Quick start](#quick-start) · [Inputs](#session-inputs) ·
 [Calibration curves](#calibration-curves) ·
 [Names](#names) · [CSV files](#csv-files) · [Manifest](#the-manifest) · [Editing](#editing-the-manifest-irspec-edit) ·
@@ -61,6 +62,39 @@ It does:
 It does not interpret spectra, assign bands or identify compounds. The peak
 labels are wavenumbers; deciding what a band is stays your job. Peak picking is a
 convenience, and the manifest lets you correct it ([below](#the-manifest)).
+
+## Gallery
+
+Every figure here is drawn by irspec (through `irspec.sty`, so it is vector in the PDF and
+carries the report's fonts). The data are synthetic, except the two IR scans in the first
+row, which are the author's own. `docs/gallery/README.md` lists the source of each one.
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="docs/gallery/ir-compare.png" width="400" alt="Two IR spectra, stacked"><br><sub><code>\irspectrumcompare</code>: two spectra, independent y-scales (the author's own scans)</sub></td>
+<td align="center" valign="top"><img src="docs/gallery/ir-overlay.png" width="400" alt="Three IR traces on one axis"><br><sub><code>\irspectrumoverlay</code>: traces on one axis, colours per trace</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/gallery/nmr-1h.png" width="400" alt="Proton NMR with insets"><br><sub><code>irspec spectrum</code>: a printed <sup>1</sup>H spectrum, with multiplet insets and integrals</sub></td>
+<td align="center" valign="top"><img src="docs/gallery/nmr-13c-inset.png" width="400" alt="Carbon NMR with an inset"><br><sub><code>irspec spectrum</code>: a <sup>13</sup>C spectrum with the expansion inside the plot</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/gallery/ms.png" width="400" alt="Mass spectrum"><br><sub><code>kind=ms</code>: an EI mass spectrum, labelled by m/z</sub></td>
+<td align="center" valign="top"><img src="docs/gallery/gc-stack.png" width="400" alt="Two gas chromatograms stacked"><br><sub><code>\chromatogramstack</code>: GC runs with named peaks</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/gallery/gel.png" width="400" alt="SDS-PAGE gel with labels"><br><sub><code>irspec gel</code>: lanes, ladder sizes and an arrow, written beside the image</sub></td>
+<td align="center" valign="top"><img src="docs/gallery/uvvis.png" width="400" alt="UV-Vis absorption band"><br><sub><code>kind=uvvis</code>: a UV-Vis scan, peak labelled by wavelength</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top"><img src="docs/gallery/titration.png" width="400" alt="Titration curve"><br><sub><code>kind=titration</code>: a plot kind, defined in a few lines</sub></td>
+<td align="center" valign="top"><img src="docs/gallery/calibration.png" width="400" alt="Calibration line with an unknown"><br><sub><code>irspec calibrate</code> and <code>\irspeccalibration</code>: fit, equation and unknown guides</sub></td>
+</tr>
+</table>
+
+The reports these figures go into are shown in the
+[nulabreport gallery](https://github.com/aliperdehan/nulabreport#gallery), one dummy
+report per house style.
 
 ## Install
 
