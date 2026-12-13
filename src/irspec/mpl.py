@@ -95,7 +95,6 @@ def draw(fig: Figure, folder, size=layout.DEFAULT_SIZE, caption=True, family=Non
     majors, minor = layout.x_ticks(xlim, kind)
     ax.xaxis.set_major_locator(FixedLocator(majors))
     ax.xaxis.set_minor_locator(MultipleLocator(minor))
-    ax.yaxis.set_major_locator(FixedLocator(layout.y_ticks(lo, hi)))
     fmt = FuncFormatter(lambda v, _: layout.fmt_number(v))
     ax.xaxis.set_major_formatter(fmt)
     ax.yaxis.set_major_formatter(fmt)
@@ -109,6 +108,7 @@ def draw(fig: Figure, folder, size=layout.DEFAULT_SIZE, caption=True, family=Non
     ax.set_ylabel(fig.axis, fontsize=mono, labelpad=8)
     ax.set_axisbelow(False)
 
+    box_pad = 0.125
     for px, ly in fig.peaks:
         if not (min(xlim) <= px <= max(xlim)):
             continue
@@ -116,12 +116,36 @@ def draw(fig: Figure, folder, size=layout.DEFAULT_SIZE, caption=True, family=Non
                 lw=layout.TICK_PT, solid_capstyle="butt", zorder=3)
         ax.text(px, ly, f"{px:.1f}", rotation=90, ha="center", va="top",
                 fontsize=layout.LABEL_PT, zorder=4, clip_on=True,
-                bbox=dict(boxstyle="square,pad=0.125", fc=(1, 1, 1, 0.85), ec="none"))
+                bbox=dict(boxstyle=f"square,pad={box_pad}", fc=(1, 1, 1, 0.85), ec="none"))
     if caption and fig.title:
         out.text(0.5, 0.22 / h, fig.title, ha="center", va="bottom", style="italic",
                  fontsize=layout.CAPTION_PT)
     for t in out.findobj(matplotlib.text.Text):
         t.set_fontfamily(family)
+    # A rotated label has a fixed height in pixels, even on a short panel.
+    # Keep its anchor and leader together. With the top fixed, the fraction
+    # below the anchor is (ly - lo) / (hi - lo). Solve for the highest lo
+    # that leaves room for the text and its white box.
+    renderer = out.canvas.get_renderer()
+    pad = renderer.points_to_pixels(layout.LABEL_PT * box_pad)
+    for label in ax.texts:
+        extent = label.get_window_extent(renderer)
+        if extent.height + 2 * pad >= ax.bbox.height:
+            label.set_rotation(0)
+            extent = label.get_window_extent(renderer)
+        if extent.x0 < ax.bbox.x0 or extent.x1 > ax.bbox.x1:
+            left = extent.x0 < ax.bbox.x0
+            label.set_ha("left" if left else "right")
+            edge = ax.bbox.x0 + pad if left else ax.bbox.x1 - pad
+            label.set_x(ax.transData.inverted().transform((edge, 0))[0])
+        if extent.y0 < ax.bbox.y0:
+            fraction = (extent.height + pad) / ax.bbox.height
+            if fraction >= 1:
+                raise ValueError("panel too short for peak labels")
+            ly = label.get_position()[1]
+            lo = min(lo, (ly - fraction * hi) / (1 - fraction))
+    ax.set_ylim(lo, hi)
+    ax.yaxis.set_major_locator(FixedLocator(layout.y_ticks(lo, hi)))
     return out
 
 

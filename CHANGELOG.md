@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.8 (2026-12-13)
+
+- Matplotlib now makes room below deep IR peaks when a short panel would
+  cut off the wavenumber. Labels at the sides face into the plot.
+- The TeX style's version (`tex/irspec.sty` and its wheel copy) is back in step with
+  the package (0.6.8); the 0.6.7 and 0.6.8 bumps had left it at 0.6.6.
+
 ## 0.6.7 (2026-12-13)
 
 - On Windows, use forward slashes for CSV paths in generated Markdown, TeX,

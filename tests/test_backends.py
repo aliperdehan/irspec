@@ -122,6 +122,22 @@ class Matplotlib(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_deep_peak_in_short_panel(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "deep.csv").write_text(
+                "wavenumber,intensity\n4000,96\n1700,94\n1668.1,6\n1630,94\n650,96\n",
+                encoding="ascii")
+            fig = Figure(csv="deep.csv", title="", peaks=[(1668.1, 3), (4000, 93), (650, 93)])
+            out = mpl.draw(fig, d, size=(6, 2.5), caption=False)
+            self.addCleanup(mpl._pyplot()[1].close, out)
+            out.canvas.draw()
+            ax = out.axes[0]
+            self.assertEqual([t.get_text() for t in ax.texts], ["1668.1", "4000.0", "650.0"])
+            for label in ax.texts:
+                extent = label.get_window_extent(out.canvas.get_renderer())
+                self.assertTrue(ax.bbox.contains(extent.x0, extent.y0), extent)
+                self.assertTrue(ax.bbox.contains(extent.x1, extent.y1), extent)
+
     def test_what_is_drawn(self):
         fig = self.figs[0]
         out = mpl.draw(fig, str(self.folder))
