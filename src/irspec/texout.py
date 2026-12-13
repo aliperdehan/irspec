@@ -11,6 +11,7 @@ import sys
 from importlib import resources
 from pathlib import Path
 
+from .filenames import document_path
 from . import fonts, kinds, spa_tool
 from .figure import Figure
 from .tex_link import STYLE
@@ -33,13 +34,13 @@ def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
         ylabel = "" if f.axis == kind.y_label else f",ylabel={{{esc(f.axis)}}}"
         return (prefix + "\\labplot\n"
                 f"  [kind={kind.name},{opts}{ylabel}]\n"
-                f"  {{{f.csv}}}\n"
+                f"  {{{document_path(f.csv)}}}\n"
                 f"  {{{f.peaklist()}}}\n"
                 f"  {{{esc(f.title)}}}\n"
                 "\\clearpage\n" + suffix)
     return (prefix + f"\\{kind.macro}\n"
             f"  [{opts}]\n"
-            f"  {{{f.csv}}}\n"
+            f"  {{{document_path(f.csv)}}}\n"
             f"  {{{esc(f.axis)}}}\n"
             f"  {{{f.peaklist()}}}\n"
             f"  {{{esc(f.title)}}}\n"

@@ -1,8 +1,13 @@
 """Keep metadata-derived filenames inside their destination directory."""
 import os
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 import re
 from urllib.parse import quote
+
+
+def document_path(path):
+    """Use forward slashes in TeX while preserving POSIX spellings such as ./file."""
+    return Path(path).as_posix() if os.sep == "\\" else os.fspath(path)
 
 
 def filename_component(name):

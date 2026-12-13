@@ -18,6 +18,7 @@ other backends take their own size.
 """
 import json
 import os
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -105,7 +106,7 @@ class Figure:
             if item.strip():
                 x, ly = item.split("/")
                 peaks.append((float(x), float(ly)))
-        return cls(csv=os.path.relpath(r["plain_path"], folder), title=r["title"],
+        return cls(csv=Path(os.path.relpath(r["plain_path"], folder)).as_posix(), title=r["title"],
                    axis=r["axis_md"], peaks=r.get("peaks", peaks), ymin=r["ymin"], ymax=r.get("ymax"),
                    xmin=r.get("xmin"), xmax=r.get("xmax"), kind=kind, apex=list(r.get("apex", [])),
                    names=r.get("names"), restrict_y=r.get("restrict_y"))

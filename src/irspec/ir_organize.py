@@ -55,6 +55,7 @@ PATH (pip install pdfmd-cli). The bundled irspec.sty is supplied if absent.
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -304,7 +305,7 @@ def render_md(results, folder):
         body.append(
             "\\irspectrum\n"
             f"  [{opts}]\n"
-            f"  {{{os.path.relpath(r['plain_path'], folder)}}}\n"
+            f"  {{{Path(os.path.relpath(r['plain_path'], folder)).as_posix()}}}\n"
             f"  {{{esc(r['axis_md'])}}}\n"
             f"  {{{r['peaklist']}}}\n"
             f"  {{{esc(r['title'])}}}\n"

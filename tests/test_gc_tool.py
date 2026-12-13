@@ -4,7 +4,7 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import sys
@@ -113,6 +113,22 @@ class SharedBatch(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'run.RAW.*crop'):
                 gc_tool.batch(entries, str(d/'out'), str(d/'gc.md'))
             self.assertEqual(list(d.iterdir()), [])
+
+    def test_windows_batch_paths(self):
+        from irspec import gc_tool
+        with tempfile.TemporaryDirectory() as t:
+            md = Path(t) / 'gc.md'
+            src = str(DATA / RAW)
+            for crop in (None, {'xmin': 1}):
+                entries = [{'raw': src}, {'raw': src, 'crop': crop}]
+                with self.subTest(crop=crop), contextlib.redirect_stdout(io.StringIO()), \
+                     mock.patch.object(gc_tool, 'Path', PureWindowsPath, create=True), \
+                     mock.patch.object(os.path, 'relpath',
+                                       side_effect=lambda p, d: str(PureWindowsPath('plain', Path(p).name))):
+                    gc_tool.batch(entries, t, str(md))
+                    text = md.read_text(encoding='utf-8')
+                    self.assertEqual(text.count('{plain/gc_lab4_plain.csv}'), 1 if crop else 2)
+                    self.assertEqual(text.count('{plain/gc_lab4_crop.csv}'), int(bool(crop)))
 
     def test_csv_pair_written_once(self):
         from irspec import gc_tool

@@ -206,6 +206,7 @@ import argparse
 import datetime
 import json
 import os
+from pathlib import Path
 import re
 import struct
 import sys
@@ -981,7 +982,7 @@ def batch(manifest, out_dir, md_path):
             print("   ", line)
         body.append(CHROMATOGRAM_TEMPLATE.format(
             opts=macro_opts(res, e.get("xmin"), e.get("xmax"), bool(c and c.get("correct"))),
-            csv_rel=os.path.relpath(plot_csv, md_dir),
+            csv_rel=Path(os.path.relpath(plot_csv, md_dir)).as_posix(),
             peaklist=format_peaklist(res["labels"]),
             title=latex_escape(e.get("title") or stem)))
     md = MD_FRONTMATTER + "\n\\begin{landscape}\n\n" + "\n".join(body) + "\n\\end{landscape}\n"

@@ -217,6 +217,7 @@ See --help on each subcommand for the full flag list.
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import struct
 import sys
@@ -553,7 +554,7 @@ def batch(manifest, out_dir, md_path, csv_subdir="csv", plain_subdir="plain"):
 
     body = ["\\begin{landscape}"]
     for r in results:
-        csv_rel = os.path.relpath(r["plain_path"], os.path.dirname(os.path.abspath(md_path)))
+        csv_rel = Path(os.path.relpath(r["plain_path"], os.path.dirname(os.path.abspath(md_path)))).as_posix()
         body.append(IRSPECTRUM_TEMPLATE.format(
             ymin=r["ymin"], csv_rel=csv_rel,
             axis_label=latex_escape(r["axis_label"]),

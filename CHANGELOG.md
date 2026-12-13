@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.6.7 (2026-12-13)
+
+- On Windows, use forward slashes for CSV paths in generated Markdown, TeX,
+  figure lists and GC integration reports. TeX can now read the paths without
+  treating directory separators as commands.
+
 ## 0.6.6 (2026-12-09)
 
 - License by component (the author): `irspec.sty` (and its identical copy in the wheel),

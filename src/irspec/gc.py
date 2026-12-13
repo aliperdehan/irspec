@@ -5,10 +5,12 @@ crop's removed ranges are omitted before analysis, including the solvent request
 """
 import io
 import os
+from pathlib import Path
 import tempfile
 
 import numpy as np
 
+from .filenames import document_path
 from . import gc_tool as tool
 from . import kinds, spa_tool
 
@@ -121,7 +123,7 @@ def write_tables(folder, plain, stem, settings, res, cropped):
     reads the plain CSV, which carries no detector, so its options have no ylabel.
     """
     buf = io.StringIO()
-    source = os.path.relpath(plain, folder)
+    source = Path(os.path.relpath(plain, folder)).as_posix()
     mode = 'manual' if (settings.get('compounds') or settings.get('solvent')) else 'auto'
     baseline = settings.get('baseline', 'auto')
     print(f"# {source}  mode={mode}  baseline={baseline}  "
@@ -157,7 +159,7 @@ def tex_block(fig):
     # The default kind label is implicit in the macro, as in batch without a detector.
     if fig.axis != kinds.GC.y_label:
         opts += ',ylabel={' + tool.latex_escape(fig.axis) + '}'
-    block = tool.CHROMATOGRAM_TEMPLATE.format(opts=opts, csv_rel=fig.csv,
+    block = tool.CHROMATOGRAM_TEMPLATE.format(opts=opts, csv_rel=document_path(fig.csv),
                                               peaklist=peaklist(fig), title=tool.latex_escape(fig.title))
     block = block.replace(r'width=\linewidth,height=6.8in', f'width={fig.width},height={fig.height}', 1)
     if '%' in fig.csv:

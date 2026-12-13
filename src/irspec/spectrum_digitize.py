@@ -459,6 +459,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .filenames import document_path
 from .ir_digitize import (_runs, components, deskew_by_xaxis, dilate,  # noqa: E402
                          redraw)
 
@@ -2086,7 +2087,9 @@ def write_tex(args, axes, layout, entry, mults, nd):
     import shlex
     main = axes[0]
     W = args.plot_width
-    root, ext = os.path.splitext(args.out)
+    csv = document_path(args.out)
+    root, ext = os.path.splitext(csv)
+    integrals = document_path(main["ipath"]) if main.get("ipath") else None
     # the default names the image, its _ % & # $ escaped (Palleros_Fig22-4_...)
     fn = os.path.basename(args.image)
     for ch in "\\_%&#$":
@@ -2103,8 +2106,8 @@ def write_tex(args, axes, layout, entry, mults, nd):
         H = min(W * (main["ymax"] - ymin) / 100 * main["hm"] / mcols, 18.0)
         opts = ["kind=nmr", "scale only axis", f"width={W:g}cm", f"height={H:.2f}cm",
                 f"ymin={ymin}", f"ymax={main['ymax']:g}", "enlarge y limits=false"]
-        if main.get("ipath"):
-            opts.append(f"integrals={main['ipath']}")
+        if integrals:
+            opts.append(f"integrals={integrals}")
         for ax in axes[1:]:
             xt = ",".join(f"{v:g}" for _, v in ax["maj"])
             opts.append(
@@ -2114,10 +2117,10 @@ def write_tex(args, axes, layout, entry, mults, nd):
                 f"    options={{xmin={ax['xrange'][0]:.4f}, xmax={ax['xrange'][1]:.4f}, "
                 f"ymin={ax['ymin']:.2f}, ymax={ax['ymax']:g}, xtick={{{xt}}}}}}}")
         out.append("\\labplot[" + ",\n  ".join(opts) + "]")
-        out.append(f"  {{{args.out}}}\n  {{{lst(main)}}}\n  {{{cap}}}")
+        out.append(f"  {{{csv}}}\n  {{{lst(main)}}}\n  {{{cap}}}")
     else:
-        ik = f", integrals={main['ipath']}" if main.get("ipath") else ""
-        out.append(f"\\labplot[kind=nmr, ymax={main['ymax']:g}{ik}]\n  {{{args.out}}}\n  {{{lst(main)}}}\n  {{{cap}}}")
+        ik = f", integrals={integrals}" if integrals else ""
+        out.append(f"\\labplot[kind=nmr, ymax={main['ymax']:g}{ik}]\n  {{{csv}}}\n  {{{lst(main)}}}\n  {{{cap}}}")
         for k, ax in enumerate(axes[1:], 1):
             out.append(f"\\labplot[kind=nmr, height=6cm, ymax={ax['ymax']:g}]\n  {{{root}_{ax['name']}{ext}}}\n"
                        f"  {{{lst(ax)}}}\n  {{Expansion {k}, "
