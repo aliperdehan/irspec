@@ -1,0 +1,120 @@
+"""End-to-end processing of synthetic IR spectra."""
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+
+import numpy as np
+
+from irspec import __version__, cli
+
+
+class Process(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.path = self.folder / "test sample.csv"
+        self.x = np.arange(4000., 649., -1)
+        self.band = .2 * np.exp(-.5 * ((self.x - 1100) / 12)**2)
+
+    def write(self, values, axis="intensity"):
+        np.savetxt(self.path, np.column_stack((self.x, values)), delimiter=",",
+                   header="wavenumber," + axis, comments="")
+
+    def command(self, *args, error=False):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            try:
+                cli.main(["process", str(self.path), *map(str, args), "--json"])
+            except SystemExit as exc:
+                self.assertTrue(error, str(exc) + stderr.getvalue())
+                self.assertTrue(exc.code)
+                self.assertEqual(stdout.getvalue(), "")
+                return stderr.getvalue()
+        self.assertFalse(error)
+        self.stderr = stderr.getvalue()
+        obj = json.loads(stdout.getvalue())
+        self.assertEqual(obj["kind"], "ir")
+        for record in obj["spectra"]:
+            path = Path(record["manifest"])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), record)
+        return obj["spectra"]
+
+    def output(self, record):
+        x, y = np.loadtxt(record["csv"], delimiter=",", skiprows=1, unpack=True)
+        np.testing.assert_array_equal(x, self.x)
+        return y
+
+    def test_no_op_and_existing_file(self):
+        self.write(95 - self.band)
+        raw = self.path.read_bytes()
+        record, = self.command()
+        self.assertEqual(record["operations"], [])
+        output = self.folder / "test sample_processed.csv"
+        self.assertEqual(output.read_bytes(), raw)
+        self.assertIn("exists", self.command("--baseline", "offset", error=True))
+        self.assertEqual(output.read_bytes(), raw)
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_offset_record_and_unclipped_transmittance(self):
+        self.write(100 * 10**(-.08 + self.band))
+        raw = self.path.read_bytes()
+        out = self.folder / "processed"
+        record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500",
+                               "--out", out)
+        self.assertEqual(Path(record["csv"]).parent, out)
+        self.assertEqual(record["version"], __version__)
+        self.assertEqual(record["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(record["axis"], "Transmittance %")
+        op, = record["operations"]
+        self.assertEqual((op["operation"], op["method"]), ("baseline", "offset"))
+        self.assertEqual(op["params"]["flat_windows"], [[2600, 2500]])
+        self.assertAlmostEqual(op["offset"], .08)
+        self.assertEqual(record["new_minima"], 0)
+        np.testing.assert_allclose(self.output(record), 100 * 10**self.band)
+        self.assertEqual(raw, self.path.read_bytes())
+
+    def test_absorbance_window_warning(self):
+        self.write(.06 + self.band, "Absorbance")
+        record, = self.command("--baseline", "offset", "--flat-windows", "900-1300")
+        np.testing.assert_allclose(self.output(record), self.band, atol=1e-12)
+        self.assertEqual(record["warnings"][0]["id"], "IR_WINDOW_BAND")
+        self.assertIn("IR_WINDOW_BAND", self.stderr)
+
+    def test_new_minimum(self):
+        # A monotone, concave trace lies above the line between its endpoints.
+        self.write(.2 * np.sin(np.linspace(0, np.pi/2, self.x.size)))
+        record, = self.command("--axis", "absorbance", "--baseline", "anchors",
+                               "--anchors", "650,4000")
+        self.assertEqual(record["operations"][0]["params"]["anchors"], [650, 4000])
+        self.assertEqual(record["new_minima"], 1)
+        self.assertGreater(record["max_depth_change"], .04)
+        warning, = record["warnings"]
+        self.assertEqual(warning["id"], "IR_NEW_MINIMA")
+        self.assertIn(warning["text"], self.stderr)
+
+    def test_spa_and_csv(self):
+        spa = self.folder / "run.SPA"
+        header = bytearray(600)
+        header[:20] = b"Spectral Data File\r\n"
+        struct.pack_into("<HII", header, 304, 3, 600, 4 * len(self.x))
+        struct.pack_into("<ff", header, 576, self.x[0], self.x[-1])
+        raw = bytes(header) + (.1 + self.band).astype("<f4").tobytes()
+        spa.write_bytes(raw)
+        self.write(.1 + self.band, "absorbance")
+        csv_record, spa_record = self.command(spa, "--baseline", "asls", "--lam", "1e7", "--p", ".001")
+        self.assertEqual(spa_record["operations"][0]["params"], {"lam": 1e7, "p": .001})
+        np.testing.assert_allclose(self.output(spa_record), self.output(csv_record), atol=1e-6)
+        self.assertEqual(spa.read_bytes(), raw)
+
+    def test_refuse_bad_inputs(self):
+        self.write(self.band)
+        for args in [("--baseline", "asls"), ("--anchors", "1000,2000"),
+                     ("--baseline", "offset", "--lam", "10")]:
+            self.assertIn("process", self.command(*args, error=True))
+        self.assertEqual(list(self.folder.iterdir()), [self.path])

@@ -258,8 +258,10 @@ absorbance (subtraction is meaningful there), so a %T spectrum is converted, cor
 converted back. The risk is a wrong baseline: too flexible and it eats a broad band (an O-H
 stretch), too stiff and it leaves the slope in. Hence the rules below.
 
-The agreed scope is opt-in correction with a separate CSV, a processing record,
-a check for new bands and a labelled plot. Band areas and normalisation remain outside
+**Built in 0.7.1.** `irspec process` reads plain CSV and SPA files. It writes a new CSV
+and a [processing manifest](schema.md#irspec-process) per input. Baselines are opt-in.
+The guard compares band prominences before and after correction and warns about new minima.
+Band areas and normalisation remain outside
 this work.
 
 ## 4. Mac app (see the 2026-11-10 note below: this is now a GUI for other people)

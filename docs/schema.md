@@ -204,3 +204,26 @@ and `moved_to` `"removed/NAME"` or null. With `--build` the object gains `build`
 
 `irspec edit DIR show [FILE] --json` prints the entry as stored (an object), or all entries as a
 list; the entries are the manifest's, with no key added.
+
+## `irspec process`
+
+`--json` prints one object with `kind` equal to `"ir"` and a `spectra` list in input
+order. Each record also lives in its own `NAME_processed.json`, beside the processed
+CSV. This command leaves the session's `manifest.json` alone.
+
+| Key | Meaning |
+|---|---|
+| `kind`, `file`, `axis` | `"ir"`, input path and input/output units (`"Transmittance %"` or `"Absorbance"`) |
+| `sha256`, `version` | SHA-256 of the input bytes in hexadecimal and the irspec version |
+| `csv`, `manifest` | Output paths. All paths here use forward slashes and are absolute or relative to the working directory as supplied. |
+| `operations` | Ordered list of corrections. Empty for an unchanged copy. |
+| `prominence_tolerance` | With corrections, the larger of 0.0001 absorbance units and 1% of the strongest raw band prominence |
+| `new_minima` | Count of processed %T minima above that tolerance without a matching raw minimum within two samples |
+| `max_depth_change` | Largest absolute change in band prominence in absorbance. An unmatched band has depth zero on the missing side. |
+| `warnings` | List of objects with `id` and `text`. `IR_WINDOW_BAND` identifies a flat window containing a raw band above tolerance. `IR_NEW_MINIMA` reports new minima. |
+
+A baseline entry has `operation` equal to `"baseline"`, `method`, `params` and the
+measured `baseline_min` and `baseline_max` in absorbance. For `anchors`, `params.anchors`
+lists wavenumbers in ascending order. For `asls`, `params` holds `lam` and `p`. For
+`offset`, `params.flat_windows` lists endpoint pairs in cm⁻¹ and the entry's `offset`
+is the median absorbance of the samples in their union.

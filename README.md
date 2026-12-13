@@ -675,6 +675,7 @@ all you need. Each has its own `--help`.
 | `irspec session DIR` | the whole thing above | `irspec session own-29.09/ --formats png` |
 | `irspec export PDF` | PNG/TIFF/SVG from a PDF | `irspec export fig.pdf --formats svg` |
 | `irspec edit DIR` | set or unset a manifest key, edit peaks, reorder or remove an entry, show the entries ([above](#editing-the-manifest-irspec-edit)) | `irspec edit own-29.09/ X set ymin=-5` |
+| `irspec process FILE...` | optional IR baseline correction with a per-file [JSON record](docs/schema.md#irspec-process) | `irspec process X.csv --baseline offset --json` |
 | `irspec preview FILE` | one spectrum as text in the terminal, with its peaks ([above](#looking-at-a-spectrum-in-the-terminal-irspec-preview)) | `irspec preview own-29.09/SPA/X.SPA --ascii` |
 | `irspec plot DIR` | the figures drawn by matplotlib or R, no TeX | `irspec plot own-29.09/ --backend r --formats png` |
 | `irspec spa` | `.SPA` → CSVs and peaks; `batch` for several, `plot` for a legacy matplotlib PNG/SVG | `irspec spa convert run.SPA` |

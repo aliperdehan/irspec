@@ -100,3 +100,44 @@ def apply_baseline(y, baseline):
     if np.shape(y) != np.shape(baseline):
         raise ValueError("baseline and trace must have the same shape")
     return np.subtract(y, baseline, dtype=float)
+
+
+def check_bands(raw, corrected, x, windows=()):
+    """Compare absorbance peaks (transmittance minima) before and after processing."""
+    from scipy.signal import find_peaks
+
+    before, props = find_peaks(raw, prominence=0)
+    depths = props["prominences"]
+    tolerance = max(.0001, .01 * float(depths.max(initial=0)))
+    keep = depths > tolerance
+    before, depths = before[keep], depths[keep]
+    warnings = []
+    for a, b in windows:
+        if np.any((min(a, b) <= x[before]) & (x[before] <= max(a, b))):
+            warnings.append({"id": "IR_WINDOW_BAND",
+                             "text": f"Flat window {a:g}-{b:g} cm^-1 contains a band."})
+
+    # Allow a shift of two samples. Each original band can explain only one
+    # corrected minimum. A missing or newly formed band has zero depth on one side.
+    remaining = dict(zip(before, depths))
+    after, props = find_peaks(corrected, prominence=tolerance)
+    count = 0
+    change = 0.
+    for i, depth in zip(after, props["prominences"]):
+        if depth <= tolerance:
+            continue
+        for j in (i, i - 1, i + 1, i - 2, i + 2):
+            if j in remaining:
+                old = remaining.pop(j)
+                break
+        else:
+            count += 1
+            old = 0.
+        change = max(change, abs(old - depth))
+    change = max(change, max(remaining.values(), default=0.))
+    if count:
+        warnings.append({"id": "IR_NEW_MINIMA",
+                         "text": f"New transmittance minima after processing: {count}. "
+                                 "Check these against the original trace."})
+    return {"prominence_tolerance": tolerance, "new_minima": count,
+            "max_depth_change": float(change), "warnings": warnings}

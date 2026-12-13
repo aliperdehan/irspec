@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.1 (2026-12-14)
+
+- Add `irspec process` for plain CSV and SPA files. Request a baseline
+  explicitly. Each new CSV has a JSON record of the input hash, settings,
+  measurements and warnings about bands in flat windows or new minima.
+
 ## 0.7.0 (2026-12-14)
 
 - Estimate and preview an IR baseline in absorbance with PCHIP anchors,
