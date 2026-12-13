@@ -119,6 +119,8 @@ PyPI gets that one; the versions in between stay changelog headings with no tag 
 opens (README "Versioning"; 2026-11-13: "gc tool can become 0.3.x series", so the GC port is
 0.3.0 and the GC slices after it are 0.3.N). Tell the author when a new minor line seems due.
 
+**Tests-only commits are not versioned either, but they are recorded** (the author, 2026-12-14, the same rule in pdfmd, nulabreport and irspec): a commit that changes only tests or scripts under `tests/` keeps `__version__` (and the TeX style's version) and gets a LETTERED changelog entry under the current version (`## 0.6.8a (date)`, then `b`, `c`), with its "Pre-edit state" line; only a shipped change bumps the patch.
+
 **Documentation-only commits are not versioned** (the author, 2026-12-13, the same rule as nulabreport's): a commit
 that changes only the README, `docs/`, gallery images or the manual's prose gets no patch bump, no `CHANGELOG.md`
 entry and no lettered entry; the README and the wheel's description catch up at the next release. Subject style:
