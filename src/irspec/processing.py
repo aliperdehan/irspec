@@ -102,6 +102,29 @@ def apply_baseline(y, baseline):
     return np.subtract(y, baseline, dtype=float)
 
 
+def _match_bands(before, after):
+    """Match as many bands as possible, then minimise total sample displacement."""
+    if not len(before) or not len(after):
+        return []
+    # Each processed peak has at most five candidate positions. A private
+    # spare column lets it go unmatched at a cost greater than all real
+    # matches combined. Sparse matching needs strictly positive costs.
+    positions = {i: j for j, i in enumerate(before)}
+    rows, cols, costs = [], [], []
+    for row, i in enumerate(after):
+        for shift in range(-2, 3):
+            if i + shift in positions:
+                rows.append(row)
+                cols.append(positions[i + shift])
+                costs.append(1 + abs(shift))
+        rows.append(row)
+        cols.append(len(before) + row)
+        costs.append(3 * len(after) + 1)
+    graph = sparse.csr_matrix((costs, (rows, cols)), shape=(len(after), len(before) + len(after)))
+    matched = sparse.csgraph.min_weight_full_bipartite_matching(graph)
+    return [(j, i) for i, j in zip(*matched) if j < len(before)]
+
+
 def check_bands(raw, corrected, x, windows=()):
     """Compare absorbance peaks (transmittance minima) before and after processing."""
     from scipy.signal import find_peaks
@@ -117,24 +140,18 @@ def check_bands(raw, corrected, x, windows=()):
             warnings.append({"id": "IR_WINDOW_BAND",
                              "text": f"Flat window {a:g}-{b:g} cm^-1 contains a band."})
 
-    # Allow a shift of two samples. Each original band can explain only one
-    # corrected minimum. A missing or newly formed band has zero depth on one side.
-    remaining = dict(zip(before, depths))
     after, props = find_peaks(corrected, prominence=tolerance)
-    count = 0
+    updated = props["prominences"]
+    keep = updated > tolerance
+    after, updated = after[keep], updated[keep]
+    pairs = _match_bands(before, after)
+    count = len(after) - len(pairs)
+    # Compare unmatched peaks with zero on the missing side.
     change = 0.
-    for i, depth in zip(after, props["prominences"]):
-        if depth <= tolerance:
-            continue
-        for j in (i, i - 1, i + 1, i - 2, i + 2):
-            if j in remaining:
-                old = remaining.pop(j)
-                break
-        else:
-            count += 1
-            old = 0.
-        change = max(change, abs(old - depth))
-    change = max(change, max(remaining.values(), default=0.))
+    for j, i in pairs:
+        change = max(change, abs(depths[j] - updated[i]))
+        depths[j] = updated[i] = 0.
+    change = max(change, depths.max(initial=0.), updated.max(initial=0.))
     if count:
         warnings.append({"id": "IR_NEW_MINIMA",
                          "text": f"New transmittance minima after processing: {count}. "

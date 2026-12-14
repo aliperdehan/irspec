@@ -268,6 +268,9 @@ Savitzky-Golay smoothing follows it. Band areas and normalisation remain outside
 **Built in 0.7.3.** `--plot` draws the original and the fitted baseline above the
 result in a captioned SVG. The command and its files stand apart from session figures.
 
+**Fixed in 0.7.4.** The guard matches neighbouring bands together so that two bands
+shifting by up to two samples each need not trigger a warning about a new minimum.
+
 ## 4. Mac app (see the 2026-11-10 note below: this is now a GUI for other people)
 
 **Revised 2026-11-10.** The aim moved from an app for the author to a GUI other people can use,

@@ -7,6 +7,33 @@ import numpy as np
 from irspec import processing as ir
 
 
+class BandGuard(unittest.TestCase):
+    def test_shifted_pair_in_both_directions(self):
+        # Both bands move two samples. Taking the nearest raw peak for the
+        # first minimum would leave the second one without a match.
+        raw = np.zeros(10)
+        raw[[2, 5]] = [.2, .1]
+        corrected = np.zeros_like(raw)
+        corrected[[4, 7]] = [.19, .1]
+        x = np.arange(1000., 1010.)
+        for step in (1, -1):
+            with self.subTest(step=step):
+                result = ir.check_bands(raw[::step], corrected[::step], x[::step])
+                self.assertEqual(result["new_minima"], 0)
+                self.assertEqual(result["warnings"], [])
+                self.assertAlmostEqual(result["max_depth_change"], .01)
+
+    def test_split_band_keeps_the_exact_match(self):
+        raw = np.zeros(10)
+        raw[5] = .2
+        corrected = raw.copy()
+        corrected[3] = .03
+        result = ir.check_bands(raw, corrected, np.arange(1000., 1010.))
+        self.assertEqual(result["new_minima"], 1)
+        self.assertEqual(result["warnings"][0]["id"], "IR_NEW_MINIMA")
+        self.assertAlmostEqual(result["max_depth_change"], .03)
+
+
 class Baselines(unittest.TestCase):
     def setUp(self):
         self.x = np.arange(4000., 649., -1)

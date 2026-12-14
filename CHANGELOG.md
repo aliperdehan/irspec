@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.4 (2026-12-14)
+
+- Fix false warnings about new minima when two nearby IR bands shift together.
+  If a band splits, the depth comparison now favours the closest match.
+
 ## 0.7.3 (2026-12-14)
 
 - Use `irspec process --plot` to inspect the fitted baseline against the
