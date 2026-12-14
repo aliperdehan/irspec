@@ -105,6 +105,25 @@ def _transmittance(absorbance):
         return 100 * 10**(-absorbance)
 
 
+def _overshoot(axis, raw_max, corrected_max):
+    """IR_WORSE_OVERSHOOT: the corrected maximum is above the raw one, in the input's units.
+
+    A %T spectrum is lifted towards 100 by design, so there the warning needs the corrected
+    maximum to end above 100 %T as well (farther above it than the input was)."""
+    if not corrected_max > raw_max + 1e-9 * max(1., abs(raw_max)):
+        return None
+    if axis == TRANS:
+        if corrected_max <= 100 * (1 + 1e-9):
+            return None
+        units, tail = "%T", "the result is farther above 100 %T than the input"
+    else:
+        units, tail = "absorbance units", "the correction raised the strongest band"
+    return {"id": "IR_WORSE_OVERSHOOT",
+            "text": f"The corrected maximum ({corrected_max:.4g} {units}) is higher than the "
+                    f"raw maximum ({raw_max:.4g} {units}); {tail}. Check the baseline "
+                    "anchors or windows against the original trace."}
+
+
 def process_file(path, args):
     data = path.read_bytes()
     x, original, axis = _read(path, data, args.axis)
@@ -115,7 +134,8 @@ def process_file(path, args):
     record = {"kind": "ir", "file": path.as_posix(), "axis": axis,
               "sha256": hashlib.sha256(data).hexdigest(), "version": __version__,
               "csv": output.as_posix(), "manifest": manifest.as_posix(),
-              "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.}
+              "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.,
+              "raw_max": float(original.max()), "corrected_max": float(original.max())}
     if args.baseline or args.despike or args.smooth is not None:
         if axis == TRANS and np.any(original <= 0):
             raise ValueError("transmittance must be positive for conversion to absorbance")
@@ -129,6 +149,10 @@ def process_file(path, args):
                 y = original.copy()
                 y[changed] = _transmittance(corrected[changed])
         record.update(operations=operations, **diagnostics)
+        record["corrected_max"] = float(y.max())
+        overshoot = _overshoot(axis, record["raw_max"], record["corrected_max"])
+        if overshoot:
+            record["warnings"].append(overshoot)
         content = _csv(x, y)
     else:
         y, base = original, None

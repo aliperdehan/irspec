@@ -100,6 +100,51 @@ class Process(unittest.TestCase):
         self.assertEqual(warning["id"], "IR_NEW_MINIMA")
         self.assertIn(warning["text"], self.stderr)
 
+    def lifted_fingerprint(self):
+        """A flat trace, a band at 1000 and a lifted stretch (negative absorbance) near 1200."""
+        a = .2 * np.exp(-.5 * ((self.x - 1000) / 4)**2)
+        a -= .1 * np.exp(-.5 * ((self.x - 1200) / 40)**2)
+        return a
+
+    def test_anchors_that_raise_the_maximum_warn(self):
+        self.write(100 * 10**(-self.lifted_fingerprint()))
+        record, = self.command("--baseline", "anchors", "--anchors", "650,1000,4000")
+        raw = 100 * 10**.1
+        self.assertAlmostEqual(record["raw_max"], raw, places=6)
+        self.assertGreater(record["corrected_max"], raw + 10)
+        ids = [w["id"] for w in record["warnings"]]
+        self.assertIn("IR_WORSE_OVERSHOOT", ids)
+        text, = [w["text"] for w in record["warnings"] if w["id"] == "IR_WORSE_OVERSHOOT"]
+        self.assertIn(f"{record['corrected_max']:.4g} %T", text)
+        self.assertIn(f"{record['raw_max']:.4g} %T", text)
+        self.assertIn("IR_WORSE_OVERSHOOT", self.stderr)
+        self.assertEqual(record["corrected_max"], self.output(record).max())
+
+    def test_lifting_towards_100_percent_is_not_an_overshoot(self):
+        self.write(100 * 10**(-(.08 + self.band)))
+        record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500")
+        self.assertLess(record["raw_max"], 100)
+        self.assertAlmostEqual(record["corrected_max"], 100)
+        self.assertNotIn("IR_WORSE_OVERSHOOT", [w["id"] for w in record["warnings"]])
+
+    def test_absorbance_maximum_raised_by_a_negative_baseline_warns(self):
+        self.write(self.band - .05, "absorbance")
+        record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500")
+        text, = [w["text"] for w in record["warnings"] if w["id"] == "IR_WORSE_OVERSHOOT"]
+        self.assertIn("0.15 absorbance units", text)
+        self.assertIn("0.2 absorbance units", text)
+        self.assertAlmostEqual(record["raw_max"], .15)
+        self.assertAlmostEqual(record["corrected_max"], .2)
+
+    def test_lowered_maximum_and_unchanged_copy_do_not_warn(self):
+        self.write(.06 + self.band, "absorbance")
+        record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500")
+        self.assertLess(record["corrected_max"], record["raw_max"])
+        self.assertNotIn("IR_WORSE_OVERSHOOT", [w["id"] for w in record["warnings"]])
+        copy_record, = self.command("--out", self.folder / "copy")
+        self.assertEqual(copy_record["raw_max"], copy_record["corrected_max"])
+        self.assertEqual(copy_record["warnings"], [])
+
     def test_spa_and_csv(self):
         spa = self.folder / "run.SPA"
         header = bytearray(600)

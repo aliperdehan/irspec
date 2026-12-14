@@ -2,6 +2,14 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.6 (2026-12-14)
+
+- `irspec process` warns `IR_WORSE_OVERSHOOT` when the corrected maximum is higher
+  than the raw one in the input's units (for %T spectra only when it also ends
+  above 100 %T). Anchors on a lifted fingerprint region raised one maximum from
+  137.1 to 200.2 %T and `IR_NEW_MINIMA` alone did not say so. The message and
+  the record (`raw_max`, `corrected_max`) carry both numbers.
+
 ## 0.7.5 (2026-12-14)
 
 - Fix the peak labels of an absorbance spectrum in the TeX style. `\irspectrum`,
