@@ -145,6 +145,20 @@ class Process(unittest.TestCase):
         self.assertEqual(copy_record["raw_max"], copy_record["corrected_max"])
         self.assertEqual(copy_record["warnings"], [])
 
+    def test_anchor_outside_the_data_names_it_and_the_range(self):
+        # The instrument's CSVs start at 650.858, so 650 is outside and 660 is not.
+        self.x = np.linspace(3999.641, 650.858, 800)
+        self.band = .2 * np.exp(-.5 * ((self.x - 1100) / 12)**2)
+        self.write(self.band, "absorbance")
+        message = self.command("--baseline", "anchors", "--anchors", "650,1850,4100",
+                               error=True)
+        for text in ("anchors", "650.858", "3999.64", "650", "4100", "outside"):
+            self.assertIn(text, message)
+        self.assertNotIn("1850 ", message)
+        self.assertEqual(list(self.folder.iterdir()), [self.path])
+        record, = self.command("--baseline", "anchors", "--anchors", "660,1850,3900")
+        self.assertEqual(record["operations"][0]["params"]["anchors"], [660, 1850, 3900])
+
     def test_spa_and_csv(self):
         spa = self.folder / "run.SPA"
         header = bytearray(600)

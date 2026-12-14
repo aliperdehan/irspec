@@ -82,3 +82,19 @@ class Baselines(unittest.TestCase):
                                ('offset', dict(flat_windows=[[100, 200]]))]:
             with self.subTest(method=method, params=params), self.assertRaises(ValueError):
                 self.correct(self.band, method, **params)
+
+
+class AnchorRange(unittest.TestCase):
+    def test_single_anchor_below_the_data(self):
+        x = np.linspace(3999.641, 650.858, 50)
+        with self.assertRaises(ValueError) as caught:
+            ir.estimate_baseline(x, np.zeros(50), "anchors", {"anchors": [650, 2000]})
+        text = str(caught.exception)
+        self.assertIn("650.858 to 3999.64 cm^-1", text)
+        self.assertIn("anchor 650 is outside it", text)
+
+    def test_two_anchors_outside_are_both_named(self):
+        x = np.linspace(650.858, 3999.641, 50)
+        with self.assertRaises(ValueError) as caught:
+            ir.estimate_baseline(x, np.zeros(50), "anchors", {"anchors": [600, 2000, 4100]})
+        self.assertIn("anchors 600, 4100 are outside it", str(caught.exception))

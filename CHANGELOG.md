@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.7 (2026-12-14)
+
+- `irspec process --anchors 650` on a CSV that starts at 650.858 now says where
+  the spectrum runs and which anchors are outside it, instead of only that the
+  anchors must lie in the sampled range. The documentation example uses 660.
+
 ## 0.7.6 (2026-12-14)
 
 - `irspec process` warns `IR_WORSE_OVERSHOOT` when the corrected maximum is higher

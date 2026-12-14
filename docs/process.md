@@ -64,10 +64,12 @@ list. At least one sample must lie in the selected windows.
 **Anchors** suit a curved background when you can identify band-free points.
 
 ```
-irspec process sample.csv --baseline anchors --anchors 650,1850,2600,3900 --out trial2 --plot
+irspec process sample.csv --baseline anchors --anchors 660,1850,2600,3900 --out trial2 --plot
 ```
 
-Choose at least two distinct wavenumbers within the measured range. The fit
+Choose at least two distinct wavenumbers within the measured range. A plain CSV
+often starts a little above 650 (650.858), so 650 is refused; the error names the
+spectrum's range and each anchor outside it. The fit
 uses linear interpolation to read the absorbance between samples, then a
 shape-preserving cubic (PCHIP) through the anchors. Beyond the outer anchors
 the baseline stays at the nearest anchor height. Place anchors outside an

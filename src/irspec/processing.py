@@ -73,8 +73,15 @@ def estimate_baseline(x, y, method, params):
         return _asls(y, **settings)
     if method == "anchors":
         anchors = settings["anchors"]
-        if anchors[0] < x.min() or anchors[-1] > x.max():
-            raise ValueError("anchors must lie within the sampled wavenumber range")
+        low, high = float(x.min()), float(x.max())
+        outside = [a for a in anchors if a < low or a > high]
+        if outside:
+            names = ", ".join(f"{a:g}" for a in outside)
+            raise ValueError(
+                f"anchors must lie within the sampled wavenumber range: the spectrum runs from "
+                f"{low:g} to {high:g} cm^-1 and "
+                f"{'anchor' if len(outside) == 1 else 'anchors'} {names} "
+                f"{'is' if len(outside) == 1 else 'are'} outside it")
         if x[0] > x[-1]:
             heights = np.interp(anchors, x[::-1], y[::-1])
         else:
