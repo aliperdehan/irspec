@@ -259,7 +259,9 @@ fit can leave a slope behind. The plot lets the user inspect both effects.
 
 **Built in 0.7.1.** `irspec process` reads plain CSV and SPA files. It writes a new CSV
 and a [processing manifest](schema.md#irspec-process) per input. Baselines are opt-in.
-The guard compares band prominences before and after correction and warns about new minima.
+The guard compares band prominences before and after correction and warns about new minima
+and, since 0.7.15, about a change in the depth of an existing band above `--depth-warn`
+(0.02 absorbance units by default).
 The offset method also warns about bands in the chosen flat windows.
 
 **Built in 0.7.2.** Optional despiking precedes the baseline fit. Optional cubic
