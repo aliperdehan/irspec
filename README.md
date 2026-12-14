@@ -681,6 +681,12 @@ skips, use `caption above skip=10pt,caption below skip=0pt`. The raw
 overrides the lower skip. You can also give these keys as package options.
 See the [full TeX caption key reference](docs/tex.md).
 
+`\irspectrumstack` and `\irspectrumcompare` choose how to arrange their panels with `layout`
+(`auto`, `stack`, `side`, `grid`). On a report page `auto` stacks them under one x axis, as
+before; on a wide frame (a landscape page, a slide) two or three panels stand side by side and
+four form a 2 x 2 grid. `\irspecsetup{layout=stack}` turns the automatic choice off. See the
+[panel layout reference](docs/tex.md#panel-layout-of-stacks-and-comparisons).
+
 ## The other commands
 
 `session` is what most people want; the others are its steps, for when one step is

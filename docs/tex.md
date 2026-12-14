@@ -85,7 +85,8 @@ the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
 All of these keys also work in `\irspecsetup{...}`, which sets the default for the rest of the
 document (`\irspecsetup{layout=stack}` turns the automatic choice off). `auto` applies to every
 kind that is drawn as a stack, `\chromatogramstack` included.
-`\irspectrumoverlay` is one axis, and `\irspectrumpage` divides its panels over pages: both
+A stack inside the `landscape` environment swaps the page's width and height, so `auto` puts
+its panels side by side there. `\irspectrumoverlay` is one axis, and `\irspectrumpage` divides its panels over pages: both
 ignore `layout`. The panels of a row or grid have their own y scales and tick labels; the x
 labels sit under the bottom row.
 
