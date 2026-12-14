@@ -351,7 +351,8 @@ This writes `sample_processed.csv`, a JSON record and a captioned SVG beside the
 input. Choose `--out DIR` for a separate trial. The original stays untouched.
 All corrections are optional and run in absorbance. Values above 100 %T remain
 visible. See the [processing guide](docs/process.md) for anchor and AsLS fits,
-despiking, smoothing and warnings about new minima.
+despiking, smoothing and the warnings about new minima and about a correction that
+changes the depth of an existing band (`--depth-warn`, default 0.02 absorbance; `0` turns it off).
 
 ## The manifest
 

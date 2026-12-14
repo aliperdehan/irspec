@@ -2,6 +2,28 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.15 (2026-12-14)
+
+Pre-edit state: commit `f4d437c`.
+
+- `irspec process` warns with `IR_BAND_DEPTH_CHANGE` when a correction changes the depth of
+  a band the input already had by more than 0.02 absorbance units. `max_depth_change` was in
+  the record but nothing was raised: an AsLS fit that made an O-H band shallower
+  (0.0693) passed without a word. The threshold is the new option `--depth-warn ABS`
+  (default 0.02; `0` turns the warning off; a negative or non-finite value is refused).
+  Smaller changes seen on real spectra (0.0135, a lifted broad band; 0.0083, with anchors)
+  stay silent by default. A band that the correction removes counts as a change of its whole
+  depth; a band that only appears afterwards stays with `IR_NEW_MINIMA`.
+- The message and the record say what exceeded it: the record has `depth_warn` (the
+  threshold used, also in the record of an unchanged copy) and the warning object has
+  `threshold` and `bands` (wavenumber, depth before and after, change; largest first). The
+  text shows five bands at most. `max_depth_change` is unchanged. Documented in
+  `docs/process.md`, `docs/schema.md` and the README.
+- Tests (synthetic spectra only): the threshold is strict, the bands and text are right,
+  `--depth-warn 0` is silent and keeps the measurement, 0.005 fires for the two small
+  changes, a vanished band counts, a new minimum alone does not, bad values are refused.
+  Mutation-checked by dropping the vanished-band step. Not verified: other real spectra.
+
 ## 0.7.14a (2026-12-14)
 
 Pre-edit state: commit `d23c0f1`.

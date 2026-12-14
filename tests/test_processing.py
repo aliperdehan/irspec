@@ -30,8 +30,79 @@ class BandGuard(unittest.TestCase):
         corrected[3] = .03
         result = ir.check_bands(raw, corrected, np.arange(1000., 1010.))
         self.assertEqual(result["new_minima"], 1)
-        self.assertEqual(result["warnings"][0]["id"], "IR_NEW_MINIMA")
+        self.assertEqual([w["id"] for w in result["warnings"]], ["IR_NEW_MINIMA"])
         self.assertAlmostEqual(result["max_depth_change"], .03)
+        # The new band is deeper than the threshold, but it is not an existing band.
+        self.assertEqual(result["depth_warn"], ir.DEFAULT_DEPTH_WARN)
+        self.assertGreater(.03, ir.DEFAULT_DEPTH_WARN)
+
+
+class BandDepthChange(unittest.TestCase):
+    x = np.arange(1000., 1020.)
+
+    def bands(self, raw, corrected, **options):
+        result = ir.check_bands(raw, corrected, self.x, **options)
+        return result, [w for w in result["warnings"] if w["id"] == "IR_BAND_DEPTH_CHANGE"]
+
+    def test_threshold_is_strict_and_default_is_documented(self):
+        self.assertEqual(ir.DEFAULT_DEPTH_WARN, .02)
+        raw = np.zeros(20)
+        raw[10] = .2
+        for cut, fires in ((.015, False), (.019, False), (.025, True)):
+            corrected = raw.copy()
+            corrected[10] -= cut
+            with self.subTest(cut=cut):
+                result, found = self.bands(raw, corrected)
+                self.assertEqual(len(found), int(fires))
+                self.assertAlmostEqual(result["max_depth_change"], cut)
+                self.assertEqual(result["new_minima"], 0)
+
+    def test_band_data_threshold_and_text(self):
+        raw = np.zeros(20)
+        raw[[4, 12]] = [.3, .2]
+        corrected = raw.copy()
+        corrected[4] = .24          # 0.06 shallower
+        corrected[12] = .235        # 0.035 deeper
+        result, (warning,) = self.bands(raw, corrected, depth_warn=.03)
+        self.assertEqual(result["depth_warn"], .03)
+        self.assertEqual(warning["threshold"], .03)
+        first, second = warning["bands"]      # largest change first
+        self.assertEqual((first["wavenumber"], second["wavenumber"]), (1004., 1012.))
+        self.assertAlmostEqual(first["change"], -.06)
+        self.assertAlmostEqual(first["raw_depth"], .3)
+        self.assertAlmostEqual(first["processed_depth"], .24)
+        self.assertAlmostEqual(second["change"], .035)
+        self.assertIn("1004.0 cm^-1 by -0.0600", warning["text"])
+        self.assertIn("1012.0 cm^-1 by +0.0350", warning["text"])
+        self.assertIn("0.03 absorbance", warning["text"])
+        # A threshold between the two changes keeps only the larger one.
+        _, (warning,) = self.bands(raw, corrected, depth_warn=.04)
+        self.assertEqual([b["wavenumber"] for b in warning["bands"]], [1004.])
+
+    def test_zero_turns_it_off(self):
+        raw = np.zeros(20)
+        raw[10] = .2
+        corrected = raw.copy()
+        corrected[10] = .05
+        result, found = self.bands(raw, corrected, depth_warn=0)
+        self.assertEqual(found, [])
+        self.assertEqual(result["depth_warn"], 0)
+        self.assertAlmostEqual(result["max_depth_change"], .15)
+
+    def test_a_band_that_vanishes_is_an_existing_band(self):
+        raw = np.zeros(20)
+        raw[10] = .05
+        result, (warning,) = self.bands(raw, np.zeros(20))
+        band, = warning["bands"]
+        self.assertEqual((band["wavenumber"], band["processed_depth"]), (1010., 0.))
+        self.assertAlmostEqual(band["change"], -.05)
+
+    def test_long_list_is_cut_in_the_text_but_not_in_the_data(self):
+        raw = np.zeros(20)
+        raw[1:19:2] = .2
+        _, (warning,) = self.bands(raw, raw * .5)
+        self.assertEqual(len(warning["bands"]), 9)
+        self.assertIn("and 4 more", warning["text"])
 
 
 class Baselines(unittest.TestCase):

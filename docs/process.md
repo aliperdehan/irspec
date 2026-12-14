@@ -121,12 +121,35 @@ tolerance. Only bands above that tolerance count.
 |---|---|
 | `IR_WINDOW_BAND` | A raw band falls in an offset window. The fit still uses that window. Choose a flatter interval and rerun. |
 | `IR_NEW_MINIMA` | The final trace has extra %T minima. Compare the plots and try different anchors or a shorter smoothing window. |
+| `IR_BAND_DEPTH_CHANGE` | The correction changed the depth of an existing band by more than `--depth-warn` (default 0.02 absorbance units; `0` turns it off). The message and the record name each band, its wavenumber and its change. A negative change is a shallower band: the baseline may have cut into it (AsLS with a small `--lam`, anchors under a band) or smoothing may have flattened it. Check the plot, then use a stiffer baseline, anchors on flat stretches or a shorter smoothing window. |
 | `IR_WORSE_OVERSHOOT` | The corrected maximum is higher than the raw one, in %T for either axis (`raw_max` and `corrected_max` in the record; the text quotes both), and above 100 %T: the result sits farther above 100 %T than the input did. Anchors placed on a lifted stretch of a spectrum do this. Move the anchors to the flat parts or use another method. A flat baseline lifted towards 100 %T does not warn. |
 
 `new_minima` counts minima without a raw match within two samples. Each raw
 band can match once. `max_depth_change` is the largest absolute change in
 prominence, counting a missing band as zero depth. Check this value even when
 `new_minima` is zero, since a correction can weaken an existing band.
+
+### Band depth changes
+
+`IR_BAND_DEPTH_CHANGE` warns when a correction changes the depth (the prominence in
+absorbance) of a band that the input already had by more than a threshold. A band that
+the correction removes counts as a change of its whole depth. A band that only exists
+afterwards is `IR_NEW_MINIMA`'s business and is not counted here, so this warning can be
+silent while `max_depth_change` is large. The threshold is 0.02 absorbance units. Set
+another with `--depth-warn ABS`; `--depth-warn 0` turns the warning off, and a negative or
+non-finite value is refused. The record keeps `max_depth_change` either way.
+
+```
+irspec process sample.csv --baseline asls --depth-warn 0.01 --out trial5 --json
+```
+
+The warning text and the record list each band beyond the threshold: its wavenumber, its
+depth before and after, and the change (negative means shallower), largest change first.
+The text shows at most five bands; the `bands` list of the warning object has all of them.
+The record's `depth_warn` holds the threshold used. As a guide, 0.0083 (anchors on a
+broad band) and 0.0135 (a lifted band) stay below the default, while 0.0693 (an AsLS
+fit that made an O-H band shallower) is well above it. Whether a change matters depends
+on the band, so compare the plots before you trust either number.
 
 ## Preview a fit in Python
 

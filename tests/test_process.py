@@ -155,6 +155,74 @@ class Process(unittest.TestCase):
         self.assertEqual(copy_record["raw_max"], copy_record["corrected_max"])
         self.assertEqual(copy_record["warnings"], [])
 
+    def depth_spectrum(self, amplitude, anchors):
+        """A broad band at 1100 and the anchors that cut into it: the band gets shallower."""
+        self.write(amplitude * np.exp(-.5 * ((self.x - 1100) / 60)**2), "absorbance")
+        return ("--baseline", "anchors", "--anchors", anchors)
+
+    def depth_ids(self, record):
+        return [w["id"] for w in record["warnings"] if w["id"] == "IR_BAND_DEPTH_CHANGE"]
+
+    def test_depth_change_warns_above_the_default_threshold(self):
+        args = self.depth_spectrum(.6, "650,1070,1130,4000")
+        record, = self.command(*args)
+        self.assertEqual(record["depth_warn"], .02)
+        self.assertGreater(record["max_depth_change"], .06)
+        self.assertEqual(self.depth_ids(record), ["IR_BAND_DEPTH_CHANGE"])
+        warning, = [w for w in record["warnings"] if w["id"] == "IR_BAND_DEPTH_CHANGE"]
+        self.assertEqual(warning["threshold"], .02)
+        band, = warning["bands"]
+        self.assertEqual(band["wavenumber"], 1100.)
+        self.assertAlmostEqual(band["raw_depth"], .6)
+        self.assertAlmostEqual(band["change"], -record["max_depth_change"])
+        self.assertLess(band["change"], -.06)
+        self.assertIn("1100.0 cm^-1", warning["text"])
+        self.assertIn("0.02", warning["text"])
+        self.assertIn(f"{self.path}: IR_BAND_DEPTH_CHANGE: {warning['text']}", self.stderr)
+
+    def test_small_depth_changes_do_not_warn_by_default(self):
+        # Measured on real spectra: 0.0135 (a lifted broad band) and 0.0083 (with anchors).
+        def smoothed():
+            self.write(.2 * np.exp(-.5 * ((self.x - 1100) / 4)**2), "absorbance")
+            return ("--smooth", 15)
+
+        cases = [(smoothed, .0132),
+                 (lambda: self.depth_spectrum(.3, "650,1000,1200,4000"), .0082)]
+        for n, (prepare, change) in enumerate(cases):
+            with self.subTest(case=n):
+                args = prepare()
+                out = self.folder / f"small{n}"
+                record, = self.command(*args, "--out", out)
+                self.assertAlmostEqual(record["max_depth_change"], change, places=3)
+                self.assertEqual(self.depth_ids(record), [])
+                self.assertEqual(record["depth_warn"], .02)
+                self.assertNotIn("IR_BAND_DEPTH_CHANGE", self.stderr)
+                # A lower threshold, 0.005, catches both.
+                low, = self.command(*args, "--depth-warn", .005, "--out", out / "low")
+                self.assertEqual(low["depth_warn"], .005)
+                self.assertEqual(self.depth_ids(low), ["IR_BAND_DEPTH_CHANGE"])
+                self.assertEqual(low["warnings"][0]["threshold"], .005)
+                self.assertEqual(low["max_depth_change"], record["max_depth_change"])
+                self.assertIn("IR_BAND_DEPTH_CHANGE", self.stderr)
+
+    def test_depth_warn_zero_is_silent_and_keeps_the_measurement(self):
+        args = self.depth_spectrum(.6, "650,1070,1130,4000")
+        loud, = self.command(*args)
+        silent, = self.command(*args, "--depth-warn", 0, "--out", self.folder / "quiet")
+        self.assertEqual(self.depth_ids(silent), [])
+        self.assertNotIn("IR_BAND_DEPTH_CHANGE", self.stderr)
+        self.assertEqual(silent["depth_warn"], 0)
+        self.assertEqual(silent["max_depth_change"], loud["max_depth_change"])
+
+    def test_depth_warn_must_be_zero_or_positive(self):
+        self.depth_spectrum(.6, "650,1070,1130,4000")
+        for value in ("-0.1", "nan", "inf", "x"):
+            with self.subTest(value=value):
+                self.command("--baseline", "offset", "--depth-warn", value, error=True)
+        # An unchanged copy takes the option and records it without checking bands.
+        record, = self.command("--depth-warn", .5, "--out", self.folder / "copy")
+        self.assertEqual((record["depth_warn"], record["warnings"]), (.5, []))
+
     def test_anchor_outside_the_data_names_it_and_the_range(self):
         # The instrument's CSVs start at 650.858, so 650 is outside and 660 is not.
         self.x = np.linspace(3999.641, 650.858, 800)

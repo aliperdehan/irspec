@@ -61,7 +61,7 @@ def _correct(x, raw, args):
         params = {"window": args.smooth, "order": 3}
         y = ir.smooth(y, **params)
         operations.append({"operation": "smooth", "params": params})
-    return y, base, operations, ir.check_bands(raw, y, x, windows)
+    return y, base, operations, ir.check_bands(raw, y, x, windows, args.depth_warn)
 
 
 def _csv(x, y):
@@ -138,6 +138,7 @@ def process_file(path, args):
               "sha256": hashlib.sha256(data).hexdigest(), "version": __version__,
               "csv": output.as_posix(), "manifest": manifest.as_posix(),
               "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.,
+              "depth_warn": args.depth_warn,
               "raw_max": _max_transmittance(axis, original)}
     record["corrected_max"] = record["raw_max"]
     if args.baseline or args.despike or args.smooth is not None:
@@ -203,6 +204,10 @@ def main(argv=None):
                     help="replace isolated spikes before baseline fitting (five differences)")
     ap.add_argument("--spike-threshold", type=float, metavar="N",
                     help="threshold in median absolute deviations for --despike (default 8)")
+    ap.add_argument("--depth-warn", type=float, metavar="ABS", default=ir.DEFAULT_DEPTH_WARN,
+                    help="warn (IR_BAND_DEPTH_CHANGE) when a correction changes the depth of an "
+                         f"existing band by more than ABS absorbance units (default "
+                         f"{ir.DEFAULT_DEPTH_WARN:g}; 0 turns the warning off)")
     ap.add_argument("--smooth", type=int, metavar="N",
                     help="smooth last with an odd Savitzky-Golay window of at least 5 (order 3)")
     ap.add_argument("--plot", action="store_true",
@@ -215,6 +220,8 @@ def main(argv=None):
         args.spike_threshold = 8.
     elif not args.despike:
         ap.error("--spike-threshold requires --despike")
+    if not (np.isfinite(args.depth_warn) and args.depth_warn >= 0):
+        ap.error("--depth-warn must be zero or a positive number")
     args.axis = {"absorbance": ABS, "transmittance": TRANS}.get(args.axis)
     options = {k: vars(args)[k] for k in ("anchors", "lam", "p", "flat_windows")
                if vars(args)[k] is not None}

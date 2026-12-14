@@ -8,6 +8,7 @@ from scipy.sparse.linalg import spsolve
 DEFAULT_WINDOWS = ((3900, 3700), (2700, 2500), (1850, 1800))
 DEFAULT_LAM = 1e6
 DEFAULT_P = .01
+DEFAULT_DEPTH_WARN = .02
 
 
 def baseline_settings(method, **options):
@@ -132,8 +133,12 @@ def _match_bands(before, after):
     return [(j, i) for i, j in zip(*matched) if j < len(before)]
 
 
-def check_bands(raw, corrected, x, windows=()):
-    """Compare absorbance peaks (transmittance minima) before and after processing."""
+def check_bands(raw, corrected, x, windows=(), depth_warn=DEFAULT_DEPTH_WARN):
+    """Compare absorbance peaks (transmittance minima) before and after processing.
+
+    `depth_warn` (absorbance units, 0 for never) is the change in the depth of an existing
+    band, matched or gone, above which IR_BAND_DEPTH_CHANGE is raised. A band that only
+    exists after processing is IR_NEW_MINIMA's business and does not count."""
     from scipy.signal import find_peaks
 
     before, props = find_peaks(raw, prominence=0)
@@ -141,6 +146,7 @@ def check_bands(raw, corrected, x, windows=()):
     tolerance = max(.0001, .01 * float(depths.max(initial=0)))
     keep = depths > tolerance
     before, depths = before[keep], depths[keep]
+    raw_depths = depths.copy()
     warnings = []
     for a, b in windows:
         if np.any((min(a, b) <= x[before]) & (x[before] <= max(a, b))):
@@ -155,16 +161,47 @@ def check_bands(raw, corrected, x, windows=()):
     count = len(after) - len(pairs)
     # Compare unmatched peaks with zero on the missing side.
     change = 0.
+    seen = []
+    gone = set(range(len(before)))
     for j, i in pairs:
         change = max(change, abs(depths[j] - updated[i]))
+        seen.append((float(x[before[j]]), float(depths[j]), float(updated[i])))
+        gone.discard(j)
         depths[j] = updated[i] = 0.
+    seen += [(float(x[before[j]]), float(raw_depths[j]), 0.) for j in sorted(gone)]
     change = max(change, depths.max(initial=0.), updated.max(initial=0.))
     if count:
         warnings.append({"id": "IR_NEW_MINIMA",
                          "text": f"New transmittance minima after processing: {count}. "
                                  "Check these against the original trace."})
+    shifted = _depth_changes(seen, depth_warn)
+    if shifted:
+        warnings.append(_depth_warning(shifted, depth_warn))
     return {"prominence_tolerance": tolerance, "new_minima": count,
-            "max_depth_change": float(change), "warnings": warnings}
+            "max_depth_change": float(change), "depth_warn": float(depth_warn),
+            "warnings": warnings}
+
+
+def _depth_changes(seen, threshold):
+    """The existing bands (wavenumber, raw depth, processed depth) that changed by more than
+    `threshold` absorbance units, largest change first. A threshold of 0 finds none."""
+    if not threshold:
+        return []
+    found = [{"wavenumber": x, "raw_depth": a, "processed_depth": b, "change": b - a}
+             for x, a, b in seen if abs(b - a) > threshold]
+    return sorted(found, key=lambda band: -abs(band["change"]))
+
+
+def _depth_warning(bands, threshold, shown=5):
+    """IR_BAND_DEPTH_CHANGE: the id, the text and the bands (all of them) as data."""
+    parts = [f"{b['wavenumber']:.1f} cm^-1 by {b['change']:+.4f} "
+             f"({b['raw_depth']:.4f} to {b['processed_depth']:.4f})" for b in bands[:shown]]
+    more = f" and {len(bands) - shown} more" if len(bands) > shown else ""
+    return {"id": "IR_BAND_DEPTH_CHANGE", "threshold": float(threshold), "bands": bands,
+            "text": f"The depth of {len(bands)} existing band(s) changed by more than "
+                    f"{threshold:g} absorbance units (--depth-warn): " + "; ".join(parts)
+                    + more + ". A negative change means a shallower band. Compare the "
+                    "plots: the correction may have lifted or cut into the band."}
 
 
 def despike(y, threshold=8., window=5):

@@ -221,8 +221,9 @@ CSV. This command leaves the session's `manifest.json` alone.
 | `prominence_tolerance` | With corrections, the larger of 0.0001 absorbance units and 1% of the strongest raw band prominence |
 | `new_minima` | Count of processed %T minima above that tolerance without a matching raw minimum within two samples |
 | `max_depth_change` | Largest absolute change in band prominence in absorbance. An unmatched band has depth zero on the missing side. |
+| `depth_warn` | The threshold used for `IR_BAND_DEPTH_CHANGE`, in absorbance units (`--depth-warn`, default 0.02; 0 means the warning was off). Present also in the record of an unchanged copy. |
 | `raw_max`, `corrected_max` | Highest %T of the input and of the output, for either axis (an absorbance file's lowest absorbance is its highest %T). Equal for an unchanged copy. |
-| `warnings` | List of objects with `id` and `text`. `IR_WINDOW_BAND` identifies a flat window containing a raw band above tolerance. `IR_NEW_MINIMA` reports new minima. `IR_WORSE_OVERSHOOT` says the corrected %T maximum is higher than the raw one and above 100 %T; its text gives both maxima. |
+| `warnings` | List of objects with `id` and `text`. `IR_WINDOW_BAND` identifies a flat window containing a raw band above tolerance. `IR_NEW_MINIMA` reports new minima. `IR_BAND_DEPTH_CHANGE` says the correction changed the depth of an existing band by more than `depth_warn`; its object also has `threshold` (the same number) and `bands`, a list with one object per band beyond it, largest change first: `wavenumber` (cm⁻¹), `raw_depth` and `processed_depth` (prominence in absorbance, 0 for a band that is gone) and `change` (processed minus raw; negative is shallower). `IR_WORSE_OVERSHOOT` says the corrected %T maximum is higher than the raw one and above 100 %T; its text gives both maxima. |
 
 A baseline entry has `operation` equal to `"baseline"`, `method`, `params` and the
 measured `baseline_min` and `baseline_max` in absorbance. For `anchors`, `params.anchors`
