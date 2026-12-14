@@ -2,6 +2,18 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.14a (2026-12-14)
+
+Pre-edit state: commit `d23c0f1`.
+
+- Tests only. `tests/test_ir_layout_pinned.py` pins the trace and axis boxes of six figures on
+  a portrait page (stacks of 2 and 4, a comparison, a stack with explicit sizes, two page
+  stacks) to what irspec.sty 0.7.11, the style before the `layout` key, drew
+  (`tests/data/layout_portrait_expected.json`): a report keeps its layout. The test would have
+  caught the stray space of 0.7.13 that moved a page stack by 1.6 pt. The shared test helper
+  now copies the style under the name `irspec.sty`, so a mutation check with another style file
+  really loads it.
+
 ## 0.7.14 (2026-12-14)
 
 - The copy of `irspec.sty` shipped in the wheel was one line behind the source in 0.7.13: it
