@@ -2,6 +2,19 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.5 (2026-12-14)
+
+- Fix the peak labels of an absorbance spectrum in the TeX style. `\irspectrum`,
+  `\irspectrumoverlay` and the stacks drew them for %T: a leader as tall as the
+  axis and the text on the band. When the y label contains "absorbance" (or with
+  `band direction=up`; `band direction=down` keeps the old style), an entry
+  `x/y` is the top of the band and the label stands above it on a 6 pt tick
+  (`up tick`). The axis keeps room for the labels above its highest data
+  (`up room`, default `auto`) unless `ymax` or `enlarge y limits` is given.
+- The y ticks of an absorbance axis are plain decimals (0, 0.05, 0.1), not
+  `5 . 10^-2` with a scale factor; `scaled y ticks=base 10:n` still wins.
+- %T figures and the other kinds are unchanged.
+
 ## 0.7.4 (2026-12-14)
 
 - Fix false warnings about new minima when two nearby IR bands shift together.

@@ -34,6 +34,26 @@ A preset sets all four look keys. Put individual overrides after the preset.
 Changing the preset also works for subsequent captions in the document body.
 Both presets keep the document's font family and the current irspec skips.
 
+## Absorbance spectra
+
+The `ir` kind draws peak labels for %T, where bands point down: the label hangs
+below the trough on a tick that rises to it. When the y label contains
+"absorbance" (or with `band direction=up`), bands point up, so each entry
+`x/band_y` means the **top of the band** and the label stands above it on a
+short grey tick. The axis keeps room above its highest data for the labels, and
+the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
+(a call's own `scaled y ticks=base 10:n` still wins).
+
+```latex
+\irspectrum[ymin=-0.03]{benzophenone_absorbance.csv}{Absorbance}{1653/0.075,1278/0.164}{...}
+```
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `band direction` | `auto` | `up`, `down` or `auto` (up when the y label contains "absorbance"). An overlay has one axis, so set it in the call. |
+| `up tick` | `6pt` | Height of the tick above a band. |
+| `up room` | `auto` | Room above the highest data for the labels: the tick, a 1.5 pt gap, a four-digit label and 4 pt. Give a length to change it. An explicit `ymax` or `enlarge y limits` replaces it. |
+
 ## Calibration figures
 
 ```latex

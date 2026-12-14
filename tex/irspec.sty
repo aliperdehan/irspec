@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.4 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.5 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -458,12 +458,92 @@
 % #1 = x (wavenumber), #2 = label_y (the label's chosen y-position, already
 % below the trough by whatever gap avoids its neighbours)
 \newcommand{\irspec@irpeak}[2]{%
-  \expanded{\noexpand\draw[\irspec@tickcol, thin]}
-    (axis cs:#1,#2) -- (axis cs:#1,#2+\irspec@irtickval);
-  \expanded{\noexpand\node[rotate=90, anchor=east, font=\noexpand\scriptsize,
+  \ifirspec@ir@up
+    \irspec@irpeak@up{#1}{#2}%
+  \else
+    \expanded{\noexpand\draw[\irspec@tickcol, thin]}
+      (axis cs:#1,#2) -- (axis cs:#1,#2+\irspec@irtickval);
+    \expanded{\noexpand\node[rotate=90, anchor=east, font=\noexpand\scriptsize,
+          inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1,
+          \irspec@labkeys]}
+      at (axis cs:#1,#2) {#1};
+  \fi
+}
+
+% Bands that point UP (absorbance; v0.7.5). The labels above hang BELOW the
+% trough because %T bands point down. On an absorbance axis the same call drew
+% the leader 3 data units tall (the whole axis, the unit being absorbance) and
+% the label ON the band. With `band direction=up`, or `auto` (the default) and
+% a y label that contains "absorbance", the entry x/y means
+% the BAND TOP y: a grey tick of `up tick` (default 6pt) rises from 1.5pt above
+% it and the rotated label stands on the tick, as the apex style does. The tick
+% is a length, not data units, so it reads the same on any axis. `band
+% direction=down` keeps the trough style on any axis. The axis also gets room for
+% the labels above its highest data (`up room`, default `auto`: tick + gap + four
+% \scriptsize digits + 4pt) as
+% `enlarge y limits={abs=<room>,upper}`, but only while the call has set neither
+% ymax nor its own `enlarge y limits`: an explicit ymax or enlargement wins.
+\newif\ifirspec@ir@up
+\def\irspec@ir@enldefault{upper=0.08,lower=0.15}% keep equal to the ir kind's own key
+\pgfplotsset{
+  band direction/.store in=\irspec@bands@dir,
+  up tick/.store in=\irspec@uptick,
+  up room/.store in=\irspec@uproom,
+  band direction=auto, up tick=6pt, up room=auto,
+}
+\ExplSyntaxOn
+\tl_new:N \l__irspec_ir_ylabel_tl
+\str_new:N \l__irspec_ir_ylabel_str
+\cs_new_protected:Npn \irspec@ir@detect
+  {
+    \irspec@ir@upfalse
+    \str_if_eq:VnTF \irspec@bands@dir { up }
+      { \irspec@ir@uptrue }
+      {
+        \str_if_eq:VnF \irspec@bands@dir { down }
+          {
+            \pgfkeysgetvalue { /pgfplots/ylabel } \l__irspec_ir_ylabel_tl
+            \str_set:Nx \l__irspec_ir_ylabel_str { \tl_to_str:N \l__irspec_ir_ylabel_tl }
+            \str_set:Nx \l__irspec_ir_ylabel_str { \str_foldcase:V \l__irspec_ir_ylabel_str }
+            \str_if_in:NnT \l__irspec_ir_ylabel_str { absorbance }
+              { \irspec@ir@uptrue }
+          }
+      }
+  }
+\ExplSyntaxOff
+% The width of a four-digit label: measured once, because the body of an axis runs
+% under \nullfont (a box measured there is empty).
+\newdimen\irspec@ir@labwd
+\AtBeginDocument{\setbox\@tempboxa\hbox{\scriptsize 0000}\irspec@ir@labwd=\wd\@tempboxa}
+\def\irspec@ir@upsetup{%
+  \pgfkeysgetvalue{/pgfplots/ymax}\irspec@ir@tmpa
+  \ifx\irspec@ir@tmpa\@empty
+    \pgfkeysgetvalue{/pgfplots/enlarge y limits}\irspec@ir@tmpa
+    \ifx\irspec@ir@tmpa\irspec@ir@enldefault
+      \edef\irspec@ir@tmpa{\irspec@uproom}%
+      \def\irspec@ir@tmpb{auto}%
+      \ifx\irspec@ir@tmpa\irspec@ir@tmpb
+        \edef\irspec@ir@tmpa{\the\dimexpr\irspec@uptick+1.5pt+\irspec@ir@labwd+4pt\relax}%
+      \fi
+      \expanded{\noexpand\pgfplotsset{enlarge y limits={abs=\irspec@ir@tmpa,upper}}}%
+    \fi
+  \fi}
+% Run at the start of every ir axis, when the y label is known. An absorbance axis
+% keeps pgfplots' default `scaled y ticks=true' from printing `.10^-2' beside the
+% axis and `5 . 10^-2' on a tick (v0.7.5); a call's own scaled y ticks wins.
+\def\irspec@ir@beginaxis{%
+  \irspec@ir@detect
+  \ifirspec@ir@up
+    \def\irspec@ir@tmpa{1}%
+    \ifx\pgfplots@scaled@ticks@y@choice\irspec@ir@tmpa\pgfplotsset{scaled y ticks=false}\fi
+  \fi}
+\def\irspec@irpeak@up#1#2{%
+  \expanded{\noexpand\draw[\irspec@tickcol, thin]
+    ([yshift=1.5pt]axis cs:#1,#2) -- ([yshift=\irspec@uptick]axis cs:#1,#2);}%
+  \expanded{\noexpand\node[rotate=90, anchor=west, font=\noexpand\scriptsize,
         inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1,
         \irspec@labkeys]}
-    at (axis cs:#1,#2) {#1};
+    at ([yshift=\irspec@uptick]axis cs:#1,#2) {#1};
 }
 
 % Fires \irspec@irpeak per x/label_y pair. Deliberately NOT \foreach and NOT
@@ -494,6 +574,8 @@
   \def\irspec@irpeaklist@chk{#1}%
   \ifx\irspec@irpeaklist@chk\@empty
   \else
+    \irspec@ir@detect
+    \ifirspec@ir@up\irspec@ir@upsetup\fi
     \irspec@irpeaklist@i#1,\relax/\relax,%
   \fi
 }
@@ -637,11 +719,19 @@
   \ifx\irspec@ir@trmin\@empty\else
     \ifdim\tick pt<0pt \ifdim\irspec@ir@trmin pt<0pt \else\irspec@ir@hidetrue\fi\fi
   \fi
-  \ifirspec@ir@hide\else\axisdefaultticklabel\fi}
+  \ifirspec@ir@hide\else
+    \irspec@ir@detect
+    \ifirspec@ir@up
+      % absorbance: 0, 0.05, 0.1, not pgfplots' mixed `5 . 10^-2' (v0.7.5)
+      \begingroup\pgfkeys{/pgf/number format/fixed,/pgf/number format/precision=4}%
+      \axisdefaultticklabel\endgroup
+    \else\axisdefaultticklabel\fi
+  \fi}
 \labdefineplotkind{ir}{wavenumber}{intensity}{trough}{%
   x dir=reverse, xmin=650, xmax=4000,
   enlarge y limits={upper=0.08,lower=0.15},
   irspec ir reset, yticklabel={\irspec@ir@yticklabel},
+  execute at begin axis={\irspec@ir@beginaxis},
   xlabel={Wavenumber / cm\textsuperscript{-1}},
   axis lines=box, tick align=outside,
   xtick={4000,3500,3000,2500,2000,1500,1000},

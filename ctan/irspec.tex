@@ -161,6 +161,14 @@ divide into pages of two or three. The caption goes on the last page.
   per panel. Page stacks fit the panels to the page and caption. \\
 \key{xsize}, \key{ysize} & Fractions of the computed axis size, default
   1 on each axis. Tick and label sizes are unaffected. \\
+\key{band direction} & \key{auto}. For the \key{ir} kind: \key{up} draws each
+  label above its band on a short tick, \key{down} hangs it below the trough,
+  and \key{auto} chooses \key{up} when the y label contains ``absorbance''.
+  A single axis uses one value, so on an overlay set it in the call. \\
+\key{up tick} & \key{6pt}. Height of the tick above a band that points up. \\
+\key{up room} & \key{auto}. Room above the highest data for the upward labels,
+  as a length. \key{auto} is the tick, a gap, a four-digit label and 4\,pt.
+  An explicit \key{ymax} or \key{enlarge y limits} replaces it. \\
 \key{inset} & No inset by default. Repeat this key on a single plot to
   add multiple insets. Supply \key{csv} and \key{box}, the latter as
   \key{\{left,bottom,right,top\}} in the main axis's coordinates.
@@ -199,7 +207,9 @@ pgfplots axis defaults. Peak lists use comma-separated entries in the
 following formats. Brace a label containing a comma or slash.
 
 \begin{reference}
-\key{trough} & \verb|x/label_y| labels the x coordinate below the trough. \\
+\key{trough} & \verb|x/label_y| labels the x coordinate below the trough.
+  On an absorbance axis (see \key{band direction}) the entry means the top of
+  the band, \verb|x/band_y|, and the label stands above it. \\
 \key{apex} & \verb|x/apex_y/label_y/name| places the name over x.
   An empty name prints just x. \\
 \key{fan} & \verb|x/apex_y/knee_y/label_x/label_y/text| draws bent
