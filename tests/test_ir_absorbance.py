@@ -4,25 +4,14 @@ The labels were drawn for %T: a leader three data units tall (the whole axis, on
 absorbance scale) and the label on the band. The geometry is read from the compiled PDF
 with pdfplumber, so these tests skip without LuaLaTeX or pdfplumber.
 """
-import math
 import shutil
-import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-STYLE = ROOT / 'tex' / 'irspec.sty'
-
-
-def trace_csv():
-    rows = ['wavenumber,intensity']
-    x = 4000.0
-    while x >= 650:
-        y = 0.5 * math.exp(-((x - 1700) / 25) ** 2) + 0.3 * math.exp(-((x - 1100) / 20) ** 2)
-        rows.append(f'{x:.1f},{y:.4f}')
-        x -= 5
-    return '\n'.join(rows) + '\n'
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import irtex  # noqa: E402
 
 
 @unittest.skipUnless(shutil.which('lualatex'), 'needs LuaLaTeX')
@@ -35,21 +24,7 @@ class AbsorbanceLabels(unittest.TestCase):
             raise unittest.SkipTest('needs pdfplumber')
 
     def build(self, call, folder):
-        folder = Path(folder)
-        shutil.copyfile(STYLE, folder / STYLE.name)
-        (folder / 'trace.csv').write_text(trace_csv(), encoding='utf-8')
-        (folder / 'figure.tex').write_text(
-            '\\documentclass[a4paper]{article}\n\\usepackage{irspec}\n'
-            '\\irspecsetup{furniture=false,captions=bare,captionskip=4pt}\n'
-            '\\pagestyle{empty}\n\\begin{document}\n' + call + '\n\\end{document}\n',
-            encoding='utf-8')
-        result = subprocess.run(['lualatex', '-interaction=nonstopmode', '-halt-on-error',
-                                 'figure.tex'], cwd=folder, capture_output=True,
-                                encoding='utf-8', errors='replace', timeout=120)
-        if result.returncode != 0 and 'not found' in result.stdout:
-            self.skipTest('LuaLaTeX lacks a package: ' + result.stdout[-300:])
-        self.assertEqual(result.returncode, 0, result.stdout[-2000:])
-        return folder / 'figure.pdf'
+        return irtex.build(self, call, folder)
 
     @staticmethod
     def measure(pdf_path):

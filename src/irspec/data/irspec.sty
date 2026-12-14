@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.8 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.9 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -1048,6 +1048,7 @@
 \tl_new:N \l__irspec_plot_tcol_tl
 \tl_new:N \l__irspec_plot_lcol_tl
 \clist_new:N \l__irspec_plot_ovcols_clist
+\bool_new:N \l__irspec_plot_ovuser_bool
 \cs_new_protected:Npn \irspec@ovdefaultpalette
   { \clist_set:Nx \l__irspec_plot_ovcols_clist { black , \irspec@tracecolor } }
 \keys_define:nn { irspec/plot }
@@ -1061,7 +1062,7 @@
     % These keys are handled here before the options go to pgfplots.
     trace~color    .tl_set:N    = \l__irspec_plot_tcol_tl ,
     label~color    .tl_set:N    = \l__irspec_plot_lcol_tl ,
-    overlay~colors .clist_set:N = \l__irspec_plot_ovcols_clist ,
+    overlay~colors .code:n      = { \clist_set:Nn \l__irspec_plot_ovcols_clist {#1} \bool_set_true:N \l__irspec_plot_ovuser_bool } ,
     % v1.28.2: inset={...}, repeatable, \labplot only (see \irspec@insets below)
     inset          .code:n      = \tl_put_right:Nn \l__irspec_plot_insets_tl { {#1} } ,
     % v1.28.4: integrals={csv}, \labplot only: a 1H figure's integral curves
@@ -1077,6 +1078,7 @@
     \tl_clear:N \l__irspec_plot_insets_tl
     \tl_clear:N \l__irspec_plot_integrals_tl
     \irspec@ovdefaultpalette
+    \bool_set_false:N \l__irspec_plot_ovuser_bool
     \keys_set_known:nnN { irspec/plot } {#1} \l__irspec_plot_rest_tl
     \tl_if_blank:VT \l__irspec_plot_kind_tl
       { \msg_error:nn { irspec } { plot-no-kind } }
@@ -1276,14 +1278,31 @@
             \irspec@ovdefaultpalette
           }
         \irspec@ovcheckpalette{#1}
-        \tl_set:Nx \l__irspec_pick_l_tl
+        % v0.7.9: ONE trace on an overlay is a single spectrum: the call's `trace color`,
+        % else the package trace colour (irspec red), not the palette's black. The palette
+        % starts to apply with the second panel. A palette the call gave always applies.
+        \bool_if:NTF \l__irspec_plot_ovuser_bool
+          { \irspec@ovpick@palette {#1} }
           {
-            \clist_item:Nn \l__irspec_plot_ovcols_clist
-              { \int_eval:n { 1 + \int_mod:nn { #1 - 1 } { \clist_count:N \l__irspec_plot_ovcols_clist } } }
+            \int_compare:nTF { \irspec@ov@n = 1 }
+              {
+                \tl_if_blank:VTF \l__irspec_plot_tcol_tl
+                  { \tl_set:No \l__irspec_pick_l_tl { \irspec@tracecolor } }
+                  { \tl_set_eq:NN \l__irspec_pick_l_tl \l__irspec_plot_tcol_tl }
+              }
+              { \irspec@ovpick@palette {#1} }
           }
         \exp_args:NV \irspec@pickcolors \l__irspec_pick_l_tl { \c_true_bool }
       }
       { \irspec@pickcolors {} { \c_true_bool } }
+  }
+\cs_new_protected:Npn \irspec@ovpick@palette #1
+  {
+    \tl_set:Nx \l__irspec_pick_l_tl
+      {
+        \clist_item:Nn \l__irspec_plot_ovcols_clist
+          { \int_eval:n { 1 + \int_mod:nn { #1 - 1 } { \clist_count:N \l__irspec_plot_ovcols_clist } } }
+      }
   }
 \cs_new_protected:Npn \irspec@ovcheckpalette #1
   {
@@ -1660,6 +1679,7 @@
     \def\labpanel##1##2##3{\global\advance\irspec@ov@i\@ne
       \irspec@panelsplit{##2}{\irspec@ovscan}}%
     \let\irpanel\labpanel\let\chrompanel\labpanel#3}%
+  \xdef\irspec@ov@n{\the\irspec@ov@i}%
   \global\irspec@ov@i\z@
   \def\labpanel##1##2##3{\global\advance\irspec@ov@i\@ne
     \irspec@panelsplit{##2}{\irspec@ovpanel{#1}{##1}{##3}}}%
@@ -2115,6 +2135,10 @@
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_tcol_tl { \exp_not:V \l__irspec_plot_tcol_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_lcol_tl { \exp_not:V \l__irspec_plot_lcol_tl }
       \exp_not:N \clist_set:Nn \exp_not:N \l__irspec_plot_ovcols_clist { \exp_not:V \l__irspec_plot_ovcols_clist }
+      % v0.7.9: whether the call gave `overlay colors' (a lone overlay trace is red without it)
+      \bool_if:NTF \l__irspec_plot_ovuser_bool
+        { \exp_not:N \bool_set_true:N \exp_not:N \l__irspec_plot_ovuser_bool }
+        { \exp_not:N \bool_set_false:N \exp_not:N \l__irspec_plot_ovuser_bool }
       % v1.28.2: the insets are drawn by \irspec@plotbody too
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_insets_tl { \exp_not:V \l__irspec_plot_insets_tl }
       % v1.28.4: and the integral curves

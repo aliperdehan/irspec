@@ -2,6 +2,14 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.9 (2026-12-14)
+
+- A one-panel `\irspectrumoverlay` now draws its trace and labels in the call's
+  `trace color`, else irspec red, like `\irspectrum`; it was black. The black and red
+  palette starts to apply with two panels. An `overlay colors` list in the call
+  applies from the first panel as before. The pdfmd picture-cache state records
+  whether the call gave that list.
+
 ## 0.7.8 (2026-12-14)
 
 - Correct `IR_WORSE_OVERSHOOT` (0.7.6) for absorbance files. It compared the

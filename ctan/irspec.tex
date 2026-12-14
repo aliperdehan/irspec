@@ -153,7 +153,10 @@ divide into pages of two or three. The caption goes on the last page.
   \key{gray!65} leaders, or the trace colour on an overlay. A panel can
   override the call's label colour. \\
 \key{overlay colors} & Defaults to black followed by the setup trace
-  colour. Give a braced list. Colours cycle if the list is short. \\
+  colour, used from the second panel on: an overlay of one panel is a single
+  spectrum and takes the call's \key{trace color}, else the setup trace
+  colour. A list you give applies from the first panel. Give a braced list.
+  Colours cycle if the list is short. \\
 \key{width}, \key{height} & Ordinary pgfplots options. Single plots and overlays
   default to 14.5\,cm by 9.5\,cm. Stacks use the same width and size the
   panels to the space allowed by \cmd\topfraction and \cmd\textfraction,
