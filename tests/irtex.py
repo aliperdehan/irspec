@@ -55,3 +55,14 @@ def traces(pdf_path):
                     found.append((colour, c['top'], c['bottom'], c['x0'], c['x1']))
             pages.append(found)
     return pages
+
+
+def frames(pdf_path):
+    """Per page, the largest rectangle (the axis box) as (top, bottom, x0, x1)."""
+    import pdfplumber
+    out = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for page in pdf.pages:
+            r = max(page.rects, key=lambda r: (r['x1'] - r['x0']) * (r['bottom'] - r['top']))
+            out.append((r['top'], r['bottom'], r['x0'], r['x1']))
+    return out

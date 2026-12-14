@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.10 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.11 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -489,7 +489,8 @@
   band direction/.store in=\irspec@bands@dir,
   up tick/.store in=\irspec@uptick,
   up room/.store in=\irspec@uproom,
-  band direction=auto, up tick=6pt, up room=auto,
+  up pad/.store in=\irspec@uppad,
+  band direction=auto, up tick=6pt, up room=auto, up pad=0.1,
 }
 \ExplSyntaxOn
 \tl_new:N \l__irspec_ir_ylabel_tl
@@ -515,19 +516,35 @@
 % under \nullfont (a box measured there is empty).
 \newdimen\irspec@ir@labwd
 \AtBeginDocument{\setbox\@tempboxa\hbox{\scriptsize 0000}\irspec@ir@labwd=\wd\@tempboxa}
+\def\irspec@ir@enlmine{}
 \def\irspec@ir@upsetup{%
-  \pgfkeysgetvalue{/pgfplots/ymax}\irspec@ir@tmpa
-  \ifx\irspec@ir@tmpa\@empty
-    \pgfkeysgetvalue{/pgfplots/enlarge y limits}\irspec@ir@tmpa
-    \ifx\irspec@ir@tmpa\irspec@ir@enldefault
+  \pgfkeysgetvalue{/pgfplots/enlarge y limits}\irspec@ir@tmpc
+  \ifx\irspec@ir@tmpc\irspec@ir@enldefault
+    \pgfkeysgetvalue{/pgfplots/ymax}\irspec@ir@tmpa
+    \ifx\irspec@ir@tmpa\@empty
       \edef\irspec@ir@tmpa{\irspec@uproom}%
       \def\irspec@ir@tmpb{auto}%
       \ifx\irspec@ir@tmpa\irspec@ir@tmpb
         \edef\irspec@ir@tmpa{\the\dimexpr\irspec@uptick+1.5pt+\irspec@ir@labwd+4pt\relax}%
       \fi
-      \expanded{\noexpand\pgfplotsset{enlarge y limits={abs=\irspec@ir@tmpa,upper}}}%
+      \edef\irspec@ir@enlmine{abs=\irspec@ir@tmpa,upper}%
+      \expanded{\noexpand\pgfplotsset{enlarge y limits={\irspec@ir@enlmine}}}%
+      \irspec@ir@uppad
     \fi
+  \else
+    \ifx\irspec@ir@tmpc\irspec@ir@enlmine \irspec@ir@uppad\fi
   \fi}
+% Lower padding (v0.7.11): `abs=..,upper' enlarges only the top, so with no ymin the trace
+% would sit on the frame bottom. An invisible point `up pad' (default 0.1) of the data's
+% range below the lowest data point (the same 10 % the %T default gives below) keeps a gap.
+% Only while the call set no ymin, and `up pad=0' (or an own enlarge y limits) turns it off.
+\def\irspec@ir@uppad{%
+  \pgfkeysgetvalue{/pgfplots/ymin}\irspec@ir@tmpa
+  \ifx\irspec@ir@tmpa\@empty\ifx\irspec@ir@trmin\@empty\else
+    \pgfmathsetmacro\irspec@ir@padlow{\irspec@ir@trmin-\irspec@uppad*(\irspec@ir@trmax-\irspec@ir@trmin)}%
+    \expanded{\noexpand\addplot[draw=none, forget plot]
+      coordinates {(\irspec@ir@trminx,\irspec@ir@padlow)};}%
+  \fi\fi}
 % Run at the start of every ir axis, when the y label is known. An absorbance axis
 % keeps pgfplots' default `scaled y ticks=true' from printing `.10^-2' beside the
 % axis and `5 . 10^-2' on a tick (v0.7.5); a call's own scaled y ticks wins.
@@ -704,14 +721,21 @@
 % empties at the start of every axis or panel; with an empty (unrecorded) minimum
 % every label is printed.
 \def\irspec@ir@trmin{}
+% v0.7.11: it also records the trace maximum (\irspec@ir@trmax) and the x of the minimum
+% (\irspec@ir@trminx), for the lower padding of an axis with labels above its bands.
+\def\irspec@ir@trmax{}\def\irspec@ir@trminx{}
 \newcommand{\irspec@ir@track}{%
   \pgfmathfloatparsenumber{\pgfkeysvalueof{/data point/y}}%  fixed or float in, float out
   \pgfmathfloattofixed{\pgfmathresult}%
   \let\irspec@ir@y\pgfmathresult
   \ifx\irspec@ir@trmin\@empty
-    \xdef\irspec@ir@trmin{\irspec@ir@y}%
+    \xdef\irspec@ir@trmin{\irspec@ir@y}\xdef\irspec@ir@trmax{\irspec@ir@y}%
+    \xdef\irspec@ir@trminx{\pgfkeysvalueof{/data point/x}}%
   \else
-    \ifdim\irspec@ir@y pt<\irspec@ir@trmin pt \xdef\irspec@ir@trmin{\irspec@ir@y}\fi
+    \ifdim\irspec@ir@y pt<\irspec@ir@trmin pt
+      \xdef\irspec@ir@trmin{\irspec@ir@y}\xdef\irspec@ir@trminx{\pgfkeysvalueof{/data point/x}}%
+    \fi
+    \ifdim\irspec@ir@y pt>\irspec@ir@trmax pt \xdef\irspec@ir@trmax{\irspec@ir@y}\fi
   \fi}
 \newif\ifirspec@ir@hide
 \newcommand{\irspec@ir@yticklabel}{%
@@ -737,7 +761,7 @@
   xtick={4000,3500,3000,2500,2000,1500,1000},
   minor x tick num=4,
 }
-\pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}}}
+\pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}\gdef\irspec@ir@trmax{}}}
 % The recording plot: the trace's data again, invisible, so the visible trace keeps
 % pgfplots' Lua backend (a TeX filter on it would switch that off and move its
 % anti-aliasing by a grey level). Same data, so the axis bounds are unchanged.

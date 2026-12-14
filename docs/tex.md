@@ -53,6 +53,7 @@ the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
 | `band direction` | `auto` | `up`, `down` or `auto` (up when the y label contains "absorbance"). An overlay has one axis, so set it in the call. |
 | `up tick` | `6pt` | Height of the tick above a band. |
 | `up room` | `auto` | Room above the highest data for the labels: the tick, a 1.5 pt gap, a four-digit label and 4 pt. Give a length to change it. An explicit `ymax` or `enlarge y limits` replaces it. |
+| `up pad` | `0.1` | With no `ymin`, the gap kept below the lowest data point, as a fraction of the data's range. `0` puts the trace on the frame. An explicit `ymin` or `enlarge y limits` replaces it. |
 
 ## Calibration figures
 

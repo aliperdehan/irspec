@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.11 (2026-12-14)
+
+- Fix a regression of 0.7.5: an absorbance panel with labels and no `ymin` lost its
+  lower padding, so the trace sat on the bottom of the frame. A gap of a tenth of the
+  data's range is kept below the lowest point (`up pad`, default 0.1; 0 turns it off).
+  An explicit `ymin` or `enlarge y limits` still wins.
+
 ## 0.7.10 (2026-12-14)
 
 - The pdfmd picture-cache key now includes the version string of the irspec

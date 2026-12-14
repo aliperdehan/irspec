@@ -150,6 +150,38 @@ class AbsorbanceLabels(unittest.TestCase):
         self.assertIn('50', text)
         self.assertNotIn('\u00b7', text)
 
+    def gap_below_trace(self, call):
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = self.build(call, tmp)
+            trace, = irtex.traces(pdf)[0]
+            return irtex.frames(pdf)[0][1] - trace[2]
+
+    def test_a_gap_stays_below_the_trace_when_no_ymin_is_given(self):
+        # 0.7.5 enlarged only the top, so the trace sat on the frame bottom (0.7.11)
+        call = r'\irspectrum[width=10cm,height=5cm]{trace.csv}{Absorbance}{1700/0.5}{Cap}'
+        gap = self.gap_below_trace(call)
+        self.assertGreater(gap, 4, 'about a tenth of the data range, a few points')
+        self.assertLess(gap, 25)
+        flat = self.gap_below_trace(call.replace('[width', '[up pad=0,width'))
+        self.assertLess(flat, 1.5, 'up pad=0 keeps the trace on the frame')
+        wide = self.gap_below_trace(call.replace('[width', '[up pad=0.3,width'))
+        self.assertGreater(wide, gap + 5)
+
+    def test_an_explicit_ymin_or_ymax_is_left_alone(self):
+        low = self.gap_below_trace(r'\irspectrum[width=10cm,height=5cm,ymin=-0.2]{trace.csv}'
+                                   r'{Absorbance}{1700/0.5}{Cap}')
+        default = self.gap_below_trace(r'\irspectrum[width=10cm,height=5cm]{trace.csv}'
+                                       r'{Absorbance}{1700/0.5}{Cap}')
+        self.assertGreater(low, default + 8, 'ymin=-0.2 is further below the zero line')
+        with_ymin = self.gap_below_trace(r'\irspectrum[width=10cm,height=5cm,ymin=0]{trace.csv}'
+                                         r'{Absorbance}{1700/0.5}{Cap}')
+        self.assertLess(with_ymin, 1.5, 'an explicit ymin=0 puts the line on the frame, as asked')
+
+    def test_transmittance_axes_keep_their_own_lower_padding(self):
+        before = self.gap_below_trace(r'\irspectrum[width=10cm,height=5cm,ymax=100]{trace.csv}'
+                                      r'{Transmittance \%}{}{Cap}')
+        self.assertGreater(before, 5, 'the %T default enlarges the lower side by a tenth')
+
 
 if __name__ == '__main__':
     unittest.main()
