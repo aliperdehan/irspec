@@ -27,9 +27,10 @@ Two numbers version it:
   Session manifests also support `"calibration"` for quantitation data.
 - **`format` is the file's own format**: `"spa"`, `"jdx"`, `"csv"`, `"vspd"`, `"raw"` (and, for a
   picture, the extension). Not to be confused with `kind`.
-- **Paths** are relative to the session folder and use `/`. The one exception is the top-level
-  `folder` of a `session` object (absolute) and the `file` of `peaks`/`preview` run on a loose
-  file (as given).
+- **Paths** use `/`. Session paths are relative to the session folder, except for
+  the absolute top-level `folder`. On a loose file, `peaks` and `preview` report
+  `file` as supplied. [Processing paths](#irspec-process) can be absolute or
+  relative to the working directory.
 - **Standard output** carries exactly one JSON object (or, for `edit show` without a FILE, one
   list) and nothing else. Progress lines, notes and errors go to standard error.
 - **Errors.** A command that cannot do what was asked prints the reason on stderr and exits

@@ -243,24 +243,24 @@ small key family that reads them and still hands everything to pgfplots unchange
 
 ## 3. Optional processing
 
+See the [processing guide](process.md) for commands, settings and worked examples.
+The standalone command leaves raw files and session settings untouched. With
+`--json` it returns the same measurements and warnings as the per-file records.
+
 **Built in 0.7.0.** The NumPy and SciPy functions in `processing.py` fit a baseline in
 absorbance using PCHIP through chosen anchors, asymmetric least squares or a flat-window
 median. A client can save the settings as JSON and draw the fitted curve before applying it.
 
-**What baseline correction is, for the record.** A real spectrum sits on a slowly varying
-background: scattering from the sample, a sloping or curved offset, drift, the ATR crystal's
-response. Bands should rise from a flat zero, but they ride on that curve, so their apparent heights
-and areas include it. Baseline correction estimates the smooth background (a polynomial through
-the points that are clearly "no band", or a smooth curve that stays under the data, which is what
-ALS does) and subtracts it. It matters when you compare band intensities or integrate areas; it
-does not matter for quoting band positions, which is what the lab reports ask. It is done on
-absorbance (subtraction is meaningful there), so a %T spectrum is converted, corrected, and
-converted back. The risk is a wrong baseline: too flexible and it eats a broad band (an O-H
-stretch), too stiff and it leaves the slope in. Hence the rules below.
+**Why the fit is optional.** Scattering, drift and the ATR crystal's response can
+contribute a slowly varying background to measured band heights and areas.
+Subtracting that background in absorbance can help when comparing intensities.
+A flexible fit can remove part of a broad band such as an O–H stretch. A stiff
+fit can leave a slope behind. The plot lets the user inspect both effects.
 
 **Built in 0.7.1.** `irspec process` reads plain CSV and SPA files. It writes a new CSV
 and a [processing manifest](schema.md#irspec-process) per input. Baselines are opt-in.
 The guard compares band prominences before and after correction and warns about new minima.
+The offset method also warns about bands in the chosen flat windows.
 
 **Built in 0.7.2.** Optional despiking precedes the baseline fit. Optional cubic
 Savitzky-Golay smoothing follows it. Band areas and normalisation remain outside this work.

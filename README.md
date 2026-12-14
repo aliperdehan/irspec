@@ -116,7 +116,7 @@ only the ones for the output you ask for are needed:
 | a PDF | `lualatex` with pgfplots (TeX Live or MacTeX) | `brew install --cask mactex-no-gui` | `apt install texlive-full` |
 | PNG, TIFF, SVG | poppler (`pdfinfo`, `pdftoppm`, `pdftocairo`) | `brew install poppler` | `apt install poppler-utils` |
 | SVG with editable text | MuPDF (`mutool`) | `brew install mupdf-tools` | `apt install mupdf-tools` |
-| matplotlib figures (`irspec plot`) | the matplotlib package: `pip install ".[matplotlib]"` | | |
+| matplotlib figures (`irspec plot`, `irspec process --plot`) | the matplotlib package: `pip install ".[matplotlib]"` | | |
 | R figures (`irspec plot --backend r`) | R with `ggplot2`, `jsonlite`; `ragg`, `svglite` recommended | `brew install --cask r` | `apt install r-base` |
 | `tlc` with PDF input | `pdftoppm` (poppler) | `brew install poppler` | `apt install poppler-utils` |
 | `irspec palleros` PDF input | `pdfimages` and, for `auto`, `pdftotext` (poppler) | `brew install poppler` | `apt install poppler-utils` |
@@ -336,6 +336,22 @@ Two files per spectrum, because the two jobs want different things:
 The plain CSV has a header line and two columns, wavenumber and intensity; a
 spreadsheet, R, matplotlib or pgfplots reads it as it is. The archival form is
 the shape Spectragryph exports.
+
+## Optional IR processing
+
+Use `irspec process` on a plain CSV or an OMNIC `.SPA` file. For example, if the
+trace is flat from 2700 to 2500 cm⁻¹, subtract its median absorbance there and
+inspect the fit with Matplotlib.
+
+```
+irspec process plain/sample.csv --baseline offset --flat-windows 2700-2500 --plot --json
+```
+
+This writes `sample_processed.csv`, a JSON record and a captioned SVG beside the
+input. Choose `--out DIR` for a separate trial. The original stays untouched.
+All corrections are optional and run in absorbance. Values above 100 %T remain
+visible. See the [processing guide](docs/process.md) for anchor and AsLS fits,
+despiking, smoothing and warnings about new minima.
 
 ## The manifest
 
@@ -675,7 +691,7 @@ all you need. Each has its own `--help`.
 | `irspec session DIR` | the whole thing above | `irspec session own-29.09/ --formats png` |
 | `irspec export PDF` | PNG/TIFF/SVG from a PDF | `irspec export fig.pdf --formats svg` |
 | `irspec edit DIR` | set or unset a manifest key, edit peaks, reorder or remove an entry, show the entries ([above](#editing-the-manifest-irspec-edit)) | `irspec edit own-29.09/ X set ymin=-5` |
-| `irspec process FILE...` | optional IR baseline correction with a per-file [JSON record](docs/schema.md#irspec-process) | `irspec process X.csv --baseline offset --json` |
+| `irspec process FILE...` | [despike, correct a baseline or smooth IR spectra](docs/process.md) | `irspec process X.csv --baseline offset --json` |
 | `irspec preview FILE` | one spectrum as text in the terminal, with its peaks ([above](#looking-at-a-spectrum-in-the-terminal-irspec-preview)) | `irspec preview own-29.09/SPA/X.SPA --ascii` |
 | `irspec plot DIR` | the figures drawn by matplotlib or R, no TeX | `irspec plot own-29.09/ --backend r --formats png` |
 | `irspec spa` | `.SPA` → CSVs and peaks; `batch` for several, `plot` for a legacy matplotlib PNG/SVG | `irspec spa convert run.SPA` |
@@ -793,18 +809,17 @@ Anything that depends on irspec before 1.0 should pin the minor version
 
 ## Roadmap
 
-0.2.0 is out (PyPI, public repository). Planned, in this order; of this, only `irspec edit set`, `unset`, `show`, `peak`, `move` and `remove`, `irspec preview FILE` and `irspec session --preview`, exist so far:
-
-- **Editing from the command line** (`irspec edit set/unset/show/peak/move/remove` and `--build` are in; `rename` is `set name=`),
-  `--json` output (`session`, `peaks`, `preview`, `edit` have it) and [a written description of the manifest and the
-  output](docs/schema.md), so scripts and AI agents can drive everything a person can;
+- **Editing from the command line** is available through `irspec edit` with
+  `set`, `unset`, `show`, `peak`, `move`, `remove` and `--build`. Use `set name=` to rename.
+  Scripts can read [JSON output](docs/schema.md) from `session`, `peaks`, `preview`,
+  `edit` and `process` with `--json`.
 - **A preview in the terminal** (`irspec preview FILE` and `irspec session --preview` are in; still
   to come: `--stack`): the spectrum drawn in text to the width of the terminal, with what the run
   is going to do;
 - **`\irspectrum` reading `.SPA` and `.jdx` files directly** in LuaTeX, with automatic peaks
   and the x and y ranges chosen in the call, so a report needs no CSV;
-- optional **smoothing, baseline correction and band areas**, off by default, the raw data never
-  changed;
+- [**Optional IR processing**](docs/process.md) is available in the 0.7 series.
+  `irspec process` supports despiking, baseline correction and smoothing. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
 - perhaps a small **Mac app** over the same commands, built from this repository (`app/`).
 
