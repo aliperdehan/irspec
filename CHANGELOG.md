@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.10 (2026-12-14)
+
+- The pdfmd picture-cache key now includes the version string of the irspec
+  style, so a new `irspec.sty` does not reuse figures drawn by an older one (a
+  cached absorbance figure kept its old labels after the 0.7.5 fix). Existing
+  cached figures are drawn again once.
+
 ## 0.7.9 (2026-12-14)
 
 - A one-panel `\irspectrumoverlay` now draws its trace and labels in the call's

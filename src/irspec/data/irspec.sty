@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.9 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.10 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -2161,7 +2161,12 @@
       \noexpand\fontshape{\f@shape}%
       \noexpand\fontsize{\f@size}{\f@baselineskip}\noexpand\selectfont
       \irspec@pc@state\unexpanded\expandafter{\Lab@pc@extra}}%
-    \edef\irspec@pc@src{\string#1\detokenize{#3}\detokenize\expandafter{\irspec@pc@ctx}}%
+    % v0.7.10: the style's own version string ("2026/12/14 v0.7.10 ...") is part of the key, so a
+    % new irspec.sty never reuses a figure drawn by an older one. It is not part of the request:
+    % the replay job loads the style it is run with.
+    \edef\irspec@pc@ver{\csname ver@irspec.sty\endcsname}%
+    \edef\irspec@pc@src{\string#1\detokenize{#3}\detokenize\expandafter{\irspec@pc@ctx}%
+      \detokenize\expandafter{\irspec@pc@ver}}%
     \edef\irspec@pc@key{\irspec@pc@hash{irspec@pc@src}}%
     \ifx\irspec@pc@key\Lab@pc@skip
       #2#3%

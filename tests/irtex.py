@@ -20,12 +20,13 @@ def trace_csv():
 
 
 def build(case, call, folder, preamble='', documentclass=r'\documentclass[a4paper]{article}',
-          setup=r'\irspecsetup{furniture=false,captions=bare,captionskip=4pt}'):
+          setup=r'\irspecsetup{furniture=false,captions=bare,captionskip=4pt}', keep_style=False):
     """Compile `call` in a document that loads the repository's irspec.sty; return the PDF path.
 
     `case` is the TestCase (it skips when LuaLaTeX lacks a package and checks the exit code)."""
     folder = Path(folder)
-    shutil.copyfile(STYLE, folder / STYLE.name)
+    if not keep_style:
+        shutil.copyfile(STYLE, folder / STYLE.name)
     (folder / 'trace.csv').write_text(trace_csv(), encoding='utf-8')
     (folder / 'figure.tex').write_text(
         documentclass + '\n' + preamble + '\n\\usepackage{irspec}\n' + setup +
