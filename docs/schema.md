@@ -233,3 +233,6 @@ The `despike` entry gives `params.window` in first differences, `params.threshol
 in median absolute deviations and `count` for the samples replaced. The `smooth`
 entry gives `params.window` in samples and `params.order` for the polynomial.
 The guard compares the final trace with the original.
+
+With `--plot`, `plot` is the path to the SVG and `caption` is the note drawn below
+it. The figure shows the same samples in %T, including values above 100.

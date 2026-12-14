@@ -265,6 +265,9 @@ The guard compares band prominences before and after correction and warns about 
 **Built in 0.7.2.** Optional despiking precedes the baseline fit. Optional cubic
 Savitzky-Golay smoothing follows it. Band areas and normalisation remain outside this work.
 
+**Built in 0.7.3.** `--plot` draws the original and the fitted baseline above the
+result in a captioned SVG. The command and its files stand apart from session figures.
+
 ## 4. Mac app (see the 2026-11-10 note below: this is now a GUI for other people)
 
 **Revised 2026-11-10.** The aim moved from an app for the author to a GUI other people can use,

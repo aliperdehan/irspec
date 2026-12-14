@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.3 (2026-12-14)
+
+- Use `irspec process --plot` to inspect the fitted baseline against the
+  original trace and see the result in %T. The SVG caption lists the
+  corrections and their settings.
+- Keep unflagged %T values exact when despiking alone.
+
 ## 0.7.2 (2026-12-14)
 
 - `irspec process --despike` replaces isolated spikes and reports the count.

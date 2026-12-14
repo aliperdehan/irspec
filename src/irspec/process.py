@@ -40,6 +40,7 @@ def _read(path, data, override):
 
 def _correct(x, raw, args):
     y = raw
+    base = None
     operations = []
     windows = []
     if args.despike:
@@ -60,7 +61,7 @@ def _correct(x, raw, args):
         params = {"window": args.smooth, "order": 3}
         y = ir.smooth(y, **params)
         operations.append({"operation": "smooth", "params": params})
-    return y, operations, ir.check_bands(raw, y, x, windows)
+    return y, base, operations, ir.check_bands(raw, y, x, windows)
 
 
 def _csv(x, y):
@@ -85,6 +86,25 @@ def _write(outputs):
         raise
 
 
+def _caption(operations):
+    notes = []
+    for op in operations:
+        params = op["params"]
+        if op["operation"] == "baseline":
+            detail = ", ".join(f"{k}={v}" for k, v in params.items())
+            notes.append(f"baseline-corrected: {op['method']}, {detail}")
+        elif op["operation"] == "despike":
+            notes.append(f"despiked ({op['count']} replaced, {params['threshold']:g} MADs)")
+        elif op["operation"] == "smooth":
+            notes.append(f"Savitzky-Golay smoothing ({params['window']} points, order {params['order']})")
+    return ". ".join(notes) or "Unchanged spectrum"
+
+
+def _transmittance(absorbance):
+    with np.errstate(over="raise", invalid="raise"):
+        return 100 * 10**(-absorbance)
+
+
 def process_file(path, args):
     data = path.read_bytes()
     x, original, axis = _read(path, data, args.axis)
@@ -101,15 +121,31 @@ def process_file(path, args):
             raise ValueError("transmittance must be positive for conversion to absorbance")
         with np.errstate(over="raise", divide="raise", invalid="raise"):
             raw = -np.log10(original / 100) if axis == TRANS else original
-            corrected, operations, diagnostics = _correct(x, raw, args)
-            y = 100 * 10**(-corrected) if axis == TRANS else corrected
+            corrected, base, operations, diagnostics = _correct(x, raw, args)
+            y = corrected
+            if axis == TRANS:
+                # Keep every untouched sample exact through the log round trip.
+                changed = corrected != raw
+                y = original.copy()
+                y[changed] = _transmittance(corrected[changed])
         record.update(operations=operations, **diagnostics)
         content = _csv(x, y)
     else:
+        y, base = original, None
         content = data if path.suffix.lower() == ".csv" else _csv(x, original)
 
+    outputs = {output: content}
+    if args.plot:
+        from .mpl import processing_svg
+        plot = folder / (stem + ".svg")
+        record.update(plot=plot.as_posix(), caption=_caption(record["operations"]))
+        outputs[plot] = processing_svg(
+            x, original if axis == TRANS else _transmittance(original),
+            y if axis == TRANS else _transmittance(y),
+            None if base is None else _transmittance(base), record["caption"])
+    outputs[manifest] = (json.dumps(record, indent=2, allow_nan=False) + "\n").encode()
     folder.mkdir(parents=True, exist_ok=True)
-    _write({output: content, manifest: (json.dumps(record, indent=2, allow_nan=False) + "\n").encode()})
+    _write(outputs)
     return record
 
 
@@ -141,6 +177,9 @@ def main(argv=None):
                     help="threshold in median absolute deviations for --despike (default 8)")
     ap.add_argument("--smooth", type=int, metavar="N",
                     help="smooth last with an odd Savitzky-Golay window of at least 5 (order 3)")
+    ap.add_argument("--plot", action="store_true",
+                    help="show the original, fitted baseline and result in a captioned SVG "
+                         "(requires matplotlib)")
     ap.add_argument("--out", type=Path, metavar="DIR", help="write new files here")
     ap.add_argument("--json", action="store_true", help="print the records and diagnostics as JSON")
     args = ap.parse_args(argv)
@@ -171,6 +210,8 @@ def main(argv=None):
             print(f"{path}: {warning['id']}: {warning['text']}", file=sys.stderr)
         if not args.json:
             print(record["csv"], record["manifest"])
+            if args.plot:
+                print(record["plot"])
             if args.despike:
                 print(f"Spikes replaced: {record['operations'][0]['count']}")
     if args.json:

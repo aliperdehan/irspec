@@ -2,11 +2,13 @@
 import contextlib
 import hashlib
 import io
+import importlib.util
 import json
 from pathlib import Path
 import struct
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 import numpy as np
 
@@ -129,6 +131,16 @@ class Process(unittest.TestCase):
         self.assertEqual(op["params"], {"window": 5, "threshold": 8})
         np.testing.assert_array_equal(self.output(record), self.band + .01)
 
+    def test_despike_only_changes_flagged_transmittance(self):
+        y = np.linspace(35, 105, len(self.x))
+        y[100] = 20
+        self.write(y)
+        record, = self.command("--despike")
+        output = self.output(record)
+        self.assertEqual(record["operations"][0]["count"], 1)
+        self.assertAlmostEqual(output[100], np.sqrt(y[99] * y[101]))
+        np.testing.assert_array_equal(np.delete(output, 100), np.delete(y, 100))
+
     def test_smoothing_in_absorbance(self):
         from scipy.signal import savgol_filter
         y = self.band.copy()
@@ -159,3 +171,25 @@ class Process(unittest.TestCase):
                      ("--spike-threshold", 3), ("--despike", "--spike-threshold", -1)]:
             self.assertIn("process", self.command(*args, error=True))
         self.assertEqual(list(self.folder.iterdir()), [self.path])
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "needs matplotlib")
+    def test_plot_shows_baseline_and_caption(self):
+        self.write(.1 - self.band, "absorbance")
+        record, = self.command("--plot", "--baseline", "anchors", "--anchors", "900,1500")
+        svg = ET.parse(record["plot"])
+        text = " ".join(svg.getroot().itertext())
+        for label in ("Original", "Baseline", "Processed", "Transmittance %",
+                      "baseline-corrected: anchors", "900", "1500"):
+            self.assertIn(label, text)
+        self.assertIn(record["caption"], text)
+        for curve in ("raw-trace", "fitted-baseline", "processed-trace"):
+            self.assertIsNotNone(svg.find(f".//*[@id='{curve}']/{{*}}path"))
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "needs matplotlib")
+    def test_plot_filters(self):
+        self.write(80 + self.band)
+        record, = self.command("--plot", "--smooth", 7, "--despike")
+        self.assertIn("despiked", record["caption"])
+        self.assertIn("Savitzky-Golay", record["caption"])
+        self.assertIn("7", record["caption"])
+        self.assertNotIn("baseline", record["caption"])

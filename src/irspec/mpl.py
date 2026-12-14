@@ -70,6 +70,38 @@ def read_plain(path):
     return a[:, 0], a[:, 1]
 
 
+def processing_svg(x, original, processed, baseline, caption):
+    """Show the fit and its result, both in %T, across the entire sampled range."""
+    import io
+    import textwrap
+
+    matplotlib, plt = _pyplot()
+    rc = {**RC, "font.family": pick_font()[0], "svg.fonttype": "none",
+          "path.simplify": False}
+    with matplotlib.rc_context(rc):
+        fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=layout.DEFAULT_SIZE)
+        try:
+            if baseline is not None:
+                top.plot(x, baseline, "--", color="#286789", lw=1.3, label="Baseline",
+                         gid="fitted-baseline")
+            top.plot(x, original, color="#343434", lw=.9, label="Original", gid="raw-trace")
+            bottom.plot(x, processed, color=layout.TRACE_COLOR, lw=.9, label="Processed",
+                        gid="processed-trace")
+            for ax in (top, bottom):
+                ax.set_ylabel("Transmittance %")
+                ax.set_xlim(x.max(), x.min())
+                ax.legend(loc="lower left", bbox_to_anchor=(0, 1), ncol=2, frameon=False)
+            bottom.set_xlabel(kinds.IR.x_label)
+            fig.tight_layout()
+            fig.text(.5, 0, textwrap.fill(caption, 96), ha="center", va="top",
+                     style="italic", fontsize=layout.CAPTION_PT)
+            buffer = io.BytesIO()
+            fig.savefig(buffer, format="svg", bbox_inches="tight")
+            return buffer.getvalue()
+        finally:
+            plt.close(fig)
+
+
 def draw(fig: Figure, folder, size=layout.DEFAULT_SIZE, caption=True, family=None):
     """One Figure -> a matplotlib Figure. `folder` is what fig.csv is relative to."""
     matplotlib, plt = _pyplot()
