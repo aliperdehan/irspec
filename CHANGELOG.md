@@ -2,6 +2,12 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.14 (2026-12-14)
+
+- The copy of `irspec.sty` shipped in the wheel was one line behind the source in 0.7.13: it
+  lacked a `%` after `\irspec@layout@auto{#1}`, whose end-of-line space moved a page stack
+  (`\irspectrumpage`) 1.6 pt to the right. Both copies are the same again.
+
 ## 0.7.13 (2026-12-14)
 
 - Make the side and grid layouts of 0.7.12 readable on a 4:3 slide: the panel size is now
