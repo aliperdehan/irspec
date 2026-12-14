@@ -2,6 +2,15 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.8 (2026-12-14)
+
+- Correct `IR_WORSE_OVERSHOOT` (0.7.6) for absorbance files. It compared the
+  highest absorbance, so a flat baseline at -0.05 moved to 0 warned although that is
+  the right correction. Both axes are now judged in %T: the warning needs the
+  corrected maximum to be above the raw one and above 100 %T. `raw_max` and
+  `corrected_max` are the highest %T for either axis (an absorbance file's lowest
+  absorbance); the 0.7.6 record gave absorbance values for such files.
+
 ## 0.7.7 (2026-12-14)
 
 - `irspec process --anchors 650` on a CSV that starts at 650.858 now says where

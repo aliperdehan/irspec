@@ -105,23 +105,26 @@ def _transmittance(absorbance):
         return 100 * 10**(-absorbance)
 
 
-def _overshoot(axis, raw_max, corrected_max):
-    """IR_WORSE_OVERSHOOT: the corrected maximum is above the raw one, in the input's units.
-
-    A %T spectrum is lifted towards 100 by design, so there the warning needs the corrected
-    maximum to end above 100 %T as well (farther above it than the input was)."""
-    if not corrected_max > raw_max + 1e-9 * max(1., abs(raw_max)):
-        return None
+def _max_transmittance(axis, values):
+    """The highest %T of a spectrum, whatever its axis (the lowest absorbance is the highest %T)."""
     if axis == TRANS:
-        if corrected_max <= 100 * (1 + 1e-9):
-            return None
-        units, tail = "%T", "the result is farther above 100 %T than the input"
-    else:
-        units, tail = "absorbance units", "the correction raised the strongest band"
+        return float(values.max())
+    return float(_transmittance(values.min()))
+
+
+def _overshoot(raw_max, corrected_max):
+    """IR_WORSE_OVERSHOOT: the result ends farther above 100 %T than the input was.
+
+    Both maxima are in %T. A correction that lifts a spectrum towards 100 %T is expected,
+    so the corrected maximum must be above the raw one and above 100 %T."""
+    if not (corrected_max > raw_max + 1e-9 * max(1., abs(raw_max))
+            and corrected_max > 100 * (1 + 1e-9)):
+        return None
     return {"id": "IR_WORSE_OVERSHOOT",
-            "text": f"The corrected maximum ({corrected_max:.4g} {units}) is higher than the "
-                    f"raw maximum ({raw_max:.4g} {units}); {tail}. Check the baseline "
-                    "anchors or windows against the original trace."}
+            "text": f"The corrected maximum ({corrected_max:.4g} %T) is higher than the "
+                    f"raw maximum ({raw_max:.4g} %T): the result is farther above 100 %T "
+                    "than the input. Check the baseline anchors or windows against the "
+                    "original trace."}
 
 
 def process_file(path, args):
@@ -135,7 +138,8 @@ def process_file(path, args):
               "sha256": hashlib.sha256(data).hexdigest(), "version": __version__,
               "csv": output.as_posix(), "manifest": manifest.as_posix(),
               "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.,
-              "raw_max": float(original.max()), "corrected_max": float(original.max())}
+              "raw_max": _max_transmittance(axis, original)}
+    record["corrected_max"] = record["raw_max"]
     if args.baseline or args.despike or args.smooth is not None:
         if axis == TRANS and np.any(original <= 0):
             raise ValueError("transmittance must be positive for conversion to absorbance")
@@ -149,8 +153,8 @@ def process_file(path, args):
                 y = original.copy()
                 y[changed] = _transmittance(corrected[changed])
         record.update(operations=operations, **diagnostics)
-        record["corrected_max"] = float(y.max())
-        overshoot = _overshoot(axis, record["raw_max"], record["corrected_max"])
+        record["corrected_max"] = _max_transmittance(axis, y)
+        overshoot = _overshoot(record["raw_max"], record["corrected_max"])
         if overshoot:
             record["warnings"].append(overshoot)
         content = _csv(x, y)

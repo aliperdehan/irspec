@@ -121,7 +121,7 @@ tolerance. Only bands above that tolerance count.
 |---|---|
 | `IR_WINDOW_BAND` | A raw band falls in an offset window. The fit still uses that window. Choose a flatter interval and rerun. |
 | `IR_NEW_MINIMA` | The final trace has extra %T minima. Compare the plots and try different anchors or a shorter smoothing window. |
-| `IR_WORSE_OVERSHOOT` | The corrected maximum is higher than the raw maximum in the input's units (`raw_max` and `corrected_max` in the record; the text quotes both). For a %T spectrum it fires when the result also ends above 100 %T, so it sits farther above 100 %T than the input did. Anchors placed on a lifted stretch of a spectrum do this. Move the anchors to the flat parts or use another method. |
+| `IR_WORSE_OVERSHOOT` | The corrected maximum is higher than the raw one, in %T for either axis (`raw_max` and `corrected_max` in the record; the text quotes both), and above 100 %T: the result sits farther above 100 %T than the input did. Anchors placed on a lifted stretch of a spectrum do this. Move the anchors to the flat parts or use another method. A flat baseline lifted towards 100 %T does not warn. |
 
 `new_minima` counts minima without a raw match within two samples. Each raw
 band can match once. `max_depth_change` is the largest absolute change in

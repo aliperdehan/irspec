@@ -127,19 +127,29 @@ class Process(unittest.TestCase):
         self.assertAlmostEqual(record["corrected_max"], 100)
         self.assertNotIn("IR_WORSE_OVERSHOOT", [w["id"] for w in record["warnings"]])
 
-    def test_absorbance_maximum_raised_by_a_negative_baseline_warns(self):
+    def test_absorbance_input_overshoot_is_judged_in_transmittance(self):
+        # The same lifted trace as an absorbance file: a lower minimum is a higher %T.
+        self.write(self.lifted_fingerprint(), "absorbance")
+        record, = self.command("--baseline", "anchors", "--anchors", "650,1000,4000")
+        self.assertAlmostEqual(record["raw_max"], 100 * 10**.1, places=6)
+        self.assertGreater(record["corrected_max"], record["raw_max"] + 10)
+        text, = [w["text"] for w in record["warnings"] if w["id"] == "IR_WORSE_OVERSHOOT"]
+        self.assertIn(f"{record['corrected_max']:.4g} %T", text)
+        self.assertIn(f"{record['raw_max']:.4g} %T", text)
+
+    def test_negative_absorbance_baseline_corrected_to_zero_does_not_warn(self):
+        # A flat baseline at -0.05 (112 %T) moved to 0 (100 %T) is the right correction.
         self.write(self.band - .05, "absorbance")
         record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500")
-        text, = [w["text"] for w in record["warnings"] if w["id"] == "IR_WORSE_OVERSHOOT"]
-        self.assertIn("0.15 absorbance units", text)
-        self.assertIn("0.2 absorbance units", text)
-        self.assertAlmostEqual(record["raw_max"], .15)
-        self.assertAlmostEqual(record["corrected_max"], .2)
+        self.assertAlmostEqual(record["raw_max"], 100 * 10**.05)
+        self.assertAlmostEqual(record["corrected_max"], 100)
+        self.assertNotIn("IR_WORSE_OVERSHOOT", [w["id"] for w in record["warnings"]])
 
     def test_lowered_maximum_and_unchanged_copy_do_not_warn(self):
-        self.write(.06 + self.band, "absorbance")
+        self.write(100 * 10**(-(.06 + self.band)), "transmittance")
         record, = self.command("--baseline", "offset", "--flat-windows", "2600-2500")
-        self.assertLess(record["corrected_max"], record["raw_max"])
+        self.assertGreater(record["corrected_max"], record["raw_max"])
+        self.assertAlmostEqual(record["corrected_max"], 100)
         self.assertNotIn("IR_WORSE_OVERSHOOT", [w["id"] for w in record["warnings"]])
         copy_record, = self.command("--out", self.folder / "copy")
         self.assertEqual(copy_record["raw_max"], copy_record["corrected_max"])
