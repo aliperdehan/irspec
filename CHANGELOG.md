@@ -2,6 +2,18 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.12 (2026-12-14)
+
+- New `layout` key for `\irspectrumstack`, `\irspectrumcompare` and `\labstack`:
+  `auto` (the default), `stack`, `side` or `grid`. On a tall frame (a report page)
+  `auto` stacks exactly as before. On a wide frame (a slide, a landscape page) it
+  puts two or three panels side by side and four in a 2 x 2 grid, because stacked
+  panels on a 4:3 slide get about 1.2 cm each. The thresholds are keys (`side ratio`
+  1.1, `grid ratio` 0.9 on line width over text height), as are `panel sep` (1.5cm)
+  and `panel ratio` (0.65). `width`, `height`, `xsize` and `ysize` still win.
+  Overlays and page stacks ignore it. A comparison's own 6.2 cm panel height is now
+  the key `stack height`, used only when the panels stack.
+
 ## 0.7.11 (2026-12-14)
 
 - Fix a regression of 0.7.5: an absorbance panel with labels and no `ymin` lost its

@@ -55,6 +55,36 @@ the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
 | `up room` | `auto` | Room above the highest data for the labels: the tick, a 1.5 pt gap, a four-digit label and 4 pt. Give a length to change it. An explicit `ymax` or `enlarge y limits` replaces it. |
 | `up pad` | `0.1` | With no `ymin`, the gap kept below the lowest data point, as a fraction of the data's range. `0` puts the trace on the frame. An explicit `ymin` or `enlarge y limits` replaces it. |
 
+## Panel layout of stacks and comparisons
+
+`\irspectrumstack`, `\irspectrumcompare` and `\labstack` arrange their panels with `layout`:
+
+- `stack`: one under another, sharing the x axis. This is what every stack drew before 0.7.12.
+- `side`: in one row, each panel with its own y axis. `grid`: two columns.
+- `auto` (the default): stack on a tall frame, side by side on a wide one. The frame is the
+  line width (`\linewidth`) over the page text height (`\textheight`). At least `side ratio`
+  (default 1.1: slides, landscape pages) puts two or three panels in a row and four in a 2 x 2
+  grid. At least `grid ratio` (default 0.9, near-square pages) makes a grid for four panels only.
+  Below that, and for any other count, the panels stack. A portrait A4 page is about 0.7, so a
+  report keeps its stacked panels; a 4:3 slide is about 1.1 and a landscape page 1.5.
+
+```latex
+\irspectrumcompare[layout=stack]{a.csv}{b.csv}{ylabel={%T}}{ylabel={%T}}{}{}{Forced stack.}
+\irspectrumstack[layout=grid,width=6cm]{...}{Four panels in two columns.}
+```
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `layout` | `auto` | `auto`, `stack`, `side` or `grid`. |
+| `side ratio`, `grid ratio` | `1.1`, `0.9` | The `auto` thresholds on line width over text height. |
+| `panel sep` | `1.5cm` | Space for one column of y labels. A side or grid panel is (line width minus columns times this) over columns wide. |
+| `panel ratio` | `0.65` | A side or grid panel is no taller than this times its width. |
+
+`width`, `height`, `xsize` and `ysize` in the call replace the automatic sizes in every layout.
+`\irspectrumoverlay` is one axis, and `\irspectrumpage` divides its panels over pages: both
+ignore `layout`. The panels of a row or grid have their own y scales and tick labels; the x
+labels sit under the bottom row.
+
 ## Calibration figures
 
 ```latex

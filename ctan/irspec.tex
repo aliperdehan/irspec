@@ -175,6 +175,20 @@ divide into pages of two or three. The caption goes on the last page.
 \key{up pad} & \key{0.1}. With upward labels and no \key{ymin}, the gap kept below
   the lowest data point, as a fraction of the data's range. \key{0} puts the
   trace on the frame. An explicit \key{ymin} or \key{enlarge y limits} replaces it. \\
+\key{layout} & \key{auto}. How the panels of a stack or comparison are
+  arranged: \key{stack} (one under another, one x axis), \key{side} (in a row),
+  \key{grid} (two columns) or \key{auto}. \key{auto} stacks on a tall frame and goes
+  side by side (two or three panels) or two by two (four) on a wide one, where a
+  stack leaves each panel a sliver. The frame is \cmd\linewidth over \cmd\textheight.
+  An overlay is one axis and a page stack divides over pages: both ignore it. \\
+\key{side ratio}, \key{grid ratio} & \key{1.1} and \key{0.9}. The \key{auto}
+  thresholds on that ratio: at least \key{side ratio} (slides, landscape pages) gives
+  a row for two or three panels and a grid for four; at least \key{grid ratio}
+  (near-square pages) gives a grid for four only. Below, and for other counts, panels stack. \\
+\key{panel sep}, \key{panel ratio} & \key{1.5cm} and \key{0.65}. Side and grid
+  panels are (line width minus columns times the separation) over columns wide,
+  one separation being a column of y labels, and no taller than the ratio times that width.
+  \key{width}, \key{height}, \key{xsize} and \key{ysize} replace the sizes. \\
 \key{inset} & No inset by default. Repeat this key on a single plot to
   add multiple insets. Supply \key{csv} and \key{box}, the latter as
   \key{\{left,bottom,right,top\}} in the main axis's coordinates.

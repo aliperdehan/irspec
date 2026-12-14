@@ -41,7 +41,7 @@ class CacheKey(unittest.TestCase):
 
     def test_a_new_style_version_changes_the_key(self):
         def bump(text):
-            return re.sub(r'(\\ProvidesPackage\{irspec\}\[[^\]]*? v)[0-9.]+', r'\g<1>99.0.0', text, 1)
+            return re.sub(r'(\\ProvidesPackage\{irspec\}\[[^\]]*? v)[0-9.]+', r'\g<1>99.0.0', text, count=1)
         self.assertNotEqual(self.key(), self.key(bump))
 
     def test_a_changed_call_still_changes_the_key(self):

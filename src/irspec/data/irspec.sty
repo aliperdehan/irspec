@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.11 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.12 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -1073,12 +1073,27 @@
 \tl_new:N \l__irspec_plot_lcol_tl
 \clist_new:N \l__irspec_plot_ovcols_clist
 \bool_new:N \l__irspec_plot_ovuser_bool
+% v0.7.12: how the panels of a stack or comparison are arranged (see \irspec@layout@resolve)
+\tl_new:N \l__irspec_plot_layout_tl
+\tl_new:N \l__irspec_plot_sideratio_tl
+\tl_new:N \l__irspec_plot_gridratio_tl
+\tl_new:N \l__irspec_plot_panelsep_tl
+\tl_new:N \l__irspec_plot_panelratio_tl
+\tl_new:N \l__irspec_plot_stackh_tl
 \cs_new_protected:Npn \irspec@ovdefaultpalette
   { \clist_set:Nx \l__irspec_plot_ovcols_clist { black , \irspec@tracecolor } }
 \keys_define:nn { irspec/plot }
   {
     kind      .tl_set:N = \l__irspec_plot_kind_tl ,
     technique .tl_set:N = \l__irspec_plot_kind_tl ,
+    % v0.7.12: panel arrangement of \labstack, \irspectrumstack and \irspectrumcompare
+    layout          .choices:nn = { auto , stack , side , grid }
+                      { \tl_set_eq:NN \l__irspec_plot_layout_tl \l_keys_choice_tl } ,
+    side~ratio      .tl_set:N = \l__irspec_plot_sideratio_tl ,
+    grid~ratio      .tl_set:N = \l__irspec_plot_gridratio_tl ,
+    panel~sep       .tl_set:N = \l__irspec_plot_panelsep_tl ,
+    panel~ratio     .tl_set:N = \l__irspec_plot_panelratio_tl ,
+    stack~height    .tl_set:N = \l__irspec_plot_stackh_tl ,
     % v1.25.0: colours. `trace color` is the line (default irspecred),
     % `label color` the peak labels and their ticks (default: unchanged);
     % `overlay colors` the palette an overlay hands out, one entry per
@@ -1097,6 +1112,12 @@
 \cs_new_protected:Npn \irspec@plotsplit #1 #2
   {
     \tl_clear:N \l__irspec_plot_kind_tl
+    \tl_set:Nn \l__irspec_plot_layout_tl { auto }
+    \tl_set:Nn \l__irspec_plot_sideratio_tl { 1.1 }
+    \tl_set:Nn \l__irspec_plot_gridratio_tl { 0.9 }
+    \tl_set:Nn \l__irspec_plot_panelsep_tl { 1.5cm }
+    \tl_set:Nn \l__irspec_plot_panelratio_tl { 0.65 }
+    \tl_clear:N \l__irspec_plot_stackh_tl
     \tl_clear:N \l__irspec_plot_tcol_tl
     \tl_clear:N \l__irspec_plot_lcol_tl
     \tl_clear:N \l__irspec_plot_insets_tl
@@ -1613,6 +1634,106 @@
 % keep working and a stack reads naturally for its own kind. One kind per
 % stack: the panels share an x-axis, which only makes sense for one kind
 % of data.
+% Panel arrangement (v0.7.12). `layout=stack` puts the panels one under another, one x axis
+% (what every stack drew before). `side` puts them in a row, `grid` in two columns. `auto`, the
+% default, keeps stacking on a tall frame and goes side by side or 2 x 2 on a wide one: a stack on
+% a 4:3 slide leaves each panel about 1.2 cm. The frame is the figure's width (\linewidth)
+% against the page text height (\textheight): at least `side ratio` (default 1.2: slides and
+% landscape pages) gives 2 or 3 panels in a row and 4 panels as a grid; at least `grid ratio`
+% (default 0.9, near square pages) gives a grid for 4 panels only; below it, and for any other
+% panel count, panels stack. Each panel is then (\linewidth - cols x `panel sep`) / cols wide
+% (default sep 1.5cm: a column of y labels), and no taller than `panel ratio` (0.65) of that
+% width. width=, height=, xsize= and ysize= in the call replace these sizes.
+\ExplSyntaxOn
+\tl_new:N \l__irspec_lay_tl
+\int_new:N \l__irspec_lay_cols_int
+\int_new:N \l__irspec_lay_rows_int
+\dim_new:N \l__irspec_lay_w_dim
+\dim_new:N \l__irspec_lay_h_dim
+\cs_new_protected:Npn \irspec@layout@resolve #1
+  {
+    \tl_set:Nn \l__irspec_lay_tl { stack }
+    \int_set:Nn \l__irspec_lay_cols_int { 1 }
+    \int_set:Nn \l__irspec_lay_rows_int { #1 }
+    \int_compare:nT { #1 > 1 }
+      {
+        \str_if_eq:VnTF \l__irspec_plot_layout_tl { side }
+          { \tl_set:Nn \l__irspec_lay_tl { side } }
+          {
+            \str_if_eq:VnTF \l__irspec_plot_layout_tl { grid }
+              { \tl_set:Nn \l__irspec_lay_tl { grid } }
+              {
+                \str_if_eq:VnT \l__irspec_plot_layout_tl { auto }
+                  { \irspec@layout@pick {#1} }
+              }
+          }
+      }
+    \str_if_eq:VnT \l__irspec_lay_tl { side }
+      {
+        \int_set:Nn \l__irspec_lay_cols_int {#1}
+        \int_set:Nn \l__irspec_lay_rows_int { 1 }
+      }
+    \str_if_eq:VnT \l__irspec_lay_tl { grid }
+      {
+        \int_set:Nn \l__irspec_lay_cols_int { 2 }
+        \int_set:Nn \l__irspec_lay_rows_int { \int_div_truncate:nn { #1 + 1 } { 2 } }
+      }
+  }
+\cs_new_protected:Npn \irspec@layout@pick #1
+  {
+    \fp_compare:nNnTF { \dim_ratio:nn { \linewidth } { \textheight } } < { \l__irspec_plot_sideratio_tl }
+      {
+        \fp_compare:nNnF { \dim_ratio:nn { \linewidth } { \textheight } } < { \l__irspec_plot_gridratio_tl }
+          { \int_compare:nT { #1 = 4 } { \tl_set:Nn \l__irspec_lay_tl { grid } } }
+      }
+      {
+        \int_compare:nTF { #1 < 4 }
+          { \tl_set:Nn \l__irspec_lay_tl { side } }
+          { \int_compare:nT { #1 = 4 } { \tl_set:Nn \l__irspec_lay_tl { grid } } }
+      }
+  }
+\cs_new_protected:Npn \irspec@layout@forcestack { \tl_set:Nn \l__irspec_plot_layout_tl { stack } }
+% Builds \irspec@irstack@auto (the group and size keys that come before the call's own) for the
+% panel count #1 from the budget in \irspec@irstack@budget.
+\cs_new_protected:Npn \irspec@layout@auto
+  {
+    \irspec@layout@resolve { \irspec@irstack@n }
+    \str_if_eq:VnTF \l__irspec_lay_tl { stack }
+      {
+        % exactly the keys every stack had; `stack height' (\irspectrumcompare's 6.2cm) goes last
+        \edef\irspec@irstack@auto
+          {
+            group~style={group~size=1~by~\the\irspec@irstack@n,
+              vertical~sep=8pt,~x~descriptions~at=edge~bottom},
+            height=\the\dimexpr(\irspec@irstack@budget
+              -\irspec@irstack@overhead)/\irspec@irstack@n\relax
+            \tl_if_blank:VF \l__irspec_plot_stackh_tl { ,height=\l__irspec_plot_stackh_tl }
+          }
+      }
+      {
+        \dim_set:Nn \l__irspec_lay_w_dim
+          { ( \linewidth - \l__irspec_plot_panelsep_tl * \int_use:N \l__irspec_lay_cols_int )
+              / \int_use:N \l__irspec_lay_cols_int }
+        % the room: \topfraction of the page text, not the stack's budget, which also honours
+        % \textfraction (beamer sets it to .9, leaving a float 27 pt); never under a quarter
+        \dim_set:Nn \l__irspec_lay_h_dim
+          { \dim_max:nn { \topfraction \textheight - \irspec@irstack@overhead } { 0.25 \textheight }
+              / \int_use:N \l__irspec_lay_rows_int }
+        \dim_set:Nn \l__irspec_lay_h_dim
+          { \dim_min:nn { \l__irspec_lay_h_dim } { \l__irspec_plot_panelratio_tl \l__irspec_lay_w_dim } }
+        \edef\irspec@irstack@auto
+          {
+            group~style={group~size=\int_eval:n { \l__irspec_lay_cols_int }~by~\int_eval:n { \l__irspec_lay_rows_int },
+              horizontal~sep=\l__irspec_plot_panelsep_tl,~vertical~sep=8pt,
+              x~descriptions~at=\int_if_odd:nTF { \irspec@irstack@n }
+                { \str_if_eq:VnTF \l__irspec_lay_tl { grid } { all } { edge~bottom } } { edge~bottom },
+              y~descriptions~at=all},
+            width=\dim_use:N \l__irspec_lay_w_dim,
+            height=\dim_use:N \l__irspec_lay_h_dim
+          }
+      }
+  }
+\ExplSyntaxOff
 \newcommand{\irspec@stackbody}[3]{%
   % count the panels first, in a box so nothing is typeset
   \global\irspec@irstack@n\z@
@@ -1622,11 +1743,7 @@
   \irspec@irstack@budget=\topfraction\textheight
   \dimen@=\dimexpr\textheight-\textfraction\textheight\relax
   \ifdim\dimen@<\irspec@irstack@budget \irspec@irstack@budget=\dimen@ \fi
-  \edef\irspec@irstack@auto{%
-    group style={group size=1 by \the\irspec@irstack@n,
-      vertical sep=8pt, x descriptions at=edge bottom},
-    height=\the\dimexpr(\irspec@irstack@budget
-      -\irspec@irstack@overhead)/\irspec@irstack@n\relax}%
+  \irspec@layout@auto
   \def\labpanel##1##2##3{\irspec@panelsplit{##2}{\irspec@stackpanel{#1}{##1}{##3}}}%
   \let\irpanel\labpanel\let\chrompanel\labpanel
   \begin{tikzpicture}
@@ -1784,7 +1901,7 @@
     \ifstrequal{#3}{overlay}{%
       \irspectrumstack[#1][#2][overlay]%
         {\irpanel{##1}{##3}{##5}\irpanel{##2}{##4}{##6}}{##7}}{%
-      \irspectrumstack[height=6.2cm,#1][#2][#3]%
+      \irspectrumstack[stack height=6.2cm,#1][#2][#3]%
         {\irpanel{##1}{##3}{##5}\irpanel{##2}{##4}{##6}}{##7}}}%
   \irspec@compare}
 
@@ -1899,6 +2016,7 @@
 \newcommand{\irspec@labstackpage}[4]{%
   \irspec@plotsplit{#1}{\irspec@labstackpage@i{#2}{#3}{#4}}}
 \newcommand{\irspec@labstackpage@i}[5]{%
+  \irspec@layout@forcestack % a page stack divides its panels over pages: always a stack
   \@ifundefined{irspec@pg@w@#1}%
     {\irspec@pg@warnwhere{#1}\def\irspec@pg@where{next}}%
     {\edef\irspec@pg@where{\csname irspec@pg@w@#1\endcsname}}%
@@ -2159,6 +2277,13 @@
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_tcol_tl { \exp_not:V \l__irspec_plot_tcol_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_lcol_tl { \exp_not:V \l__irspec_plot_lcol_tl }
       \exp_not:N \clist_set:Nn \exp_not:N \l__irspec_plot_ovcols_clist { \exp_not:V \l__irspec_plot_ovcols_clist }
+      % v0.7.12: the layout keys are read by \irspec@stackbody, whose page frame the replay job copies
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_layout_tl { \exp_not:V \l__irspec_plot_layout_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_sideratio_tl { \exp_not:V \l__irspec_plot_sideratio_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_gridratio_tl { \exp_not:V \l__irspec_plot_gridratio_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelsep_tl { \exp_not:V \l__irspec_plot_panelsep_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelratio_tl { \exp_not:V \l__irspec_plot_panelratio_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_stackh_tl { \exp_not:V \l__irspec_plot_stackh_tl }
       % v0.7.9: whether the call gave `overlay colors' (a lone overlay trace is red without it)
       \bool_if:NTF \l__irspec_plot_ovuser_bool
         { \exp_not:N \bool_set_true:N \exp_not:N \l__irspec_plot_ovuser_bool }
