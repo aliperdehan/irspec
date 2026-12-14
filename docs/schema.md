@@ -227,3 +227,9 @@ measured `baseline_min` and `baseline_max` in absorbance. For `anchors`, `params
 lists wavenumbers in ascending order. For `asls`, `params` holds `lam` and `p`. For
 `offset`, `params.flat_windows` lists endpoint pairs in cm⁻¹ and the entry's `offset`
 is the median absorbance of the samples in their union.
+
+When selected, `despike` comes before the baseline and `smooth` comes last.
+The `despike` entry gives `params.window` in first differences, `params.threshold`
+in median absolute deviations and `count` for the samples replaced. The `smooth`
+entry gives `params.window` in samples and `params.order` for the polynomial.
+The guard compares the final trace with the original.

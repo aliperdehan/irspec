@@ -2,6 +2,11 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.2 (2026-12-14)
+
+- `irspec process --despike` replaces isolated spikes and reports the count.
+  `--smooth N` applies a cubic Savitzky-Golay filter. Both work in absorbance.
+
 ## 0.7.1 (2026-12-14)
 
 - Add `irspec process` for plain CSV and SPA files. Request a baseline

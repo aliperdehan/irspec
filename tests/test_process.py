@@ -118,3 +118,44 @@ class Process(unittest.TestCase):
                      ("--baseline", "offset", "--lam", "10")]:
             self.assertIn("process", self.command(*args, error=True))
         self.assertEqual(list(self.folder.iterdir()), [self.path])
+
+    def test_despike_only_flagged_points(self):
+        y = self.band + .01
+        y[500] += .5
+        self.write(y, "absorbance")
+        record, = self.command("--despike")
+        op, = record["operations"]
+        self.assertEqual(op["count"], 1)
+        self.assertEqual(op["params"], {"window": 5, "threshold": 8})
+        np.testing.assert_array_equal(self.output(record), self.band + .01)
+
+    def test_smoothing_in_absorbance(self):
+        from scipy.signal import savgol_filter
+        y = self.band.copy()
+        # The negative centre gives positive side lobes after smoothing.
+        y[500] -= .5
+        self.write(100 * 10**(-y))
+        record, = self.command("--smooth", 9)
+        op, = record["operations"]
+        self.assertEqual(op["params"], {"window": 9, "order": 3})
+        np.testing.assert_allclose(self.output(record), 100 * 10**(-savgol_filter(y, 9, 3)))
+        self.assertGreater(record["new_minima"], 0)
+
+    def test_order_and_threshold(self):
+        y = .07 + self.band
+        y[500] -= .5
+        self.write(y, "absorbance")
+        record, = self.command("--smooth", 5, "--baseline", "offset",
+                               "--despike", "--spike-threshold", 10)
+        ops = record["operations"]
+        self.assertEqual([o["operation"] for o in ops], ["despike", "baseline", "smooth"])
+        self.assertEqual(ops[0]["params"]["threshold"], 10)
+        self.assertEqual(ops[0]["count"], 1)
+        np.testing.assert_allclose(self.output(record), self.band, atol=1e-5)
+
+    def test_invalid_filters(self):
+        self.write(self.band, "absorbance")
+        for args in [("--smooth", 6), ("--smooth", 3), ("--smooth", 5001),
+                     ("--spike-threshold", 3), ("--despike", "--spike-threshold", -1)]:
+            self.assertIn("process", self.command(*args, error=True))
+        self.assertEqual(list(self.folder.iterdir()), [self.path])

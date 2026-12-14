@@ -141,3 +141,35 @@ def check_bands(raw, corrected, x, windows=()):
                                  "Check these against the original trace."})
     return {"prominence_tolerance": tolerance, "new_minima": count,
             "max_depth_change": float(change), "warnings": warnings}
+
+
+def despike(y, threshold=8., window=5):
+    """Replace an isolated jump and return by the mean of its two neighbours."""
+    if not np.isfinite(threshold) or threshold <= 0:
+        raise ValueError("--spike-threshold must be positive and finite")
+    y = np.asarray(y, float)
+    diff = np.diff(y)
+    # Each first difference has its own local median and MAD. Repeating
+    # endpoints keeps the differences aligned with their sample pairs.
+    neighbourhood = np.lib.stride_tricks.sliding_window_view(
+        np.pad(diff, window // 2, mode="edge"), window)
+    centre = np.median(neighbourhood, axis=1)
+    mad = np.median(abs(neighbourhood - centre[:, None]), axis=1)
+    residual = diff - centre
+    # In exact flat regions the MAD is zero. Ignore round-off there.
+    floor = 16 * np.finfo(float).eps * max(1., np.max(abs(y)))
+    limit = np.maximum(threshold * mad, floor)
+    up, down = residual > limit, residual < -limit
+    spikes = (up[:-1] & down[1:]) | (down[:-1] & up[1:])
+    result = y.copy()
+    result[1:-1][spikes] = (y[:-2][spikes] + y[2:][spikes]) / 2
+    return result, int(spikes.sum())
+
+
+def smooth(y, window, order=3):
+    """Savitzky-Golay smoothing along the sampled trace."""
+    from scipy.signal import savgol_filter
+
+    if window % 2 == 0 or not order < window <= len(y):
+        raise ValueError(f"--smooth needs an odd window above {order} and at most {len(y)}")
+    return savgol_filter(y, window, order)

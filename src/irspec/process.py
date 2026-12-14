@@ -42,6 +42,10 @@ def _correct(x, raw, args):
     y = raw
     operations = []
     windows = []
+    if args.despike:
+        params = {"window": 5, "threshold": args.spike_threshold}
+        y, count = ir.despike(y, **params)
+        operations.append({"operation": "despike", "params": params, "count": count})
     if args.baseline:
         params = args.settings
         base = ir.estimate_baseline(x, y, args.baseline, params)
@@ -52,6 +56,10 @@ def _correct(x, raw, args):
             windows = params["flat_windows"]
         y = ir.apply_baseline(y, base)
         operations.append(op)
+    if args.smooth is not None:
+        params = {"window": args.smooth, "order": 3}
+        y = ir.smooth(y, **params)
+        operations.append({"operation": "smooth", "params": params})
     return y, operations, ir.check_bands(raw, y, x, windows)
 
 
@@ -88,7 +96,7 @@ def process_file(path, args):
               "sha256": hashlib.sha256(data).hexdigest(), "version": __version__,
               "csv": output.as_posix(), "manifest": manifest.as_posix(),
               "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.}
-    if args.baseline:
+    if args.baseline or args.despike or args.smooth is not None:
         if axis == TRANS and np.any(original <= 0):
             raise ValueError("transmittance must be positive for conversion to absorbance")
         with np.errstate(over="raise", divide="raise", invalid="raise"):
@@ -127,9 +135,19 @@ def main(argv=None):
     ap.add_argument("--p", type=float, help=f"AsLS asymmetry (default {ir.DEFAULT_P:g})")
     ap.add_argument("--flat-windows", type=_windows, metavar="A-B,C-D",
                     help="offset median ranges in cm^-1 (default 3900-3700,2700-2500,1850-1800)")
+    ap.add_argument("--despike", action="store_true",
+                    help="replace isolated spikes before baseline fitting (five differences)")
+    ap.add_argument("--spike-threshold", type=float, metavar="N",
+                    help="threshold in median absolute deviations for --despike (default 8)")
+    ap.add_argument("--smooth", type=int, metavar="N",
+                    help="smooth last with an odd Savitzky-Golay window of at least 5 (order 3)")
     ap.add_argument("--out", type=Path, metavar="DIR", help="write new files here")
     ap.add_argument("--json", action="store_true", help="print the records and diagnostics as JSON")
     args = ap.parse_args(argv)
+    if args.spike_threshold is None:
+        args.spike_threshold = 8.
+    elif not args.despike:
+        ap.error("--spike-threshold requires --despike")
     args.axis = {"absorbance": ABS, "transmittance": TRANS}.get(args.axis)
     options = {k: vars(args)[k] for k in ("anchors", "lam", "p", "flat_windows")
                if vars(args)[k] is not None}
@@ -153,5 +171,7 @@ def main(argv=None):
             print(f"{path}: {warning['id']}: {warning['text']}", file=sys.stderr)
         if not args.json:
             print(record["csv"], record["manifest"])
+            if args.despike:
+                print(f"Spikes replaced: {record['operations'][0]['count']}")
     if args.json:
         print(json.dumps({"kind": "ir", "spectra": records}, allow_nan=False))
