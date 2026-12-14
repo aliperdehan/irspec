@@ -2,6 +2,14 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.15a (2026-12-14)
+
+Pre-edit state: commit `d39e525`.
+
+- Tests only. A band whose depth changes by exactly the threshold does not warn
+  (`tests/test_processing.py`; the mutant `>=` fails it). The 0.7.15 mutation check covered the
+  vanished-band step only; the boundary was not tested before this entry.
+
 ## 0.7.15 (2026-12-14)
 
 Pre-edit state: commit `f4d437c`.

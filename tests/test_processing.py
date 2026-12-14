@@ -57,6 +57,15 @@ class BandDepthChange(unittest.TestCase):
                 self.assertAlmostEqual(result["max_depth_change"], cut)
                 self.assertEqual(result["new_minima"], 0)
 
+    def test_a_change_equal_to_the_threshold_is_silent(self):
+        # 0.5 and 0.25 are exact in binary, so the change is exactly the threshold.
+        raw = np.zeros(20)
+        raw[10] = .5
+        corrected = raw.copy()
+        corrected[10] = .25
+        self.assertEqual(self.bands(raw, corrected, depth_warn=.25)[1], [])
+        self.assertEqual(len(self.bands(raw, corrected, depth_warn=.2499)[1]), 1)
+
     def test_band_data_threshold_and_text(self):
         raw = np.zeros(20)
         raw[[4, 12]] = [.3, .2]
