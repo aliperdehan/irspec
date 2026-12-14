@@ -77,10 +77,14 @@ the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
 | --- | --- | --- |
 | `layout` | `auto` | `auto`, `stack`, `side` or `grid`. |
 | `side ratio`, `grid ratio` | `1.1`, `0.9` | The `auto` thresholds on line width over text height. |
-| `panel sep` | `1.5cm` | Space for one column of y labels. A side or grid panel is (line width minus columns times this) over columns wide. |
+| `panel sep` | `1.5cm` | Space for one column of y labels (and, under the bottom row, for its x labels). A side or grid panel's plot rectangle is (line width minus columns times this) over columns wide. |
 | `panel ratio` | `0.65` | A side or grid panel is no taller than this times its width. |
+| `narrow panel` | `6cm` | A side or grid panel narrower than this gets `\scriptsize` tick labels and, for the `ir` kind, a tick every 1000 cm⁻¹, so a slide's labels do not run together. |
 
 `width`, `height`, `xsize` and `ysize` in the call replace the automatic sizes in every layout.
+All of these keys also work in `\irspecsetup{...}`, which sets the default for the rest of the
+document (`\irspecsetup{layout=stack}` turns the automatic choice off). `auto` applies to every
+kind that is drawn as a stack, `\chromatogramstack` included.
 `\irspectrumoverlay` is one axis, and `\irspectrumpage` divides its panels over pages: both
 ignore `layout`. The panels of a row or grid have their own y scales and tick labels; the x
 labels sit under the bottom row.

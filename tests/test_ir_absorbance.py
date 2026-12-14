@@ -167,6 +167,12 @@ class AbsorbanceLabels(unittest.TestCase):
         wide = self.gap_below_trace(call.replace('[width', '[up pad=0.3,width'))
         self.assertGreater(wide, gap + 5)
 
+    def test_the_gap_survives_a_zoom_that_leaves_out_the_lowest_sample(self):
+        # the padding point sits at a label's x, so a window without the global minimum keeps it
+        call = (r'\irspectrum[width=10cm,height=5cm,xmin=650,xmax=1800]{trace.csv}'
+                r'{Absorbance}{1100/0.3}{Cap}')
+        self.assertGreater(self.gap_below_trace(call), 3)
+
     def test_an_explicit_ymin_or_ymax_is_left_alone(self):
         low = self.gap_below_trace(r'\irspectrum[width=10cm,height=5cm,ymin=-0.2]{trace.csv}'
                                    r'{Absorbance}{1700/0.5}{Cap}')

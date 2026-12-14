@@ -2,6 +2,18 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.13 (2026-12-14)
+
+- Make the side and grid layouts of 0.7.12 readable on a 4:3 slide: the panel size is now
+  that of the plot rectangle (`scale only axis`), the height no longer depends on the float
+  budget (beamer sets `\textfraction` to 0.9, which left 27 pt), and a panel narrower than
+  `narrow panel` (6cm) gets `\scriptsize` tick labels and, for the `ir` kind, a tick every
+  1000 cm-1, so the labels no longer run together. `panel sep` is 1.5cm.
+- `side ratio` is 1.1: a 4:3 beamer frame is 1.14 (a sidebar theme can lower it).
+- The five layout keys work in `\irspecsetup` too, setting the default for the document.
+- The lower padding of 0.7.11 sits at the x of the first label, so it also works when
+  `xmin` and `xmax` zoom to a window that does not hold the lowest sample.
+
 ## 0.7.12 (2026-12-14)
 
 - New `layout` key for `\irspectrumstack`, `\irspectrumcompare` and `\labstack`:

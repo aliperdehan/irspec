@@ -185,10 +185,14 @@ divide into pages of two or three. The caption goes on the last page.
   thresholds on that ratio: at least \key{side ratio} (slides, landscape pages) gives
   a row for two or three panels and a grid for four; at least \key{grid ratio}
   (near-square pages) gives a grid for four only. Below, and for other counts, panels stack. \\
-\key{panel sep}, \key{panel ratio} & \key{1.5cm} and \key{0.65}. Side and grid
-  panels are (line width minus columns times the separation) over columns wide,
-  one separation being a column of y labels, and no taller than the ratio times that width.
-  \key{width}, \key{height}, \key{xsize} and \key{ysize} replace the sizes. \\
+\key{panel sep}, \key{panel ratio}, \key{narrow panel} & \key{1.5cm}, \key{0.65} and
+  \key{6cm}. A side or grid panel's plot rectangle is (line width minus columns times the
+  separation) over columns wide, one separation being the column of y labels (and, below the
+  bottom row, the room for its x labels), and no taller than the ratio times that width. A
+  panel narrower than \key{narrow panel} gets \cmd\scriptsize\ tick labels and, for \key{ir}, a
+  tick every 1000\,cm$^{-1}$, so that the labels of a slide's panel do not run together.
+  \key{width}, \key{height}, \key{xsize} and \key{ysize} replace the sizes. All five
+  \key{layout} keys also work in \cmd\irspecsetup. \\
 \key{inset} & No inset by default. Repeat this key on a single plot to
   add multiple insets. Supply \key{csv} and \key{box}, the latter as
   \key{\{left,bottom,right,top\}} in the main axis's coordinates.

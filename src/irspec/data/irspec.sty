@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.12 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/14 v0.7.13 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -87,9 +87,23 @@
       { \def#4{#2} }
       { \irspec@captionerror{#1}{#2}{\clist_use:nn {#3} {,~}} }
   }
+% Defaults of the panel layout keys (v0.7.13); \irspecsetup{layout=stack,...} changes them for
+% the rest of the document, a call's own keys still win.
+\newcommand{\irspec@dflt@layout}{auto}
+\newcommand{\irspec@dflt@sideratio}{1.1}
+\newcommand{\irspec@dflt@gridratio}{0.9}
+\newcommand{\irspec@dflt@panelsep}{1.5cm}
+\newcommand{\irspec@dflt@panelratio}{0.65}
+\newcommand{\irspec@dflt@narrow}{6cm}
 \DeclareKeys[irspecsetup]{
   % Accepted for plot handouts, which have no report furniture.
   furniture.code = {},
+  layout.code = { \irspec@captionchoice{layout}{#1}{auto,stack,side,grid}\irspec@dflt@layout },
+  side~ratio.code = { \def\irspec@dflt@sideratio{#1} },
+  grid~ratio.code = { \def\irspec@dflt@gridratio{#1} },
+  panel~sep.code = { \def\irspec@dflt@panelsep{#1} },
+  panel~ratio.code = { \def\irspec@dflt@panelratio{#1} },
+  narrow~panel.code = { \def\irspec@dflt@narrow{#1} },
   trace~color.code = { \def\irspec@tracecolor{#1} },
   captions.code = { \ifstrequal{#1}{bare}{\irspec@barecaptionstrue}{\irspec@barecaptionsfalse} },
   captionskip.code = { \irspec@setcaptionskip{#1} },
@@ -517,6 +531,8 @@
 \newdimen\irspec@ir@labwd
 \AtBeginDocument{\setbox\@tempboxa\hbox{\scriptsize 0000}\irspec@ir@labwd=\wd\@tempboxa}
 \def\irspec@ir@enlmine{}
+% the x of the first label: the padding point goes there, always inside a zoomed window
+\def\irspec@ir@firstx#1/#2\relax{\def\irspec@ir@padx{#1}}
 \def\irspec@ir@upsetup{%
   \pgfkeysgetvalue{/pgfplots/enlarge y limits}\irspec@ir@tmpc
   \ifx\irspec@ir@tmpc\irspec@ir@enldefault
@@ -543,7 +559,7 @@
   \ifx\irspec@ir@tmpa\@empty\ifx\irspec@ir@trmin\@empty\else
     \pgfmathsetmacro\irspec@ir@padlow{\irspec@ir@trmin-\irspec@uppad*(\irspec@ir@trmax-\irspec@ir@trmin)}%
     \expanded{\noexpand\addplot[draw=none, forget plot]
-      coordinates {(\irspec@ir@trminx,\irspec@ir@padlow)};}%
+      coordinates {(\irspec@ir@padx,\irspec@ir@padlow)};}%
   \fi\fi}
 % Run at the start of every ir axis, when the y label is known. An absorbance axis
 % keeps pgfplots' default `scaled y ticks=true' from printing `.10^-2' beside the
@@ -592,7 +608,7 @@
   \ifx\irspec@irpeaklist@chk\@empty
   \else
     \irspec@ir@detect
-    \ifirspec@ir@up\irspec@ir@upsetup\fi
+    \ifirspec@ir@up\irspec@ir@firstx#1/\relax\relax\irspec@ir@upsetup\fi
     \irspec@irpeaklist@i#1,\relax/\relax,%
   \fi
 }
@@ -704,7 +720,8 @@
 \newcommand{\labdefineplotkind}[5]{%
   \pgfplotsset{irspec kind #1/.style={#5},
                irspec kind #1 table/.style={x=#2,y=#3},
-               irspec kind #1 stack/.style={}}%
+               irspec kind #1 stack/.style={},
+               irspec kind #1 narrow/.style={}}%
   \expandafter\let\csname irspec@kind@#1@peaks\expandafter\endcsname
     \csname irspec@peaks@#4\endcsname
 }
@@ -721,19 +738,18 @@
 % empties at the start of every axis or panel; with an empty (unrecorded) minimum
 % every label is printed.
 \def\irspec@ir@trmin{}
-% v0.7.11: it also records the trace maximum (\irspec@ir@trmax) and the x of the minimum
-% (\irspec@ir@trminx), for the lower padding of an axis with labels above its bands.
-\def\irspec@ir@trmax{}\def\irspec@ir@trminx{}
+% v0.7.11: it also records the trace maximum (\irspec@ir@trmax)
+% for the lower padding of an axis with labels above its bands.
+\def\irspec@ir@trmax{}
 \newcommand{\irspec@ir@track}{%
   \pgfmathfloatparsenumber{\pgfkeysvalueof{/data point/y}}%  fixed or float in, float out
   \pgfmathfloattofixed{\pgfmathresult}%
   \let\irspec@ir@y\pgfmathresult
   \ifx\irspec@ir@trmin\@empty
     \xdef\irspec@ir@trmin{\irspec@ir@y}\xdef\irspec@ir@trmax{\irspec@ir@y}%
-    \xdef\irspec@ir@trminx{\pgfkeysvalueof{/data point/x}}%
   \else
     \ifdim\irspec@ir@y pt<\irspec@ir@trmin pt
-      \xdef\irspec@ir@trmin{\irspec@ir@y}\xdef\irspec@ir@trminx{\pgfkeysvalueof{/data point/x}}%
+      \xdef\irspec@ir@trmin{\irspec@ir@y}%
     \fi
     \ifdim\irspec@ir@y pt>\irspec@ir@trmax pt \xdef\irspec@ir@trmax{\irspec@ir@y}\fi
   \fi}
@@ -761,6 +777,8 @@
   xtick={4000,3500,3000,2500,2000,1500,1000},
   minor x tick num=4,
 }
+% a narrow panel (side by side on a slide): a tick every 1000 cm-1 keeps the labels apart
+\pgfplotsset{irspec kind ir narrow/.style={xtick={4000,3000,2000,1000}}}
 \pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}\gdef\irspec@ir@trmax{}}}
 % The recording plot: the trace's data again, invisible, so the visible trace keeps
 % pgfplots' Lua backend (a TeX filter on it would switch that off and move its
@@ -1080,6 +1098,7 @@
 \tl_new:N \l__irspec_plot_panelsep_tl
 \tl_new:N \l__irspec_plot_panelratio_tl
 \tl_new:N \l__irspec_plot_stackh_tl
+\tl_new:N \l__irspec_plot_narrow_tl
 \cs_new_protected:Npn \irspec@ovdefaultpalette
   { \clist_set:Nx \l__irspec_plot_ovcols_clist { black , \irspec@tracecolor } }
 \keys_define:nn { irspec/plot }
@@ -1094,6 +1113,7 @@
     panel~sep       .tl_set:N = \l__irspec_plot_panelsep_tl ,
     panel~ratio     .tl_set:N = \l__irspec_plot_panelratio_tl ,
     stack~height    .tl_set:N = \l__irspec_plot_stackh_tl ,
+    narrow~panel    .tl_set:N = \l__irspec_plot_narrow_tl ,
     % v1.25.0: colours. `trace color` is the line (default irspecred),
     % `label color` the peak labels and their ticks (default: unchanged);
     % `overlay colors` the palette an overlay hands out, one entry per
@@ -1112,11 +1132,12 @@
 \cs_new_protected:Npn \irspec@plotsplit #1 #2
   {
     \tl_clear:N \l__irspec_plot_kind_tl
-    \tl_set:Nn \l__irspec_plot_layout_tl { auto }
-    \tl_set:Nn \l__irspec_plot_sideratio_tl { 1.1 }
-    \tl_set:Nn \l__irspec_plot_gridratio_tl { 0.9 }
-    \tl_set:Nn \l__irspec_plot_panelsep_tl { 1.5cm }
-    \tl_set:Nn \l__irspec_plot_panelratio_tl { 0.65 }
+    \tl_set:No \l__irspec_plot_layout_tl { \irspec@dflt@layout }
+    \tl_set:No \l__irspec_plot_sideratio_tl { \irspec@dflt@sideratio }
+    \tl_set:No \l__irspec_plot_gridratio_tl { \irspec@dflt@gridratio }
+    \tl_set:No \l__irspec_plot_panelsep_tl { \irspec@dflt@panelsep }
+    \tl_set:No \l__irspec_plot_panelratio_tl { \irspec@dflt@panelratio }
+    \tl_set:No \l__irspec_plot_narrow_tl { \irspec@dflt@narrow }
     \tl_clear:N \l__irspec_plot_stackh_tl
     \tl_clear:N \l__irspec_plot_tcol_tl
     \tl_clear:N \l__irspec_plot_lcol_tl
@@ -1695,12 +1716,13 @@
 \cs_new_protected:Npn \irspec@layout@forcestack { \tl_set:Nn \l__irspec_plot_layout_tl { stack } }
 % Builds \irspec@irstack@auto (the group and size keys that come before the call's own) for the
 % panel count #1 from the budget in \irspec@irstack@budget.
-\cs_new_protected:Npn \irspec@layout@auto
+\cs_new_protected:Npn \irspec@layout@auto #1
   {
     \irspec@layout@resolve { \irspec@irstack@n }
     \str_if_eq:VnTF \l__irspec_lay_tl { stack }
       {
         % exactly the keys every stack had; `stack height' (\irspectrumcompare's 6.2cm) goes last
+        \def\irspec@irstack@late{}
         \edef\irspec@irstack@auto
           {
             group~style={group~size=1~by~\the\irspec@irstack@n,
@@ -1715,12 +1737,25 @@
           { ( \linewidth - \l__irspec_plot_panelsep_tl * \int_use:N \l__irspec_lay_cols_int )
               / \int_use:N \l__irspec_lay_cols_int }
         % the room: \topfraction of the page text, not the stack's budget, which also honours
-        % \textfraction (beamer sets it to .9, leaving a float 27 pt); never under a quarter
+        % \textfraction (beamer sets it to .9, leaving a float 27 pt); never under a quarter. The
+        % bottom row's x labels take one `panel sep'; the size is that of the plot rectangle
+        % (`scale only axis'), so tick and axis labels sit outside it.
         \dim_set:Nn \l__irspec_lay_h_dim
-          { \dim_max:nn { \topfraction \textheight - \irspec@irstack@overhead } { 0.25 \textheight }
+          { \dim_max:nn
+              { \topfraction \textheight - \irspec@irstack@overhead - \l__irspec_plot_panelsep_tl }
+              { 0.25 \textheight }
               / \int_use:N \l__irspec_lay_rows_int }
         \dim_set:Nn \l__irspec_lay_h_dim
           { \dim_min:nn { \l__irspec_lay_h_dim } { \l__irspec_plot_panelratio_tl \l__irspec_lay_w_dim } }
+        \edef\irspec@irstack@late
+          {
+            \dim_compare:nNnT { \l__irspec_lay_w_dim } < { \l__irspec_plot_narrow_tl }
+              {
+                tick~label~style={font=\exp_not:N\scriptsize},
+                label~style={font=\exp_not:N\footnotesize},
+                irspec~kind~#1~narrow,
+              }
+          }
         \edef\irspec@irstack@auto
           {
             group~style={group~size=\int_eval:n { \l__irspec_lay_cols_int }~by~\int_eval:n { \l__irspec_lay_rows_int },
@@ -1728,6 +1763,7 @@
               x~descriptions~at=\int_if_odd:nTF { \irspec@irstack@n }
                 { \str_if_eq:VnTF \l__irspec_lay_tl { grid } { all } { edge~bottom } } { edge~bottom },
               y~descriptions~at=all},
+            scale~only~axis,
             width=\dim_use:N \l__irspec_lay_w_dim,
             height=\dim_use:N \l__irspec_lay_h_dim
           }
@@ -1743,11 +1779,13 @@
   \irspec@irstack@budget=\topfraction\textheight
   \dimen@=\dimexpr\textheight-\textfraction\textheight\relax
   \ifdim\dimen@<\irspec@irstack@budget \irspec@irstack@budget=\dimen@ \fi
-  \irspec@layout@auto
+  \irspec@layout@auto{#1}
   \def\labpanel##1##2##3{\irspec@panelsplit{##2}{\irspec@stackpanel{#1}{##1}{##3}}}%
   \let\irpanel\labpanel\let\chrompanel\labpanel
   \begin{tikzpicture}
-    \expandafter\irspec@stack@groupplot\expandafter{\irspec@irstack@auto}{#2}{#1}
+    \expandafter\expandafter\expandafter\irspec@stack@groupplot
+      \expandafter\expandafter\expandafter{\expandafter\irspec@irstack@auto\expandafter}%
+      \expandafter{\irspec@irstack@late}{#2}{#1}
     #3
     \end{groupplot}
   \end{tikzpicture}%
@@ -1769,14 +1807,17 @@
     table[irspec kind #1 table,col sep=comma] {#2};
   \irspec@tracemin{#1}{#2}
   \csname irspec@kind@#1@peaks\endcsname{#3}}
-\newcommand{\irspec@stack@groupplot}[3]{%
+% #1 the layout keys (before the kind's), #2 keys that must come after the kind's own (a narrow
+% panel's tick list and fonts; empty for a stack), #3 the call's keys, #4 the kind
+\newcommand{\irspec@stack@groupplot}[4]{%
     \begin{groupplot}[
       width=14.5cm,
       #1,
-      irspec kind #3,
-      irspec kind #3 stack,
+      irspec kind #4,
+      irspec kind #4 stack,
+      #2
       every axis plot/.append style={line width=0.5pt},
-      #2,
+      #3,
     ]}
 % Overlay draws all panels on one axis. It takes the same panels as a stack
 % and can be selected by the third optional argument or \irspectrumoverlay.
@@ -2284,6 +2325,7 @@
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelsep_tl { \exp_not:V \l__irspec_plot_panelsep_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelratio_tl { \exp_not:V \l__irspec_plot_panelratio_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_stackh_tl { \exp_not:V \l__irspec_plot_stackh_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_narrow_tl { \exp_not:V \l__irspec_plot_narrow_tl }
       % v0.7.9: whether the call gave `overlay colors' (a lone overlay trace is red without it)
       \bool_if:NTF \l__irspec_plot_ovuser_bool
         { \exp_not:N \bool_set_true:N \exp_not:N \l__irspec_plot_ovuser_bool }

@@ -137,6 +137,61 @@ class Layout(unittest.TestCase):
             self.assertTrue(images[0])
             self.assertEqual(images[0], images[1])
 
+    def beamer(self, call, ratio):
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = irtex.build(self, r'\begin{frame}' + call + r'\end{frame}', tmp,
+                              documentclass=r'\documentclass[aspectratio=%s]{beamer}' % ratio)
+            import pdfplumber
+            with pdfplumber.open(pdf) as doc:
+                page = doc.pages[0]
+                words = page.extract_words()
+                scale = 28.3465
+                found = irtex.traces(pdf)[0]
+                frames = [r for r in page.rects if r['x1'] - r['x0'] > 2 * scale]
+        return found, words, frames, scale
+
+    def test_a_slide_gets_readable_panels_side_by_side(self):
+        # beamer 4:3 has a line of 10.8 cm over a text height of 9.5 cm: a ratio of 1.14, so
+        # auto goes side by side; the panels are then wider and taller than a stack's 1.2 cm
+        compare = (r'\irspectrumcompare[][none]{trace.csv}{trace.csv}{ylabel={A}}{ylabel={B}}'
+                   r'{1700/0.5}{1100/0.3}{Cap}')
+        for ratio in ('43', '169'):
+            with self.subTest(aspectratio=ratio):
+                found, words, frames, cm = self.beamer(compare, ratio)
+                self.assertEqual(len(found), 2)
+                a, b = sorted(found, key=lambda t: t[3])
+                self.assertLess(abs(a[1] - b[1]), 2, 'same top: side by side')
+                for _, top, bottom, x0, x1 in found:
+                    self.assertGreater(bottom - top, 1.8 * cm, 'taller than a stacked 1.2 cm panel')
+                    self.assertGreater(x1 - x0, 3 * cm)
+                # no two tick labels of the bottom axis overlap
+                low = max(w['bottom'] for w in words if w['text'] in ('4,000', '1,000'))
+                row = sorted((w for w in words if abs(w['bottom'] - low) < 3
+                              and w['text'][0].isdigit() and ',' in w['text']),
+                             key=lambda w: w['x0'])
+                self.assertGreaterEqual(len(row), 4)
+                for left, right in zip(row, row[1:]):
+                    self.assertGreaterEqual(right['x0'], left['x1'] - 0.01, (left['text'], right['text']))
+
+    def test_the_setup_sets_the_default_layout_and_a_call_wins(self):
+        setup = {'setup': r'\irspecsetup{furniture=false,captions=bare,captionskip=4pt,layout=side}'}
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = irtex.build(self, stack(2), tmp, preamble=PORTRAIT, **setup)
+            self.assertEqual(len({round(t[1]) // 5 for t in irtex.traces(pdf)[0]}), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = irtex.build(self, stack(2, 'layout=stack'), tmp, preamble=PORTRAIT, **setup)
+            self.assertEqual(len({round(t[3]) // 5 for t in irtex.traces(pdf)[0]}), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            setup = {'setup': r'\irspecsetup{furniture=false,captions=bare,side ratio=3}'}
+            pdf = irtex.build(self, stack(2), tmp, preamble=LANDSCAPE, **setup)
+            self.assertEqual(len({round(t[3]) // 5 for t in irtex.traces(pdf)[0]}), 1)
+
+    def test_other_kinds_follow_auto_too(self):
+        # \chromatogramstack goes through the same code: a wide page puts its panels in a row
+        call = (r'\chromatogramstack{\chrompanel{trace.csv}{}{}\chrompanel{trace.csv}{}{}}{Cap}')
+        self.assertEqual(self.kind(call, LANDSCAPE), 'side')
+        self.assertEqual(self.kind(call, PORTRAIT), 'stack')
+
 
 if __name__ == '__main__':
     unittest.main()
