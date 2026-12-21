@@ -2,6 +2,20 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.17 (2026-12-21)
+
+Pre-edit state: commit `aec5095`.
+
+- Fix: `svg-text` made no editable text on the mutool of Ubuntu 24.04 (1.23.10): `irspec export`
+  found no file, and once the file was found it held the labels as outlines. `mutool draw` takes
+  `-O text=text` only in MuPDF's development branch (its source writes outlines in every release
+  to 1.27.0, and `-O` there means spot rendering), and 1.23 names its output `name1.svg` when the
+  `-o` name has no `%d`. The call is now `mutool convert -F svg -O text=text`, which reads the
+  option in 1.23.10, with the page's file made under `%d` in a scratch folder and moved to its
+  name.
+- Checked on Ubuntu 24.04 (mutool 1.23.10): `tests/test_export.py` `test_svg_text_keeps_text`
+  fails before and passes after. Not checked with another mutool, nor on macOS.
+
 ## 0.7.16 (2026-12-21)
 
 Pre-edit state: commit `26d9428`.

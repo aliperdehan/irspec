@@ -8,7 +8,7 @@ from it, one file per page, named after the spectrum:
   tiff      pdftoppm -tiff  at --dpi, LZW compressed            [poppler]
   svg       pdftocairo -svg: looks exactly like the PDF anywhere, but the
             text is drawn as outlines, so it cannot be edited as text  [poppler]
-  svg-text  mutool draw -F svg -O text=text: the labels stay real <text>
+  svg-text  mutool convert -F svg -O text=text: the labels stay real <text>
             (editable in Inkscape/Illustrator) with the fonts' names
             ("STIX Two Text"), which must be installed where the file is
             opened; TeX's word spaces are gaps between glyph positions, not
@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 FORMATS = ("png", "tiff", "svg", "svg-text")
 EXT = {"png": ".png", "tiff": ".tiff", "svg": ".svg", "svg-text": ".svg"}
@@ -108,7 +109,17 @@ def export_pdf(pdf, formats, outdir, names=None, dpi=300, sources=None):
             elif fmt == "svg":
                 _run([exe, "-svg", "-f", str(page), "-l", str(page), pdf, dest])
             else:
-                _run([exe, "draw", "-F", "svg", "-O", "text=text", "-o", dest, pdf, str(page)])
+                # `mutool convert` reads -O text=text; `mutool draw` has taken it only in the
+                # development branch (every release to 1.27.0 writes outlines). Where it puts
+                # the file depends on the version (`name.svg`, or `name1.svg` for a name with no
+                # %d, as in 1.23): ask for %d in a scratch folder and move the one file made
+                with tempfile.TemporaryDirectory() as scratch:
+                    _run([exe, "convert", "-F", "svg", "-O", "text=text",
+                          "-o", os.path.join(scratch, "page%d.svg"), pdf, str(page)])
+                    made = os.listdir(scratch)  # numbered from 1 by the pages asked for
+                    if len(made) != 1:
+                        raise ExportError(f"mutool wrote {len(made)} files for page {page}, not one")
+                    shutil.move(os.path.join(scratch, made[0]), dest)
             written.append(dest)
     return written
 

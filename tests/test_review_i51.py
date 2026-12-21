@@ -10,6 +10,12 @@ from irspec import export, mpl
 from irspec.figure import Figure
 
 
+def fake_mutool(cmd):
+    """Stand in for the tools: mutool writes the file named by -o, its %d the first page."""
+    if "convert" in cmd:
+        Path(cmd[cmd.index("-o") + 1].replace("%d", "1")).write_text("<svg/>")
+
+
 class ExportNames(unittest.TestCase):
     def test_stems_preserve_noncollisions_and_ignore_order(self):
         figs = [Figure(p, p) for p in ("A.csv", "A_plain.csv", "A-2.csv")]
@@ -24,7 +30,7 @@ class ExportNames(unittest.TestCase):
 
     def test_final_format_matrix_is_unique_before_pdf_writes(self):
         with tempfile.TemporaryDirectory() as d, patch("irspec.export.page_count", return_value=2), patch(
-                "irspec.export._need", return_value="tool"), patch("irspec.export._run") as run, contextlib.redirect_stderr(io.StringIO()):
+                "irspec.export._need", return_value="tool"), patch("irspec.export._run", side_effect=fake_mutool) as run, contextlib.redirect_stderr(io.StringIO()):
             paths = export.export_pdf("a.pdf", ["svg", "svg-text"], d, ["A", "A_text"])
             self.assertEqual(len(set(paths)), 4)
             self.assertEqual(run.call_count, 4)
