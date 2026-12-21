@@ -2,6 +2,25 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.16 (2026-12-21)
+
+Pre-edit state: commit `26d9428`.
+
+- Fix: `\irspectrumpage`, `\labstackpage` and `\chromatogrampage` shipped no page of their own
+  on the 2023-11-01 LaTeX kernel (TeX Live 2023, Ubuntu 24.04), which `\NeedsTeXFormat`
+  (2022/06/01) allows. The stacked pages hang on the kernel's `build/page/before` and
+  `build/page/after` hooks, and that kernel has neither: `\AddToHook` on a hook nothing uses
+  never runs, so the panels vanished without an error (one page out where three were
+  expected). The style now defines the pair and calls it first and last in `\@outputpage`,
+  where a kernel that has the hooks does, only when `\IfHookExistsTF` says they are missing;
+  on a newer kernel nothing changes (the branch is not taken, so TeX Live 2026 does not
+  exercise it).
+- Checked on Ubuntu 24.04 (LuaHBTeX 1.17.0, kernel 2023-11-01): `tests/test_tex_style.py`
+  `test_standalone_plot_kinds` (`stackpage`) fails before and passes after (16 of 16 pass);
+  nulabreport's `test_saved_page_bare_captions` (three pages expected, one came out) fails
+  before and passes after. Found by running nulabreport's unit and smoke tests there; irspec's
+  CI installs no TeX, so these tests had only run on a current TeX Live.
+
 ## 0.7.15a (2026-12-14)
 
 Pre-edit state: commit `d39e525`.

@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/14 v0.7.15 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/21 v0.7.16 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -2260,6 +2260,13 @@
   \global\let\irspec@barefootertext\irspec@pg@holdbare
   \global\irspec@pg@busyfalse
   \global\setbox\@outputbox\box\irspec@pg@hold}
+% The build/page hooks are the kernel's since 2024; the 2023-11-01 kernel (TeX Live 2023, Ubuntu 24.04) has neither, and an
+% \AddToHook on a hook nobody uses never runs: no stacked page was shipped (0.7.16). Where they are missing, define the pair and
+% call it where the newer kernel does, first and last in \@outputpage.
+\IfHookExistsTF{build/page/before}{}{%
+  \NewMirroredHookPair{build/page/before}{build/page/after}%
+  \let\irspec@outputpage@kernel\@outputpage
+  \def\@outputpage{\UseHook{build/page/before}\irspec@outputpage@kernel\UseHook{build/page/after}}}
 \AddToHook{build/page/before}[irspec/stackpage]{%
   \ifirspec@pg@busy\else
     \ifvoid\irspec@pg@ins\else
