@@ -2,6 +2,16 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## 0.7.18 (2026-12-23)
+
+Pre-edit state: commit `6178e76`.
+
+- Fix: with the plot cache on, a call carrying a bare `%` or `#` was not left out of it. The
+  marker it is compared with was made by `\newcommand`, so it was `\long` and never `\ifx`-equal
+  to the key: such a call went into the cache under the key `skip`, which every other such call
+  would then share. Found by reading the code while tracing a nulabreport failure; no report
+  is known to have hit it.
+
 ## 0.7.17 (2026-12-21)
 
 Pre-edit state: commit `aec5095`.

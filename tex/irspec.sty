@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/21 v0.7.17 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/23 v0.7.18 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -2385,7 +2385,8 @@
           \detokenize{#3}\irspec@pc@sep\detokenize\expandafter{\irspec@pc@ctx}}%
       }%
     \fi}
-  \newcommand{\Lab@pc@skip}{skip}
+  % \def, not \newcommand: \ifx tells a \long macro from the key's \edef (v0.7.18)
+  \def\Lab@pc@skip{skip}
   \let\irspec@plotbody@raw\irspec@plotbody
   \renewcommand{\irspec@plotbody}[4]{\Lab@cached\irspec@plotbody\irspec@plotbody@raw{{#1}{#2}{#3}{#4}}}
   \let\irspec@stackbody@raw\irspec@stackbody
