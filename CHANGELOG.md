@@ -2,6 +2,16 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.7.18b — 2026-12-24
+
+Pre-edit state: commit `d0a53048`. `tests/test_docs.py` keeps `TODO.md` and `docs/design/`
+in step, which replaced `docs/roadmap.md`: every line of the list ends with the heading of
+its design, every named heading exists, and every design that says "Not built", "Not
+fixed", "Not decided", "Not verified" or "Idea" has a line. Seen to fail on a renamed
+heading, a deleted line and a line without a design. Two test comments no longer name the
+old file; five comments in `kinds.py` and `uvvis.py` still do and change with the next
+code. Nothing that ships changed.
+
 ## v0.7.18a — 2026-12-23
 
 Pre-edit state: commit `21873ab7`. Versions are written with a `v` and a dash before the

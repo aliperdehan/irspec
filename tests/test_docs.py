@@ -60,5 +60,46 @@ class Docs(unittest.TestCase):
                         f"CHANGELOG has no entry for {__version__}")
 
 
+class OpenWork(unittest.TestCase):
+    """TODO.md and docs/design/ name each other: a line ends with its design, an open design has a line."""
+
+    POINTER = re.compile(r"\[([\w.-]+\.md): ([^\]]*)\]$")
+    OPEN = re.compile(r"(Not (built|fixed|verified|decided)|Partly built|Idea)\b")
+
+    @classmethod
+    def setUpClass(cls):
+        lines = (ROOT / "TODO.md").read_text(encoding="utf-8").splitlines()
+        cls.items = [line for line in lines if line.startswith("- [ ] ")]
+        cls.designs = {}   # file name -> [[heading, the first line under it]]
+        for path in sorted((ROOT / "docs" / "design").glob("*.md")):
+            found = cls.designs[path.name] = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                heading = re.match(r"#{2,4} (.*)", line)
+                if heading:
+                    found.append([heading.group(1).strip(), ""])
+                elif found and line.strip() and not found[-1][1]:
+                    found[-1][1] = line.strip()
+        cls.named = set()
+        for item in cls.items:
+            pointer = cls.POINTER.search(item)
+            if pointer:
+                cls.named |= {(pointer.group(1), part) for part in pointer.group(2).split("; ")}
+
+    def test_every_item_ends_with_its_design(self):
+        self.assertTrue(self.items)
+        self.assertEqual([item for item in self.items if not self.POINTER.search(item)], [])
+
+    def test_every_named_heading_exists(self):
+        lost = [f"{name}: {part}" for name, part in sorted(self.named)
+                if not any(heading.startswith(part) for heading, _ in self.designs.get(name, []))]
+        self.assertEqual(lost, [], "TODO.md names headings that docs/design/ does not have")
+
+    def test_every_open_design_has_an_item(self):
+        orphans = [f"{name}: {heading}" for name, found in self.designs.items() for heading, text in found
+                   if self.OPEN.match(text)
+                   and not any(name == file and heading.startswith(part) for file, part in self.named)]
+        self.assertEqual(orphans, [], "open designs that no line of TODO.md names")
+
+
 if __name__ == "__main__":
     unittest.main()

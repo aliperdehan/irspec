@@ -1,7 +1,7 @@
 """The UV-Vis kind in a session (kinds.UVVIS, uvvis.py), on the author's own scan
 (tests/data/uvvis.vspd). The oracles: the peak list a figure gets is what `irspec vspd peaks`
 (nulabreport's vspd_tool.py, unchanged) prints for the same window; the TeX figure is one page and
-its frame is the one layout.py predicts from the measurements (docs/roadmap.md, item 6).
+its frame is the one layout.py predicts from the measurements (layout.py says how).
 """
 import contextlib
 import io

@@ -190,7 +190,7 @@ class Dispatch(unittest.TestCase):
             self.assertEqual([g.kind for g in figs], ["fake"])
             written = json.loads((f / "figures.json").read_text(encoding="utf-8"))
             self.assertEqual((written[0]["kind"], written[0]["xmin"]), ("fake", 300))
-            md = next(f.glob("*.md"))   # named ir_<dd-mm> for every kind so far (roadmap item 6)
+            md = next(f.glob("*.md"))   # named ir_<dd-mm> for every kind so far
             self.assertIn("\\fakespectrum\n", md.read_text(encoding="utf-8"))
             code, out, err = run("session", f, "--build", "none", "--json")   # the folder's kind
             self.assertEqual(code, 0, err)
