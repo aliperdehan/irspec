@@ -14,9 +14,9 @@ Two numbers version it:
 
 ## Conventions
 
-- **`kind` is the plot kind**: `"ir"` (a spectrum of wavenumber against %T or absorbance) or
-  `"uvvis"` (absorbance against wavelength, `uv/`), or `"gc"` (signal against time, `gc/`). Roadmap item 6 adds others (chromatograms,
-  ...). Every `--json` object says it
+- **`kind` is the plot kind**: `"ir"` (a spectrum of wavenumber against %T or absorbance),
+  `"uvvis"` (absorbance against wavelength, `uv/`) or `"gc"` (signal against time, `gc/`). More are
+  planned ([plot-kinds.md](design/plot-kinds.md)). Every `--json` object says it
   (`kind` on the object, and on each spectrum inside it), so a reader never has to assume. In a
   trace entry (`manifest.json` or `figures.json`) `kind` is optional and **absent means
   `"ir"`**; irspec writes it there only for a kind other than `ir` (`src/irspec/kinds.py`; a

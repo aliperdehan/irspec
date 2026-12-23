@@ -3,8 +3,8 @@
 irspec turns IR spectra (OMNIC `.SPA`, NIST WebBook `.jdx`, SDBS/book pictures) into tidy CSVs,
 peak lists and report-ready figures (PDF, PNG, TIFF, SVG). Public: github.com/aliperdehan/irspec,
 PyPI `irspec`. The README is the user documentation; this file is how to work on it.
-It began as eight scripts of the `nulabreport` package (`~/dev/tex/nulabreport/tools/`),
-which now forward to it. Read `PROVENANCE.md` for where the code came from.
+It began as eight scripts of the `nulabreport` package, which now loads `irspec.sty` from here and has no tools of
+its own. Read `PROVENANCE.md` for where the code came from.
 
 ## Rules that came from the author
 
@@ -40,8 +40,7 @@ which now forward to it. Read `PROVENANCE.md` for where the code came from.
 
 ```
 src/irspec/   cli.py (the `irspec` command), session.py (the one command most people use),
-              ir_organize.py (filing + manifest + markdown; kept as a module because nulabreport's
-              tools/ir_organize.py forwards to it; session reuses its functions),
+              ir_organize.py (filing + manifest + markdown; session reuses its functions),
               spa_tool, spa_peaks, jdx_tool, ir_digitize, ir_corr, absorbance_to_transmittance,
               absorptivity_to_absorbance (the original eight, long docstrings = their manuals),
               figure.py (Figure, figures.json, SPEC_VERSION), texout.py (markdown + plain TeX),
@@ -107,8 +106,8 @@ version is in the changelog) in one commit on `main`; tests green; then
 `.github/workflows/publish.yml` (tag must equal `__version__`; tests; build; upload by PyPI
 trusted publishing: the pending/registered publisher is this repo, `publish.yml`, environment
 `pypi`: do not rename either). **Never move or re-push a published tag**; a PyPI file cannot be
-replaced, fix forward with the next patch. nulabreport pins no version: its `tools/` forward
-to whatever irspec is installed or on `PYTHONPATH`.
+replaced, fix forward with the next patch. nulabreport needs an `irspec.sty` of 2026-12-04 or later and pins
+no version.
 
 **One version per landed slice** (the author's choice, 2026-11-11, pdfmd's convention): a slice
 that is committed gets its own patch bump (`0.2.N`) and its own `## v0.2.N — date` changelog
@@ -132,18 +131,18 @@ CI (`test.yml`): Linux and macOS, Python 3.9 and 3.13; tests that need lualatex,
 MuPDF skip themselves, so a green CI does not cover the TeX/R paths: run the suite locally with the
 tools installed before releasing.
 
-## Where the plans are
+## Where the open work and the design are
 
-`docs/roadmap.md`: decided-but-unbuilt work (terminal preview, a Lua reader so `\irspectrum` takes
-`.SPA`/`.jdx`, optional processing, a Mac app) with the order, the rules, and what to check first.
-Read it before starting any of those; update it in the same commit as the code.
+`TODO.md`: open work only, one line per item, each ending with its design. The commit that does the work deletes the line.
+`docs/design/`: what holds and why, and the design of what is open: `commands.md` (with the principles for every command),
+`tex-package.md`, `plot-kinds.md`, `gui.md`, `collection.md`. Read the file before working in its area and change it in the
+same commit as the code. An open design is a heading whose text starts "Not built", "Not fixed", "Not decided", "Not
+verified" or "Idea"; `tests/test_docs.py` fails when no TODO line names it, or a line names a heading that is not there.
+Finished work is told in `CHANGELOG.md`, not there.
 `docs/schema.md`: every key of `manifest.json`, `figures.json` and the `--json` output (`tests/test_json.py`
 fails when a key irspec prints is not in it: add the key there in the same commit).
-`docs/cloud-tasks.md`: how a slice was handed to a cloud session, the prompt template, and the
-ready prompt for the next slice (peak editing).
 
 ## Where the history is
 
 `CHANGELOG.md` (user-facing), `PROVENANCE.md` (the oracle), git tags `legacy-oracle` (last commit
-with `legacy/`) and `v0.1.0`. nulabreport's own notes about the move: its `tools/CLAUDE.md`
-("The IR tools now live in irspec").
+with `legacy/`) and `v0.1.0`.

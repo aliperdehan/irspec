@@ -829,12 +829,12 @@ Anything that depends on irspec before 1.0 should pin the minor version
 - [**Optional IR processing**](docs/process.md) is available in the 0.7 series.
   `irspec process` supports despiking, baseline correction and smoothing. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
-- perhaps a small **Mac app** over the same commands, built from this repository (`app/`).
+- a **GUI** over the same commands: a page in the browser, with a small native window around it.
 
-The reasons and the design are in [`docs/roadmap.md`](docs/roadmap.md).
+What is open is listed in [`TODO.md`](TODO.md); the reasons and the design are in [`docs/design/`](docs/design/).
 
 UV-Vis and GC session figures and calibration snippets are in. Coming, one kind at a time
-([`docs/roadmap.md`](docs/roadmap.md), item 6): MS and NMR spectra digitized from pictures, TLC plates. Out of scope:
+([`docs/design/plot-kinds.md`](docs/design/plot-kinds.md)): MS and NMR spectra digitized from pictures, TLC plates. Out of scope:
 identifying compounds, and anything that extracts figures from copyrighted books.
 
 ## Development
