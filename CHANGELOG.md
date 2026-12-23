@@ -2,7 +2,15 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
-## 0.7.18 (2026-12-23)
+## v0.7.18a — 2026-12-23
+
+Pre-edit state: commit `21873ab7`. Versions are written with a `v` and a dash before the
+date in every changelog heading, as in the author's other repositories; the 91 older
+headings follow, and only those lines changed. `tests/test_docs.py` looks for the new
+form. CLAUDE.md says that the subject of a commit with a version starts with it
+(`v0.7.18a: ...`). Nothing that ships changed.
+
+## v0.7.18 — 2026-12-23
 
 Pre-edit state: commit `6178e76`.
 
@@ -12,7 +20,7 @@ Pre-edit state: commit `6178e76`.
   would then share. Found by reading the code while tracing a nulabreport failure; no report
   is known to have hit it.
 
-## 0.7.17 (2026-12-21)
+## v0.7.17 — 2026-12-21
 
 Pre-edit state: commit `aec5095`.
 
@@ -26,7 +34,7 @@ Pre-edit state: commit `aec5095`.
 - Checked on Ubuntu 24.04 (mutool 1.23.10): `tests/test_export.py` `test_svg_text_keeps_text`
   fails before and passes after. Not checked with another mutool, nor on macOS.
 
-## 0.7.16 (2026-12-21)
+## v0.7.16 — 2026-12-21
 
 Pre-edit state: commit `26d9428`.
 
@@ -45,7 +53,7 @@ Pre-edit state: commit `26d9428`.
   before and passes after. Found by running nulabreport's unit and smoke tests there; irspec's
   CI installs no TeX, so these tests had only run on a current TeX Live.
 
-## 0.7.15a (2026-12-14)
+## v0.7.15a — 2026-12-14
 
 Pre-edit state: commit `d39e525`.
 
@@ -53,7 +61,7 @@ Pre-edit state: commit `d39e525`.
   (`tests/test_processing.py`; the mutant `>=` fails it). The 0.7.15 mutation check covered the
   vanished-band step only; the boundary was not tested before this entry.
 
-## 0.7.15 (2026-12-14)
+## v0.7.15 — 2026-12-14
 
 Pre-edit state: commit `f4d437c`.
 
@@ -75,7 +83,7 @@ Pre-edit state: commit `f4d437c`.
   changes, a vanished band counts, a new minimum alone does not, bad values are refused.
   Mutation-checked by dropping the vanished-band step. Not verified: other real spectra.
 
-## 0.7.14a (2026-12-14)
+## v0.7.14a — 2026-12-14
 
 Pre-edit state: commit `d23c0f1`.
 
@@ -87,13 +95,13 @@ Pre-edit state: commit `d23c0f1`.
   now copies the style under the name `irspec.sty`, so a mutation check with another style file
   really loads it.
 
-## 0.7.14 (2026-12-14)
+## v0.7.14 — 2026-12-14
 
 - The copy of `irspec.sty` shipped in the wheel was one line behind the source in 0.7.13: it
   lacked a `%` after `\irspec@layout@auto{#1}`, whose end-of-line space moved a page stack
   (`\irspectrumpage`) 1.6 pt to the right. Both copies are the same again.
 
-## 0.7.13 (2026-12-14)
+## v0.7.13 — 2026-12-14
 
 - Make the side and grid layouts of 0.7.12 readable on a 4:3 slide: the panel size is now
   that of the plot rectangle (`scale only axis`), the height no longer depends on the float
@@ -105,7 +113,7 @@ Pre-edit state: commit `d23c0f1`.
 - The lower padding of 0.7.11 sits at the x of the first label, so it also works when
   `xmin` and `xmax` zoom to a window that does not hold the lowest sample.
 
-## 0.7.12 (2026-12-14)
+## v0.7.12 — 2026-12-14
 
 - New `layout` key for `\irspectrumstack`, `\irspectrumcompare` and `\labstack`:
   `auto` (the default), `stack`, `side` or `grid`. On a tall frame (a report page)
@@ -117,21 +125,21 @@ Pre-edit state: commit `d23c0f1`.
   Overlays and page stacks ignore it. A comparison's own 6.2 cm panel height is now
   the key `stack height`, used only when the panels stack.
 
-## 0.7.11 (2026-12-14)
+## v0.7.11 — 2026-12-14
 
 - Fix a regression of 0.7.5: an absorbance panel with labels and no `ymin` lost its
   lower padding, so the trace sat on the bottom of the frame. A gap of a tenth of the
   data's range is kept below the lowest point (`up pad`, default 0.1; 0 turns it off).
   An explicit `ymin` or `enlarge y limits` still wins.
 
-## 0.7.10 (2026-12-14)
+## v0.7.10 — 2026-12-14
 
 - The pdfmd picture-cache key now includes the version string of the irspec
   style, so a new `irspec.sty` does not reuse figures drawn by an older one (a
   cached absorbance figure kept its old labels after the 0.7.5 fix). Existing
   cached figures are drawn again once.
 
-## 0.7.9 (2026-12-14)
+## v0.7.9 — 2026-12-14
 
 - A one-panel `\irspectrumoverlay` now draws its trace and labels in the call's
   `trace color`, else irspec red, like `\irspectrum`; it was black. The black and red
@@ -139,7 +147,7 @@ Pre-edit state: commit `d23c0f1`.
   applies from the first panel as before. The pdfmd picture-cache state records
   whether the call gave that list.
 
-## 0.7.8 (2026-12-14)
+## v0.7.8 — 2026-12-14
 
 - Correct `IR_WORSE_OVERSHOOT` (0.7.6) for absorbance files. It compared the
   highest absorbance, so a flat baseline at -0.05 moved to 0 warned although that is
@@ -148,13 +156,13 @@ Pre-edit state: commit `d23c0f1`.
   `corrected_max` are the highest %T for either axis (an absorbance file's lowest
   absorbance); the 0.7.6 record gave absorbance values for such files.
 
-## 0.7.7 (2026-12-14)
+## v0.7.7 — 2026-12-14
 
 - `irspec process --anchors 650` on a CSV that starts at 650.858 now says where
   the spectrum runs and which anchors are outside it, instead of only that the
   anchors must lie in the sampled range. The documentation example uses 660.
 
-## 0.7.6 (2026-12-14)
+## v0.7.6 — 2026-12-14
 
 - `irspec process` warns `IR_WORSE_OVERSHOOT` when the corrected maximum is higher
   than the raw one in the input's units (for %T spectra only when it also ends
@@ -162,7 +170,7 @@ Pre-edit state: commit `d23c0f1`.
   137.1 to 200.2 %T and `IR_NEW_MINIMA` alone did not say so. The message and
   the record (`raw_max`, `corrected_max`) carry both numbers.
 
-## 0.7.5 (2026-12-14)
+## v0.7.5 — 2026-12-14
 
 - Fix the peak labels of an absorbance spectrum in the TeX style. `\irspectrum`,
   `\irspectrumoverlay` and the stacks drew them for %T: a leader as tall as the
@@ -175,49 +183,49 @@ Pre-edit state: commit `d23c0f1`.
   `5 . 10^-2` with a scale factor; `scaled y ticks=base 10:n` still wins.
 - %T figures and the other kinds are unchanged.
 
-## 0.7.4 (2026-12-14)
+## v0.7.4 — 2026-12-14
 
 - Fix false warnings about new minima when two nearby IR bands shift together.
   If a band splits, the depth comparison now favours the closest match.
 
-## 0.7.3 (2026-12-14)
+## v0.7.3 — 2026-12-14
 
 - Use `irspec process --plot` to inspect the fitted baseline against the
   original trace and see the result in %T. The SVG caption lists the
   corrections and their settings.
 - Keep unflagged %T values exact when despiking alone.
 
-## 0.7.2 (2026-12-14)
+## v0.7.2 — 2026-12-14
 
 - `irspec process --despike` replaces isolated spikes and reports the count.
   `--smooth N` applies a cubic Savitzky-Golay filter. Both work in absorbance.
 
-## 0.7.1 (2026-12-14)
+## v0.7.1 — 2026-12-14
 
 - Add `irspec process` for plain CSV and SPA files. Request a baseline
   explicitly. Each new CSV has a JSON record of the input hash, settings,
   measurements and warnings about bands in flat windows or new minima.
 
-## 0.7.0 (2026-12-14)
+## v0.7.0 — 2026-12-14
 
 - Estimate and preview an IR baseline in absorbance with PCHIP anchors,
   asymmetric least squares or a constant offset from flat windows. The
   Python functions keep fitting and subtraction separate.
 
-## 0.6.8 (2026-12-13)
+## v0.6.8 — 2026-12-13
 
 - Matplotlib now makes room below deep IR peaks when a short panel would
   cut off the wavenumber. Labels at the sides face into the plot.
 - The TeX style's version (`tex/irspec.sty` and its wheel copy) is back in step with
   the package (0.6.8); the 0.6.7 and 0.6.8 bumps had left it at 0.6.6.
 
-## 0.6.7 (2026-12-13)
+## v0.6.7 — 2026-12-13
 
 - On Windows, use forward slashes for CSV paths in generated Markdown, TeX,
   figure lists and GC integration reports. TeX can now read the paths without
   treating directory separators as commands.
 
-## 0.6.6 (2026-12-09)
+## v0.6.6 — 2026-12-09
 
 - License by component (the author): `irspec.sty` (and its identical copy in the wheel),
   with the CTAN bundle's manual and readme, now under the LaTeX Project Public License
@@ -227,74 +235,74 @@ Pre-edit state: commit `d23c0f1`.
   `MIT AND LPPL-1.3c`. The CTAN bundle now ships the LPPL text instead of the MIT one.
   Earlier releases stay MIT for whoever has them. No change to what the package does.
 
-## 0.6.5 (2026-12-06)
+## v0.6.5 — 2026-12-06
 
 - Document standalone and session calibration workflows, with command-line
   examples and a worked LaTeX example in the manual.
 
-## 0.6.4 (2026-12-06)
+## v0.6.4 — 2026-12-06
 
 - Export Shimadzu quantitation runs in `irspec session`. Keep calibration settings
   in the manifest and write a TeX snippet for each run.
 
-## 0.6.3 (2026-12-05)
+## v0.6.3 — 2026-12-05
 
 - Draw calibration figures with `\irspeccalibration`. Plot the standards, a
   supplied line or polynomial, an equation and optional replicate bars and
   unknown-sample guides.
 
-## 0.6.2 (2026-12-05)
+## v0.6.2 — 2026-12-05
 
 - Add `irspec calibrate` to evaluate the instrument's calibration or fit a new
   model to the standards, calculate unknown concentrations and print a TeX call.
 
-## 0.6.1 (2026-12-04)
+## v0.6.1 — 2026-12-04
 
 - Move Palleros figure extraction into irspec as `irspec palleros`, with `page`, `auto`,
   `crop` and `build` for the user's own copy of the book PDF.
 
-## 0.6.0 (2026-12-04)
+## v0.6.0 — 2026-12-04
 
 - Rename private TeX internals to use the irspec namespace. Public commands, keys
   and the nulabreport integration retain their names and render as before.
 - Add a CTAN bundle builder with the style, a short LaTeX manual and its PDF,
   installation notes and the MIT licence.
 
-## 0.5.0 (2026-12-04)
+## v0.5.0 — 2026-12-04
 
 - One version for everything: the Python package and `irspec.sty` (both copies) now
   carry the same number, 0.5.0, and a test fails when they differ. The style file had
   its own number (v0.4.0, then v0.4.1 with the caption keys); from here every release
   bumps both together. No behaviour change.
 
-## 0.4.13 (2026-12-04)
+## v0.4.13 — 2026-12-04
 
 - Document report, plain and custom caption looks with standalone LaTeX
   examples. Advance the bundled `irspec.sty` to v0.4.1.
 
-## 0.4.12 (2026-12-04)
+## v0.4.12 — 2026-12-04
 
 - Add report and plain presets for numbered TeX captions, with separate
   controls for size, shape, label separator and justification. Accept irspec
   setup keys as LaTeX package options.
 
-## 0.4.11 (2026-12-04)
+## v0.4.11 — 2026-12-04
 
 - Set the upper and lower skips of numbered TeX captions separately. Options
   passed through `caption style` take precedence over the caption skips.
 
-## 0.4.10 (2026-11-26)
+## v0.4.10 — 2026-11-26
 
 - Remove the extra centered-list padding around `[none]` plots with
   numbered captions.
 
-## 0.4.9 (2026-11-26)
+## v0.4.9 — 2026-11-26
 
 - Default numbered plot captions to centered footnote-size italics with a
   period after the figure number. Set their caption options with `caption style`
   and the space above and below with `captionskip` in `\irspecsetup`.
 
-## 0.4.8 (2026-11-26)
+## v0.4.8 — 2026-11-26
 
 - Remove the retired TeX fallback from the source tree and wheel. The
   standalone `irspec.sty` has built the generated figures since 0.4.2.
@@ -302,52 +310,52 @@ Pre-edit state: commit `d23c0f1`.
   test replaces their checks for the retired file and verifies that only the
   standalone style ships.
 
-## 0.4.7 (2026-11-26)
+## v0.4.7 — 2026-11-26
 
 - Explain that `\irspecbeforefloat` runs for `[H]` plots and full-width
   gels in the text flow. The page builder places `[t]` floats and determines
   their spacing.
 
-## 0.4.6 (2026-11-26)
+## v0.4.6 — 2026-11-26
 
 - Name the default TeX trace colour `irspecred` and the gold `irspecgold`.
   The legacy names `nuirred` and `nugold` remain available and respect
   any definitions already in effect.
 
-## 0.4.5 (2026-11-26)
+## v0.4.5 — 2026-11-26
 
 - Load TikZ's `positioning` library so standalone plots can use relative
   node placement in annotations.
 
-## 0.4.4 (2026-11-26)
+## v0.4.4 — 2026-11-26
 
 - Report managed TeX links that shadow a newer style and clear stale link
   records during install and unlink.
 
-## 0.4.3 (2026-11-26)
+## v0.4.3 — 2026-11-26
 
 - Preserve project-local `irspec.sty` files and symlinks during PDF builds.
   Builds copy the bundled style when the project has no local copy.
 
-## 0.4.2 (2026-11-26)
+## v0.4.2 — 2026-11-26
 
 - Generated TeX and peer-share Markdown load `irspec.sty` for standalone
   figures. PDF builds copy the bundled style beside the source, and
   `session --build auto` uses pdfmd when available.
 
-## 0.4.1 (2026-11-25)
+## v0.4.1 — 2026-11-25
 
 - Added `irspec tex link` to make `irspec.sty` available through `TEXMFHOME`.
   Use `--status` to see which copy TeX finds and `--unlink` to remove an
   irspec-managed link.
 
-## 0.4.0 (2026-11-25)
+## v0.4.0 — 2026-11-25
 
 - Added `irspec.sty` as a standalone LaTeX package for CSV plots, stacks,
   overlays, stack pages and annotated gels. The Python distribution bundles
   the same style file.
 
-## 0.3.12 (2026-11-15)
+## v0.3.12 — 2026-11-15
 
 The tests of the four tools moved in 0.3.6-0.3.9 pass with every Pillow version CI installs.
 
@@ -358,7 +366,7 @@ The tests of the four tools moved in 0.3.6-0.3.9 pass with every Pillow version 
 - `irspec tlc` no longer passes Pillow's deprecated `mode=` to `Image.fromarray` (a warning on
   Pillow 11.3 and later); its images are pixel for pixel what they were.
 
-## 0.3.11 (2026-11-15)
+## v0.3.11 — 2026-11-15
 
 `irspec plot --backend r` draws UV-Vis and GC figures too.
 
@@ -367,7 +375,7 @@ The tests of the four tools moved in 0.3.6-0.3.9 pass with every Pillow version 
   is clipped to the frame and the labels are not.
 - `irspec.R --layout` also prints each figure's x limits and x ticks. IR figures are unchanged.
 
-## 0.3.10 (2026-11-14)
+## v0.3.10 — 2026-11-14
 
 `irspec plot` draws UV-Vis and GC figures with matplotlib.
 
@@ -381,14 +389,14 @@ The tests of the four tools moved in 0.3.6-0.3.9 pass with every Pillow version 
 - IR figures are unchanged. The R backend still draws IR figures only, and matplotlib still
   refuses `fan` labels.
 
-## 0.3.9 (2026-11-14)
+## v0.3.9 — 2026-11-14
 
 Straighten and clean page photos into PNGs and size-budgeted JPEGs with `irspec scan`.
 
 - Move nulabreport's `scan_clean.py` into irspec with its existing options and output.
 - Check generated files and command output against recordings on synthetic inputs.
 
-## 0.3.8 (2026-11-14)
+## v0.3.8 — 2026-11-14
 
 Measure synthetic or photographed gels, calibrate band masses and write labelled figures
 with `irspec gel`.
@@ -396,21 +404,21 @@ with `irspec gel`.
 - Move nulabreport's `gel_tool.py` into irspec with its existing options and output.
 - Check generated files and command output against recordings on synthetic inputs.
 
-## 0.3.7 (2026-11-14)
+## v0.3.7 — 2026-11-14
 
 Turn tlc plate images or pdf pages into black-line contour pngs with `irspec tlc`.
 
 - Move nulabreport's `tlc_contour.py` into irspec with its existing options and output.
 - Check generated files and command output against recordings on synthetic inputs.
 
-## 0.3.6 (2026-11-14)
+## v0.3.6 — 2026-11-14
 
 Digitize ms and nmr spectrum pictures into csvs, peak tables and tex calls with `irspec spectrum`.
 
 - Move nulabreport's `spectrum_digitize.py` into irspec with its existing options and output.
 - Check generated files and command output against recordings on synthetic inputs.
 
-## 0.3.5 (2026-11-14)
+## v0.3.5 — 2026-11-14
 
 Edit UV-Vis picks and GC compound requests from the command line.
 
@@ -420,7 +428,7 @@ Edit UV-Vis picks and GC compound requests from the command line.
 - `clear` empties UV-Vis picks; `auto` restores stored picks. For GC, both restore
   automatic picking, leaving solvent requests intact.
 
-## 0.3.4 (2026-11-14)
+## v0.3.4 — 2026-11-14
 
 Use the same GC run for a full chromatogram and a crop in a batch.
 
@@ -428,7 +436,7 @@ Use the same GC run for a full chromatogram and a crop in a batch.
 - Refuse two crops of the same file before writing; different files with matching names
   keep distinct stems.
 
-## 0.3.3 (2026-11-14)
+## v0.3.3 — 2026-11-14
 
 The session's report is named after what the folder holds.
 
@@ -437,7 +445,7 @@ The session's report is named after what the folder holds.
   kinds; an IR folder keeps `ir_<dd-mm>`. A report written under the old name by an earlier run
   stays where it is. `--md-name` still chooses the name yourself.
 
-## 0.3.2 (2026-11-13)
+## v0.3.2 — 2026-11-13
 
 Save each GC figure's triangulation and integration tables in the session.
 
@@ -446,7 +454,7 @@ Save each GC figure's triangulation and integration tables in the session.
 - Fill the Known/Error columns from `known`, list table paths in `--json`, and
   keep `integrate/` in place when the session runs again.
 
-## 0.3.1 (2026-11-13)
+## v0.3.1 — 2026-11-13
 
 Draw GC chromatograms alongside spectra in a session.
 
@@ -456,7 +464,7 @@ Draw GC chromatograms alongside spectra in a session.
 - Preview GC runs, edit figure limits, and save named peaks and detector labels in
   `figures.json`; use the PDF for rendering GC figures.
 
-## 0.3.0 (2026-11-13)
+## v0.3.0 — 2026-11-13
 
 Read Thermo Xcalibur GC chromatograms with `irspec gc`. 0.3 opens the GC line: nothing of
 0.2 changes or breaks, and the GC slices that follow are 0.3.x.
@@ -467,7 +475,7 @@ Read Thermo Xcalibur GC chromatograms with `irspec gc`. 0.3 opens the GC line: n
 - Check all 18 recorded commands against the author's anonymised run,
   including the baseline-corrected LR4 figure with its acetone front removed.
 
-## 0.2.31 (2026-11-12)
+## v0.2.31 — 2026-11-12
 
 - Correlate only requested grid points within both spectra's measured ranges
   (I1.2). Restricted comparisons report their actual range on stderr. With
@@ -475,135 +483,135 @@ Read Thermo Xcalibur GC chromatograms with `irspec gc`. 0.3 opens the GC line: n
   measured ranges, without printing correlations. Full coverage keeps the
   existing output.
 
-## 0.2.30 (2026-11-12)
+## v0.2.30 — 2026-11-12
 
 - The bundled TeX figure macros pick up review fixes from nulabreport v1.31.30: an empty
   `overlay colors` palette is a LaTeX error that names the setting and goes on with the
   default palette (it divided by zero), the plot cache key includes the inherited font,
   and a dedicated spectrum page keeps a bare caption.
 
-## 0.2.29 (2026-11-12)
+## v0.2.29 — 2026-11-12
 
 - Preserve percent signs in CSV filenames in generated TeX (I2.5).
 
-## 0.2.28 (2026-11-12)
+## v0.2.28 — 2026-11-12
 
 - Clip preview line segments to the frame before rasterising tight crops (I4.3).
 
-## 0.2.27 (2026-11-12)
+## v0.2.27 — 2026-11-12
 
 - Report truncated VSPD headers and VQUD configuration fields as input errors (I4.4).
 
-## 0.2.26 (2026-11-12)
+## v0.2.26 — 2026-11-12
 
 - Resolve SPA batch CSV references from the Markdown location (I3.5), a deliberate
   departure from the legacy scripts recorded in the spa_batch_md oracle case.
 
-## 0.2.25 (2026-11-12)
+## v0.2.25 — 2026-11-12
 
 - Report unreadable figure descriptions and CSV files as matplotlib export errors (I5.4).
 
-## 0.2.24 (2026-11-12)
+## v0.2.24 — 2026-11-12
 
 - Preserve an explicit empty peak selection when clearing an empty automatic list (I4.5).
 
-## 0.2.23 (2026-11-12)
+## v0.2.23 — 2026-11-12
 
 - The standalone R backend qualifies colliding stems by the differing input path
   before drawing (I5.2), and preflights all requested format filenames. Its names
   agree with Python, remain stable on reordering, and leave other names intact.
 
-## 0.2.22 (2026-11-12)
+## v0.2.22 — 2026-11-12
 
 - PDF export and matplotlib allocate filenames across all figures and requested
   formats before writing (I5.1), including SVG suffix collisions. Qualifiers come
   from input paths, never processing order; non-colliding names stay unchanged.
 
-## 0.2.21 (2026-11-12)
+## v0.2.21 — 2026-11-12
 
 - Allocate session and organiser CSV names before processing any spectrum (I2.2).
   Qualify colliding names with their source path, leave other names intact, and
   report both inputs and their new names. Saved names survive reordering and
   re-runs; duplicate inputs are refused. Preview and peak editing use these names.
 
-## 0.2.20 (2026-11-12)
+## v0.2.20 — 2026-11-12
 
 - Widen equal automatic y bounds by one existing layout tick step on each
   automatic side (I5.3). The zero-span tick rule uses exponent zero and its first
   1–2–5 multiplier, hence a step of 1; the kind's measured padding then applies.
   Equal or reversed fully explicit limits still fail. No new margin constant.
 
-## 0.2.19 (2026-11-12)
+## v0.2.19 — 2026-11-12
 
 - Round automatic UV-Vis upper limits upwards on the existing layout tick step,
   derived from the trace and label range, so weak signals and labels fit (I4.2).
   Keep the existing 8% label headroom; explicit limits are unchanged.
 
-## 0.2.18 (2026-11-12)
+## v0.2.18 — 2026-11-12
 
 - Preview and session share QUANT-IR scale selection: `peak_a` takes precedence
   over `cl` when both are present (I4.1).
 
-## 0.2.17 (2026-11-12)
+## v0.2.17 — 2026-11-12
 
 - Manual `peaks` requests reuse the nearest-local-extremum picker, avoiding a
   neighbouring band's slope (I3.3). Retain its existing 15 cm⁻¹ window and
   three-sample extremum order so all manual picking follows the same rule.
 
-## 0.2.16 (2026-11-12)
+## v0.2.16 — 2026-11-12
 
 - SPA convert and batch use the detected axis for automatic band picking and label
   placement (I3.2). Existing prominence and label gaps retain their native units.
 
-## 0.2.15 (2026-11-12)
+## v0.2.15 — 2026-11-12
 
 - Convert absorbance SPA traces and peaks to %T in sessions and previews; retain
   the original absorbance in archival CSVs (I2.3).
 
-## 0.2.14 (2026-11-11)
+## v0.2.14 — 2026-11-11
 
 - Escape free-text captions and labels in one pass, including carets and tildes.
 
-## 0.2.13 (2026-11-11)
+## v0.2.13 — 2026-11-11
 
 - Resolve relative pdfmd paths before changing to the session folder.
 
-## 0.2.12 (2026-11-11)
+## v0.2.12 — 2026-11-11
 
 - Reject malformed manifest structures with a useful error before merging.
 
-## 0.2.11 (2026-11-11)
+## v0.2.11 — 2026-11-11
 
 - Session JSON reports expected pdfmd and picture export failures.
 
-## 0.2.10 (2026-11-11)
+## v0.2.10 — 2026-11-11
 
 - Empty image traces stop with a digitisation failure and retain their session check log.
 
-## 0.2.9 (2026-11-11)
+## v0.2.9 — 2026-11-11
 
 - `jdx batch` and default `jdx convert` filenames escape path and reserved characters in
   titles, name maps and overrides. CSV display names stay intact. Derived destinations are
   checked for symlink escapes before writing either batch CSV.
 
-## 0.2.8 (2026-11-11)
+## v0.2.8 — 2026-11-11
 
 - Sessions reject reference names that are paths, including names from `cas_names.json`.
   Reference CSVs, image overlays and logs must resolve inside their destination directories;
   an existing symlink pointing outside is refused before conversion starts.
 
-## 0.2.7 (2026-11-11)
+## v0.2.7 — 2026-11-11
 
 - Sessions classify QUANT-IR absorptivity from the full parsed JCAMP header, including units
   after long headers or with spaces before `=`. Such spectra always require `peak_a` or `cl`.
   The absorptivity converter also checks the parsed units, rather than matching comment text.
 
-## 0.2.6 (2026-11-11)
+## v0.2.6 — 2026-11-11
 
 - `a2t` rejects negative decimal precision before opening its output. CSV writes replace the
   destination atomically, so a formatting failure preserves an existing or in-place input file.
 
-## 0.2.5 (2026-11-11)
+## v0.2.5 — 2026-11-11
 
 UV-Vis figures in a session: the second plot kind (roadmap item 6).
 
@@ -623,7 +631,7 @@ UV-Vis figures in a session: the second plot kind (roadmap item 6).
 - `session` stops with the file and the reason, not a traceback, when a UV-Vis crop leaves no
   data or the file cannot be read.
 
-## 0.2.4 (2026-11-11)
+## v0.2.4 — 2026-11-11
 
 The registry of plot kinds learns what UV-Vis needs, before UV-Vis is registered; IR, still the
 one kind, draws byte for byte what 0.2.3 drew (every output of a test session folder compared).
@@ -644,7 +652,7 @@ one kind, draws byte for byte what 0.2.3 drew (every output of a test session fo
   showed nothing; re-run properly, they found three gaps, now covered (and CLAUDE.md says how a
   harness must run).
 
-## 0.2.3 (2026-11-11)
+## v0.2.3 — 2026-11-11
 
 The first UV-Vis tools (roadmap item 6), moved from the author's lab-report package with their
 output unchanged:
@@ -664,7 +672,7 @@ output unchanged:
   The output of both commands on them, and on the original files, is byte for byte what the
   original scripts wrote.
 
-## 0.2.2 (2026-11-11)
+## v0.2.2 — 2026-11-11
 
 The registry of plot kinds (roadmap item 6), with IR as its one kind: what irspec had hard-wired
 for IR (the frame, the ticks, the x title, the padding, the TeX macro, the folders and the code
@@ -682,7 +690,7 @@ matplotlib SVG and every exit status) is byte for byte what 0.2.1 made.
 - `irspec preview` takes its x tick labels from the same list as the figures (4,000 to 1,000 every
   500), so a crop below 1,000 cm⁻¹ no longer shows a 500 tick that the figure does not have.
 
-## 0.2.1 (2026-11-11)
+## v0.2.1 — 2026-11-11
 
 Fixes, found by comparing every output of one session folder byte for byte before a refactor.
 
@@ -697,7 +705,7 @@ Fixes, found by comparing every output of one session folder byte for byte befor
   reason, before `figures.json` is written, instead of inside lualatex. `irspec plot`
   (matplotlib) names the figure instead of printing a traceback; the R backend already did.
 
-## 0.2.0 (2026-11-11), the command-line foundation
+## v0.2.0 — 2026-11-11, the command-line foundation
 
 Roadmap item 1: a folder can be edited, previewed and read by a script without opening
 `manifest.json`. From this release every landed change gets its own patch version (0.2.1,
@@ -788,7 +796,7 @@ or removed.
   as if the key were missing), so a cleared or emptied list survives a re-run. Delete the key to
   pick again, as before.
 
-## 0.1.0 (2026-10-16), the first release
+## v0.1.0 — 2026-10-16, the first release
 
 The changes since the last development snapshot (0.0.5) come first; the list after
 them is everything the release holds.

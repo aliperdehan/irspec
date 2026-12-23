@@ -56,7 +56,7 @@ class Docs(unittest.TestCase):
         # An unreleased snapshot is listed in the development-history table;
         # a release has its own heading.
         self.assertTrue(re.search(rf"^\| {re.escape(__version__)} \|", self.changelog, re.M)
-                        or re.search(rf"^## {re.escape(__version__)}\b", self.changelog, re.M),
+                        or re.search(rf"^## v{re.escape(__version__)}\b", self.changelog, re.M),
                         f"CHANGELOG has no entry for {__version__}")
 
 

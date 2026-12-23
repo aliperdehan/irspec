@@ -101,7 +101,7 @@ tests/        unittest; PYTHONPATH=src python3 -m unittest discover -s tests   (
 `0.MINOR.PATCH` until 1.0. `SPEC_VERSION` (figure.py) is separate and changes only when the
 figures.json/manifest format breaks. `__version__` lives in `src/irspec/__init__.py` only.
 
-Release: bump + `CHANGELOG.md` entry (a `## X.Y.Z (date)` heading; `tests/test_docs.py` checks the
+Release: bump + `CHANGELOG.md` entry (a `## vX.Y.Z — date` heading; `tests/test_docs.py` checks the
 version is in the changelog) in one commit on `main`; tests green; then
 `git tag -a vX.Y.Z -m "irspec X.Y.Z" && git push origin vX.Y.Z`. The tag starts
 `.github/workflows/publish.yml` (tag must equal `__version__`; tests; build; upload by PyPI
@@ -111,15 +111,16 @@ replaced, fix forward with the next patch. nulabreport pins no version: its `too
 to whatever irspec is installed or on `PYTHONPATH`.
 
 **One version per landed slice** (the author's choice, 2026-11-11, pdfmd's convention): a slice
-that is committed gets its own patch bump (`0.2.N`) and its own `## 0.2.N (date)` changelog
-heading in the same commit. A push (when the author asks) tags only the newest version, so
+that is committed gets its own patch bump (`0.2.N`) and its own `## v0.2.N — date` changelog
+heading in the same commit, whose subject starts with the version: `v0.2.N: what changed` (the author, 2026-12-23, the same
+in every repository). A push (when the author asks) tags only the newest version, so
 PyPI gets that one; the versions in between stay changelog headings with no tag and no upload
 (the author, 2026-11-11: "push and tag the latest one instead of every one"). No
 `## Unreleased` pile. A new minor only for a break, or for a new line of work the author
 opens (README "Versioning"; 2026-11-13: "gc tool can become 0.3.x series", so the GC port is
 0.3.0 and the GC slices after it are 0.3.N). Tell the author when a new minor line seems due.
 
-**Tests-only commits are not versioned either, but they are recorded** (the author, 2026-12-14, the same rule in pdfmd, nulabreport and irspec): a commit that changes only tests or scripts under `tests/` keeps `__version__` (and the TeX style's version) and gets a LETTERED changelog entry under the current version (`## 0.6.8a (date)`, then `b`, `c`), with its "Pre-edit state" line; only a shipped change bumps the patch.
+**Tests-only commits are not versioned either, but they are recorded** (the author, 2026-12-14, the same rule in pdfmd, nulabreport and irspec): a commit that changes only tests or scripts under `tests/` keeps `__version__` (and the TeX style's version) and gets a LETTERED changelog entry under the current version (`## v0.6.8a — date`, then `b`, `c`; subject `v0.6.8a: ...`), with its "Pre-edit state" line; only a shipped change bumps the patch.
 
 **Documentation-only commits are not versioned** (the author, 2026-12-13, the same rule as nulabreport's): a commit
 that changes only the README, `docs/`, gallery images or the manual's prose gets no patch bump, no `CHANGELOG.md`
