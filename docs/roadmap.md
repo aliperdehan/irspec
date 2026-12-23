@@ -572,6 +572,18 @@ consolidation that split needs. Standalone plots have used `irspec.sty` since 0.
 
 ## Open
 
-- Mac app: go or no-go after item 1 (a prototype answers "how hard").
+- **Bug: the label under a deep peak is cut off in a short figure.** With `height=1.5in` and a peak that
+  reaches 18 %T, the label `1668.1` is drawn as `.1`: the frame clips it at the lower axis. Seen in
+  0.7.18 on a made-up spectrum (2026-12-24); first reported from a slide on 2026-12-13. Until then a
+  document sets `ymin` lower (`ymin=-25`). The absorbance panels already keep room for their labels
+  (`up room`, `up pad`); the transmittance side needs the same below the lowest labelled peak.
+- **GUI (item 4), decided 2026-11-25:** built like Colophon. Python serves a local web page, with a thin
+  native shell around it (Swift on the Mac, .NET on Windows), and it offers every export irspec has:
+  the TeX call, a standalone page, Markdown or TeX source, and the TeX-free pictures. The look is
+  sketched with the author before anything is built.
+- **CTAN:** `irspec` is the package's name and was free on 2026-12-04; check again before the upload. The
+  aim is TeX Live 2027. After the upload, public macro names only gain additions.
+- UV-Vis files with a transmittance spectrum, several spectra in one file, or another instrument's
+  quantitation stay untested: no such instrument data exists, and none is invented.
 - Collection export (item 5): does irspec already write JCAMP-DX, and where do the per-spectrum
   metadata live (manifest keys or a separate table)?
