@@ -3,7 +3,7 @@
 irspec turns IR spectra (OMNIC `.SPA`, NIST WebBook `.jdx`, SDBS/book pictures) into tidy CSVs,
 peak lists and report-ready figures (PDF, PNG, TIFF, SVG). Public: github.com/aliperdehan/irspec,
 PyPI `irspec`. The README is the user documentation; this file is how to work on it.
-It began as eight scripts of the private `nulabreport` package (`~/dev/tex/nulabreport/tools/`),
+It began as eight scripts of the `nulabreport` package (`~/dev/tex/nulabreport/tools/`),
 which now forward to it. Read `PROVENANCE.md` for where the code came from.
 
 ## Rules that came from the author
@@ -11,9 +11,9 @@ which now forward to it. Read `PROVENANCE.md` for where the code came from.
 - **Commit first.** `git status` clean before a change. Commit and push only when asked.
   Commit messages end with the attribution line the session's system reminder gives.
 - **Paths in commands.** Never type `/Users/<name>/...` in a shell command or script (the author
-  shares screenshots): `~/...`, `$HOME/...`, `Path.home()`. Do not type Claude Code's own scratchpad
-  or `~/.claude/projects/-Users-...` folder names: reach them with a wildcard
-  (`S=$(ls -d /private/tmp/claude-*/*<project>*/*/scratchpad | head -1)`) and pipe output through
+  shares screenshots): `~/...`, `$HOME/...`, `Path.home()`. Claude Code's own scratchpad and
+  notes folders contain the user name and that is accepted: use the exact path from the system prompt,
+  never a wildcard (one once picked another session's folder). Pipe output that shows full paths through
   `sed "s#$HOME#~#g"`.
 - **Never `rm` with a wildcard**; list, then delete by explicit name. The shell tool is `Bash`.
 - **Do not `pip install` into the system python** (Homebrew's, externally managed) unasked. The
@@ -124,7 +124,7 @@ opens (README "Versioning"; 2026-11-13: "gc tool can become 0.3.x series", so th
 **Documentation-only commits are not versioned** (the author, 2026-12-13, the same rule as nulabreport's): a commit
 that changes only the README, `docs/`, gallery images or the manual's prose gets no patch bump, no `CHANGELOG.md`
 entry and no lettered entry; the README and the wheel's description catch up at the next release. Subject style:
-`Add a README gallery of irspec figures (docs only, no version bump)`. Open: how a tests-only commit is treated.
+`Add a README gallery of irspec figures (docs only, no version bump)`.
 README images use absolute `raw.githubusercontent.com/.../main/` URLs so the PyPI page shows them.
 
 CI (`test.yml`): Linux and macOS, Python 3.9 and 3.13; tests that need lualatex, R, poppler or
