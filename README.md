@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/aliperdehan/irspec/main/docs/logo/irspec.svg" width="96" alt="irspec logo">
+
 # irspec
 
 Infrared spectra for chemistry students. Put the files from the instrument, from
