@@ -33,26 +33,27 @@ class Job:
         self._commands = commands(self.folder) if callable(commands) else commands
         self._watch, self._done = watch, done
         self._process, self._lock = None, threading.Lock()
+        self._waiting = 1                     # how many asked for it and have not left
         os.makedirs(os.path.join(self.folder, "tmp"))
         self.thread = threading.Thread(target=self._run, daemon=True)
 
     def _run(self):
-        state = "done"
+        state, error = "done", None
         try:
             for words in self._commands:
                 code, out, err = self._call(words)
                 if code:
-                    state, self.error = "failed", self._told(err) or f"irspec {words[0]} failed (exit {code})"
+                    state, error = "failed", self._told(err) or f"irspec {words[0]} failed (exit {code})"
                     break
                 self.files += self._written(words, out)
         except Exception as err:              # whatever happens, nobody waits for ever
-            state, self.error = "failed", str(err) or type(err).__name__
+            state, error = "failed", str(err) or type(err).__name__
         finally:
             if self._done:
                 self._done()
             with self._lock:
                 if self.state == "running":
-                    self.state = state
+                    self.state, self.error = state, error
 
     def _call(self, words):
         # Its temporary files lie in the job's folder: a command that is stopped cannot clear them away.
@@ -88,9 +89,21 @@ class Job:
         names = [made["pdf"], *made["pictures"], made["markdown"], made["tex"], *made.get("calibrations", [])]
         return [os.path.join(words[1], *name.split("/")) for name in names if name]
 
-    def stop(self):
+    def join(self):
+        """One more waits for it. False when there is nothing to wait for: it was stopped, or failed."""
         with self._lock:
-            if self.state != "running":
+            self._waiting += 1
+            return self.state in ("running", "done")
+
+    def leave(self):
+        """One of those who asked does not wait any more; the last one stops it. The page asks twice for
+        one figure when it goes away and comes back, and its first question must not end the second."""
+        self.stop(all_left=False)
+
+    def stop(self, all_left=True):
+        with self._lock:
+            self._waiting -= 1
+            if self.state != "running" or (self._waiting > 0 and not all_left):
                 return
             self.state = "stopped"
             process = self._process
@@ -122,6 +135,12 @@ class Jobs:
             job.thread.start()
         return job
 
+    def finished(self, files):
+        """A job that has nothing left to do: files that were written already."""
+        job = self.start([], hold=True)
+        job.state, job.files = "done", files
+        return job
+
     def get(self, name):
         return self._jobs.get(name)
 
@@ -129,7 +148,8 @@ class Jobs:
         for job in self._jobs.values():
             job.stop()
         for job in self._jobs.values():
-            job.thread.join()
+            if job.thread.ident:
+                job.thread.join()
         if self._scratch:
             self._scratch.cleanup()
             self._scratch = None

@@ -35,6 +35,12 @@ const figure = figures({
   ask, post, settled, say: notice, file: () => state.file, folder: () => state.folder, mayDraw: () => Boolean(plot.spectrum),
   sortFirst: () => askToSort(state.folder.setup), reload: async () => { await load(); showChosen(true); },
   command: text => { $("command").textContent = text; },
+  // For the window's own picture: the spectra it can draw, and the plot as it stands.
+  spectra: async () => {
+    await rest;
+    return state.folder.spectra.map(s => state.spectra.get(s.file)).filter(s => s && !s.failed);
+  },
+  plot: () => ({spectrum: plot.spectrum, view: plot.isWhole() ? null : plot.view, size: plot.full, original: plot.original}),
 });
 
 // ---- the tabs -----------------------------------------------------------------------------------------
@@ -195,6 +201,7 @@ function setFolder(folder) {
   const order = Object.keys(GROUPS);             // as listed: by kind, then in the manifest's order
   folder.spectra.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   state.folder = folder;
+  $("tabs").hidden = !folder.drawers.some(d => d.shows);      // no TeX, matplotlib or R: Edit is all there is
   for (const which of ["undo", "redo"]) {
     const button = $(which), name = which === "undo" ? "Undo" : "Redo";
     button.disabled = !folder[which];

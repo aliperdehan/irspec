@@ -119,6 +119,7 @@ export class Plot {
     this.trial = null;              // wavenumbers shown in place of the peaks, while a slider moves
     this.drag = null;               // the end of the range that is being dragged
     this.original = true;           // whether the trace before the corrections is drawn too
+    this.bare = false;              // a picture to save: no handles, no veil (picture.js)
     this.placing = false;           // whether clicks place points of the baseline
     this.pulled = null;             // the point on its way, {rest: [x, ...], x, held}
     this.past = [];                 // the views from before each zoom, null for the whole; the newest last
@@ -482,6 +483,7 @@ export class Plot {
     const w = width - EDGE.left - EDGE.right, h = height - EDGE.top - EDGE.bottom;
     if (w < 40 || h < 40) return;
     this.size = {w, h};
+    this.full = {width, height};
     if (this.isWhole()) this.past = [];
     const s = this.spectrum, {view} = this;
     const toX = v => EDGE.left + (v - view.x[0]) / (view.x[1] - view.x[0]) * w;
@@ -537,7 +539,8 @@ export class Plot {
       make("clipPath", {id: "inside"}, make("rect", {x: EDGE.left, y: EDGE.top, width: w, height: h})),
       make("linearGradient", {id: "shade", x1: 0, x2: 0, y1: EDGE.top, y2: base, gradientUnits: "userSpaceOnUse"},
         make("stop", {class: "top", offset: 0}), make("stop", {class: "end", offset: 1}))),
-      frame, curves, this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), points, this.handles(toX, toY, base));
+      frame, curves, ...this.bare ? [labels, this.peaks(toX, toY, base)] : [
+        this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), points, this.handles(toX, toY, base)]);
     if (this.box) this.svg.append(make("rect", {class: "box", x: EDGE.left + this.box.x[0], y: EDGE.top + this.box.y[0],
       width: this.box.x[1] - this.box.x[0], height: this.box.y[1] - this.box.y[0]}));
     this.svg.setAttribute("aria-label", `${s.title}: ${s.axis} against ${s.x_label}, ${s.peaks.length} peaks`);

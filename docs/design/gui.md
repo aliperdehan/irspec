@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.7 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.8 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -41,6 +41,11 @@ True as of irspec 0.8.7 (2026-12-27). How to use it: README.md, "In a window".
   beside it, with a temporary folder as its `--out`. So a figure nobody waits for can be stopped, and looking writes nothing.
   TeX comes first because it is the reference; it took 4 s for one figure and 12 s the first time (2026-12-27), hence Python's
   stand-in, which differs only in the spacing of the y ticks and the margins. The panel serves both tabs.
+- TeX, matplotlib and R are opt-in (the author, 2026-12-27: "for most people what they see in Edit is more than sufficient [...] so it
+  should be saveable as well"). So the window can save its own plot, and that is the default in Edit. It is the one thing here
+  that no command does: the page draws it (`picture.js`) with the class that draws the plot, without handles, always in light
+  colours, with the font inside. The halo of a label is a second text below it, because not every
+  program knows `paint-order`, and one that does not would paint it over the letters. The PNG says its resolution, by which Word sizes it. No PDF: a browser cannot write one without a library.
 - Export of one spectrum does not depend on the others: a session stops at the first that cannot be drawn. Export of the
   whole folder is the session itself, so it saves the manifest; Undo and Redo go on from what it saved, unless someone else
   wrote the file meanwhile. Until it ends nothing else may change the folder.
@@ -62,7 +67,7 @@ True as of irspec 0.8.7 (2026-12-27). How to use it: README.md, "In a window".
 | `gui_server.py` | HTTP and the checks, after pdfmd's `pdfmd_serve/shell.py` |
 | `gui_api.py` | the calls, without HTTP |
 | `gui_jobs.py` | the commands that run beside the page |
-| `data/gui/` | the page: `plot.js` draws, `figure.js` has the Figure tab and Export, `app.js` does the rest |
+| `data/gui/` | the page: `plot.js` draws, `figure.js` has the Figure tab and Export, `picture.js` makes the plot a picture, `app.js` does the rest |
 
 | Call | Answer |
 |---|---|
@@ -74,7 +79,8 @@ True as of irspec 0.8.7 (2026-12-27). How to use it: README.md, "In a window".
 | `POST /api/add?name=` | the body is a dropped file. It goes into its kind's folder when there is a manifest, else it lies loose like the others |
 | `POST /api/figure` | `file` and `by` (`tex`, `matplotlib`, `r`): starts to draw the figure, or finds the one drawn before |
 | `POST /api/export` | also `formats`, `dpi`, and `all` for the whole folder: starts the export; with `only_say` only the commands and the folder |
-| `GET /api/job?id=`, `POST /api/stop` | how a figure or an export stands: `running`, `done` with its `files`, `failed` with the `error`, `stopped` |
+| `POST /api/picture?file=&as=&part=` | the body is the PNG or SVG that the page made; saved in `figures/window/` |
+| `GET /api/job?id=`, `POST /api/stop` | how a figure or an export stands (a figure asked for twice is stopped when both have left): `running`, `done` with its `files`, `failed` with the `error`, `stopped` |
 | `GET /made?id=&n=` | file `n` of a job that is done, as it is |
 | `GET /api/call?file=` | what `irspec plot --only FILE --tex-call` prints |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |

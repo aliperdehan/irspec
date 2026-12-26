@@ -758,8 +758,10 @@ class Exporting(Folder):
         jobs, made = gui_jobs.Jobs(), tempfile.TemporaryDirectory
         self.addCleanup(jobs.close)
 
+        waits = iter((0.1, 0.5))                  # the second is still at it when the first has its job
+
         def slowly(**options):
-            time.sleep(0.2)
+            time.sleep(next(waits))
             return made(**options)
         started = []
         with mock.patch.object(gui_jobs.tempfile, "TemporaryDirectory", slowly):
@@ -771,6 +773,25 @@ class Exporting(Folder):
         self.assertEqual(len({os.path.dirname(job.folder) for job in started}), 1)
 
     @unittest.skipIf(os.name == "nt", "process groups are POSIX")
+    def test_a_figure_two_wait_for_goes_on_when_one_leaves(self):
+        api, go_on = self.api(), threading.Event()
+        self.addCleanup(go_on.set)
+
+        def slow(words):
+            go_on.wait(10)
+            return -15, "", ""
+        with mock.patch.object(api, "drawers", [{"id": "r", "name": "R", "formats": ["png"], "shows": True}]), \
+                self.command(api, slow, slow):
+            first, second = (self.post(api, "/api/figure", file="uv/uvvis.vspd", by="r") for _ in range(2))
+            self.assertEqual(first["id"], second["id"])
+            self.assertEqual(self.post(api, "/api/stop", id=first["id"])["state"], "running")
+            self.assertEqual(self.post(api, "/api/stop", id=first["id"])["state"], "stopped")
+            third = self.post(api, "/api/figure", file="uv/uvvis.vspd", by="r")
+            self.assertEqual((third["id"] != first["id"], third["state"]), (True, "running"))
+            go_on.set()
+            self.assertEqual(self.ended(api, third)["error"], "irspec plot failed (exit -15)")
+            self.assertIsNone(self.ask(api, "/api/job", id=first["id"]).get("error"))   # it did not fail
+
     def test_a_stopped_command_takes_its_own_with_it(self):
         jobs = gui_jobs.Jobs()
         self.addCleanup(jobs.close)
@@ -798,11 +819,30 @@ class Exporting(Folder):
                     mock.patch.object(gui_api.importlib.util, "find_spec", lambda name: matplotlib or None):
                 return {d["id"]: (d["formats"], d["shows"]) for d in gui_api.drawers()}
         five = list(gui_api.mpl.FORMATS)
-        self.assertEqual(found(()), {"tex": (["source"], False)})
-        self.assertEqual(found(("pdftocairo", "pdfinfo", "Rscript")), {"tex": (["source"], False), "r": (five, True)})
+        self.assertEqual(found(()), {})                              # each is there only when it is installed
+        self.assertEqual(found(("pdftocairo", "pdfinfo", "Rscript")), {"r": (five, True)})
         self.assertEqual(found(("lualatex",), True), {"tex": (["pdf", "source"], False), "matplotlib": (five, True)})
         self.assertEqual(found(("lualatex", "pdftocairo", "pdftoppm", "pdfinfo", "mutool")),
                          {"tex": (["pdf", "png", "tiff", "svg", "svg-text", "source"], True)})
+
+    def test_a_picture_of_the_window_is_saved(self):
+        api = self.api()
+        png, svg = b"\x89PNG\r\n\x1a\nold", b"<?xml version='1.0'?><svg/>"
+
+        def save(data, short=0, **query):
+            return api.picture({"file": "uv/uvvis.vspd", "as": "png", **query}, io.BytesIO(data), len(data) + short)
+        before, folder = api._text(), Path(api.folder) / "figures" / "window"
+        for data, query, name in ((png, {}, "uvvis.png"), (svg, {"as": "svg"}, "uvvis.svg"),
+                                  (png, {"part": "250.5-300"}, "uvvis_250.5-300.png"), (png[:-3] + b"new", {}, "uvvis.png")):
+            status, answer = save(data, **query)
+            self.assertEqual((status, answer["files"]), (200, [{"name": f"figures/window/{name}", "opens": True}]))
+            self.assertEqual(Path(api.made({"id": answer["id"]})).read_bytes(), data)
+        kept = tree(folder)
+        self.assertEqual([k[0] for k in kept], ["uvvis.png", "uvvis.svg", "uvvis_250.5-300.png"])
+        for data, query in ((svg, {}), (png, {"as": "svg"}), (png, {"as": "html"}), (png, {"part": "../x"}), (png, {"short": 1}),
+                            (png, {"file": "../x"}), (png, {"part": "1-2-3"})):
+            self.assertIn(save(data, **query)[0], (400, 404), query)
+        self.assertEqual((tree(folder), api._text()), (kept, before))
 
     def test_the_tex_call_is_the_commands(self):
         api = self.api()
@@ -876,6 +916,17 @@ class Asking(unittest.TestCase):
         cookie = {"Cookie": cookie.split(";")[0]}
         self.assertIn(b"<title>irspec</title>", self.ask("/", cookie)[1])
         self.assertEqual(json.loads(self.ask("/api/folder", cookie)[1])["name"], "my lab")
+
+    def test_a_picture_travels_as_a_file(self):
+        folder, data = Path(self.server.api.folder), b"\x89PNG\r\n\x1a\n"
+        self.addCleanup(shutil.rmtree, folder / "figures")
+        send = {**self.key, "Content-Type": "application/octet-stream"}
+        path = "/api/picture?file=uv/uvvis.vspd&as=png"
+        response, body = self.ask(path, send, "POST", data)
+        self.assertEqual(response.status, 200, body)
+        self.assertEqual(self.ask(f"/made?id={json.loads(body)['id']}", self.key)[1], data)
+        self.assertEqual(self.ask(path, {**send, "Content-Type": "image/png"}, "POST", data)[0].status, 415)
+        self.assertEqual(self.ask(path, {"Content-Type": "application/octet-stream"}, "POST", data)[0].status, 403)
 
     def test_a_made_file_is_sent_and_nothing_else(self):
         folder = Path(self.server.api.folder)
@@ -1108,6 +1159,30 @@ class Command(unittest.TestCase):
             finally:
                 process.kill()
             self.assertEqual((process.returncode, err), (0, ""))
+
+    @unittest.skipIf(os.name == "nt", "Windows has no such signals")
+    def test_a_closed_terminal_leaves_nothing_behind(self):
+        for sent in (signal.SIGHUP, signal.SIGTERM):
+            with self.subTest(sent=sent.name), tempfile.TemporaryDirectory() as d:
+                folder, scratch = lab(d, "uvvis.vspd"), Path(d) / "scratch"
+                scratch.mkdir()
+                env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "TMPDIR": str(scratch)}
+                process = subprocess.Popen([sys.executable, "-m", "irspec", "gui", str(folder), "--no-browser"], env=env,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    port, token = re.search(r":(\d+)/\S*?([\w-]{20,})", process.stdout.readline()).groups()
+                    connection = http.client.HTTPConnection("127.0.0.1", int(port), timeout=20)
+                    connection.request("POST", "/api/picture?file=uv/uvvis.vspd&as=png", b"\x89PNG\r\n\x1a\n",
+                                       {"Authorization": f"Bearer {token}", "Content-Type": "application/octet-stream"})
+                    response = connection.getresponse()
+                    self.assertEqual((response.status, bool(response.read())), (200, True))
+                    connection.close()
+                    self.assertEqual(len(list(scratch.glob("irspec-gui-*"))), 1)
+                    process.send_signal(sent)
+                    _, err = process.communicate(timeout=20)
+                finally:
+                    process.kill()
+                self.assertEqual((process.returncode, err, list(scratch.glob("irspec-gui-*"))), (0, "", []))
 
 
 if __name__ == "__main__":

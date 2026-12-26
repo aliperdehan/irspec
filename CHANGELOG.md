@@ -2,6 +2,20 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.8 — 2026-12-27
+
+Pre-edit state: commit `5dbf89e4`.
+
+- The window saves its own plot, so an export needs neither TeX nor matplotlib nor R: in
+  **Export**, drawn by **Window**, as PNG at any resolution or as SVG, into `figures/window/`. It
+  is what Edit shows, without the handles and in light colours. A zoomed part gets its range in
+  the name, so it does not replace the whole. **Copy picture** puts it on the clipboard.
+- TeX, Python and R are offered only where they are installed. With none of them the tab Figure
+  is left out.
+- Going away from a figure and straight back no longer shows "irspec plot failed (exit -15)".
+- Closing the Terminal window ends `irspec gui` as Ctrl-C does: a figure still being drawn is
+  stopped and the temporary files are removed.
+
 ## v0.8.7 — 2026-12-27
 
 Pre-edit state: commit `0df27638`.

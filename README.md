@@ -619,10 +619,13 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   asks before it does. Undo puts them back, and so does `irspec session DIR --unsort` at any later time.
   The spectra themselves are never changed.
 - **Figure.** This tab shows the figure as it will be exported, drawn by TeX, Python (matplotlib) or R,
-  whichever is installed. Click the page to enlarge it. A change on the right draws it again; while TeX
+  whichever is installed; without any of them there is no such tab. Click the page to enlarge it. A change on the right draws it again; while TeX
   is at work, Python's version stands in. The zoom of the plot does not count here, the range does.
-- **Export.** Writes this spectrum, or the whole folder, as PDF, PNG, TIFF, SVG or TeX source into the
-  folder, and lists the files. **The TeX for your own document** has the call to paste into a report.
+- **Export.** Writes this spectrum, or all of them, into the folder and lists the files. Drawn by **Window**,
+  it is the plot as you see it in Edit, zoom included, as PNG or SVG in light colours, and nothing else has
+  to be installed. **Copy picture** puts it on the clipboard, ready to paste into a report. TeX, Python and
+  R are offered where they are installed and also write PDF and TIFF. With TeX, **The TeX for your own
+  document** has the call to paste into a report.
   The commands are [`irspec plot --only`](#drawing-without-tex-matplotlib-and-r) and `irspec session`.
   Changing the peaks of UV-Vis and GC comes later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that

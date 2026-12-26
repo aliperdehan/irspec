@@ -12,9 +12,10 @@ changed. `irspec edit` needs a manifest.json, so the first change in a new folde
 `irspec session DIR --setup` before it; when that would sort loose files into SPA/, jdx/ and so on,
 the page asks. A file dropped on the page is copied into the folder, never over another one.
 
-The Figure tab shows the figure itself, drawn by TeX, matplotlib or R, whichever is installed. Export
-writes it into the folder, as `irspec plot DIR --only FILE` does, or the figures of the whole folder,
-as `irspec session DIR` does. The page shows the command for these too.
+Export saves the plot as it is on the screen, as PNG or SVG in DIR/figures/window/; nothing else has to
+be installed for that. The Figure tab shows the figure itself, drawn by TeX, matplotlib or R,
+whichever is installed. Export writes that one too, as `irspec plot DIR --only FILE` does, or the
+figures of the whole folder, as `irspec session DIR` does. The page shows the command for these.
 
 The page is served by this command on 127.0.0.1, so no other computer can reach it, and the
 address it prints carries a key that is new each time. Close it with Ctrl-C.
@@ -25,6 +26,7 @@ editor), the page follows.
 import argparse
 import math
 import os
+import signal
 import sys
 import webbrowser
 
@@ -57,6 +59,10 @@ def build_parser():
     return p
 
 
+def _end(*_):
+    raise KeyboardInterrupt
+
+
 def main(argv=None):
     args = build_parser().parse_args(sys.argv[1:] if argv is None else argv)
     if not os.path.isdir(args.folder):
@@ -64,6 +70,9 @@ def main(argv=None):
         sys.exit(2)
     from .gui_api import Api
     from .gui_server import Server
+    for name in ("SIGTERM", "SIGHUP"):         # the Terminal window closed: clear up as after Ctrl-C
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _end)
     with Server(Api(args.folder, args.check_every, args.max_file_size)) as server:
         print(f"irspec gui: {server.url}\nClose it with Ctrl-C.", flush=True)
         if not args.no_browser:

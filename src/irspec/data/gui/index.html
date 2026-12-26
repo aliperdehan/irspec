@@ -41,7 +41,7 @@
 </header>
 <main>
   <div id="stage">
-    <svg id="plot" tabindex="0" role="img"></svg>
+    <svg id="plot" class="plot" tabindex="0" role="img"></svg>
     <p id="reading"></p>
     <div id="figure" hidden>
       <div id="figure-head">
@@ -147,18 +147,18 @@
       <label id="dpi-row" class="row" for="dpi">Resolution <span><input id="dpi" type="text" inputmode="numeric" value="300" autocomplete="off"> dpi</span></label>
       <p id="export-also"></p>
       <p>Into <b id="export-into"></b></p>
-      <p>The same as a command:</p>
+      <p id="export-same">The same as a command:</p>
       <p id="export-command" class="typed"></p>
       <details id="call-row">
         <summary>The TeX for your own document</summary>
         <pre id="call" class="typed"></pre>
-        <p>It needs <code>\usepackage{irspec}</code> and the CSV it names. The format <b>TeX source</b>, drawn by TeX, writes both. <button id="copy" type="button" class="link">Copy</button></p>
+        <p>It needs <code>\usepackage{irspec}</code> and the CSV it names. <b>TeX source</b>, drawn by TeX, writes both. <button id="copy" type="button" class="link">Copy</button></p>
       </details>
     </div>
     <p id="export-state" role="status" hidden></p>
     <ul id="made" hidden></ul>
     <p id="export-trouble" role="alert" hidden></p>
-    <div class="buttons"><button id="export-close" value="no">Cancel</button><button id="export-go" type="button" class="main">Export</button></div>
+    <div class="buttons"><button id="export-close" value="no">Cancel</button><button id="export-copy" type="button">Copy picture</button><button id="export-go" type="button" class="main">Export</button></div>
   </form>
 </dialog>
 <div id="drop" hidden><p>Drop to add to <b id="drop-folder"></b></p></div>

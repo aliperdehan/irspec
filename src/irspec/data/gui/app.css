@@ -2,8 +2,8 @@
 @font-face { font-family: "STIX Two Text"; src: url("/fonts/STIXTwoText-Regular.ttf"); }
 @font-face { font-family: "STIX Two Text"; font-style: italic; src: url("/fonts/STIXTwoText-Italic.ttf"); }
 
-:root {
-  color-scheme: light dark;
+:root { color-scheme: light dark; }
+:root, .light {                /* .light: a picture to save, light in the dark too */
   --side: #f5f2ef;      --page: #ffffff;       --card: #ffffff;      --field: #f3f1f0;
   --edge: #d9d3cf;      --line: #e9e5e2;      --text: #1d1a19;       --soft: #6f6967;      --grid: #f0ecea;
   --accent: #d9502e;    --accent-text: #bf4021; --on-accent: #ffffff;
@@ -76,7 +76,7 @@ button:disabled { cursor: default; }
 /* middle: the plot */
 main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 #bar { grid-column: 2 / 4; display: grid; grid-template-columns: minmax(0, 1fr) 296px; align-items: center; }
-#bar > div { min-width: 0; display: flex; align-items: center; gap: 18px; padding: 0 22px 0 28px; }
+#bar > div { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 22px 0 28px; }
 #export { justify-self: end; margin-right: 22px; padding: 7px 24px; }
 /* One of a few views: the chosen one is outlined, the others are plain words. */
 .tabs { display: flex; gap: 4px; margin-right: auto; }
@@ -98,7 +98,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min
 #whole:hover { background: var(--accent); color: var(--on-accent); }
 #stage { position: relative; min-height: 0; }
 #plot { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-#plot.moving { cursor: grabbing; }
+.plot.moving { cursor: grabbing; }
 #plot:focus { outline: none; }
 #plot:focus-visible { outline: 2px solid var(--line); outline-offset: -4px; border-radius: var(--soft-corner); }
 #message, #notice {
@@ -123,42 +123,44 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min
   min-height: 48px; padding: 14px 28px; border-top: 1px solid var(--line);
   color: var(--soft); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
 }
-#plot text { font-family: var(--plot); font-size: 13px; fill: var(--soft); }
-#plot .grid { stroke: var(--grid); }
-#plot .axis { stroke: var(--soft); stroke-opacity: .6; }
-#plot .name { fill: var(--text); font-size: 15px; }
-#plot .trace, #plot .original { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
-#plot .trace { stroke: var(--trace); }
-#plot .original { stroke: var(--original); stroke-width: 1.1; }
-#plot .note { font-style: italic; }
-#plot .top { stop-color: var(--fill-top); stop-opacity: 1; }
-#plot .end { stop-color: var(--fill-end); stop-opacity: 1; }
-#plot .outside rect { fill: var(--veil); }
-#plot .guide, #plot .box { pointer-events: none; }
-#plot .anchor { fill: var(--page); stroke: var(--soft); stroke-width: 1.6; pointer-events: none; }
-#plot.placing .anchor { stroke: var(--accent); stroke-width: 2; pointer-events: all; cursor: grab; }
-#plot.placing .anchor:hover, #plot.placing .anchor.held { fill: var(--accent); }
-#plot.placing .peak { opacity: .25; pointer-events: none; }
-#plot .box { fill: var(--fill-top); stroke: var(--accent); }
-#plot .guide line { stroke: var(--soft); stroke-opacity: .45; stroke-dasharray: 2 4; }
-#plot .guide circle { fill: var(--page); stroke: var(--trace); stroke-width: 1.6; }
-#plot.moving .guide { display: none; }
-#plot .reach { fill: none; pointer-events: all; }
-#plot .peak { cursor: pointer; }
-#plot .peak line { stroke: var(--soft); stroke-opacity: .55; }
-#plot .peak circle { fill: var(--text); }
-#plot .peak text { fill: var(--text); paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; }
-#plot .peak:hover text { fill: var(--accent-text); }
-#plot .peak:hover circle { fill: var(--accent); }
-#plot .peak.chosen .pill { fill: var(--accent); }
-#plot .peak.chosen text { fill: var(--on-accent); stroke: none; }
-#plot .peak.chosen line { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.5; }
-#plot .peak.chosen circle { fill: var(--page); stroke: var(--accent); stroke-width: 2.5; }
-#plot .handle.x { cursor: ew-resize; }
-#plot .handle.y { cursor: ns-resize; }
-#plot .handle .knob { fill: var(--page); stroke: var(--accent); stroke-width: 1.8; }
-#plot .handle:hover .knob, #plot .handle.active .knob { fill: var(--accent); }
-#plot .handle text { fill: var(--accent-text); paint-order: stroke; stroke: var(--page); stroke-width: 4px; }
+.plot text { font-family: var(--plot); font-size: 13px; fill: var(--soft); }
+.plot .grid { stroke: var(--grid); }
+.plot .axis { stroke: var(--soft); stroke-opacity: .6; }
+.plot .name { fill: var(--text); font-size: 15px; }
+.plot .trace, .plot .original { fill: none; stroke-width: 1.4; stroke-linejoin: round; }
+.plot .trace { stroke: var(--trace); }
+.plot .original { stroke: var(--original); stroke-width: 1.1; }
+.plot .note { font-style: italic; }
+.plot .top { stop-color: var(--fill-top); stop-opacity: 1; }
+.plot .end { stop-color: var(--fill-end); stop-opacity: 1; }
+.plot .outside rect { fill: var(--veil); }
+.plot .guide, .plot .box { pointer-events: none; }
+.plot .anchor { fill: var(--page); stroke: var(--soft); stroke-width: 1.6; pointer-events: none; }
+.plot.placing .anchor { stroke: var(--accent); stroke-width: 2; pointer-events: all; cursor: grab; }
+.plot.placing .anchor:hover, .plot.placing .anchor.held { fill: var(--accent); }
+.plot.placing .peak { opacity: .25; pointer-events: none; }
+.plot .box { fill: var(--fill-top); stroke: var(--accent); }
+.plot .guide line { stroke: var(--soft); stroke-opacity: .45; stroke-dasharray: 2 4; }
+.plot .guide circle { fill: var(--page); stroke: var(--trace); stroke-width: 1.6; }
+.plot.moving .guide { display: none; }
+.plot .reach { fill: none; pointer-events: all; }
+.plot .peak { cursor: pointer; }
+.plot .peak line { stroke: var(--soft); stroke-opacity: .55; }
+.plot .peak circle { fill: var(--text); }
+.plot .peak text { fill: var(--text); paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; }
+.plot .peak:hover text { fill: var(--accent-text); }
+.plot .peak:hover circle { fill: var(--accent); }
+.plot .peak.chosen .pill { fill: var(--accent); }
+.plot .peak.chosen text { fill: var(--on-accent); stroke: none; }
+.plot .peak.chosen line { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.5; }
+.plot .peak.chosen circle { fill: var(--page); stroke: var(--accent); stroke-width: 2.5; }
+.plot .handle.x { cursor: ew-resize; }
+.plot .handle.y { cursor: ns-resize; }
+.plot .handle .knob { fill: var(--page); stroke: var(--accent); stroke-width: 1.8; }
+.plot .handle:hover .knob, .plot .handle.active .knob { fill: var(--accent); }
+.plot .handle text { fill: var(--accent-text); paint-order: stroke; stroke: var(--page); stroke-width: 4px; }
+
+.picture { position: fixed; left: -20000px; top: 0; }
 
 /* the Figure tab: the page as it is printed, so its paper stays white in the dark too */
 #figure { position: absolute; inset: 0; display: flex; flex-direction: column; }

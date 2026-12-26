@@ -31,15 +31,15 @@ MADE = {".png": "image/png", ".tiff": "image/tiff", ".pdf": "application/pdf", "
         ".md": MIME[".txt"], ".tex": MIME[".txt"]}
 
 # The page's own files and nothing else: a title in a manifest can never run as a script.
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 # matplotlib writes the colours of an SVG as styles; a browser shows no PDF in a sandbox.
 MADE_CSP = {".pdf": "frame-ancestors 'none'",
-            ".svg": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; sandbox"}
+            ".svg": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'none'; sandbox"}
 
 JSON_TYPE, FILE_TYPE = "application/json", "application/octet-stream"
-DROP = "/api/add"               # its body is a file, every other one's is JSON
+DROP, PICTURE = "/api/add", "/api/picture"      # their body is a file, every other one's is JSON
 
 FOLDERS = ("gui", "fonts")      # the parts of irspec/data/ that are served, as /gui/... and /fonts/...
 
@@ -131,11 +131,11 @@ class Handler(BaseHTTPRequestHandler):
         """A POST, its body unread so far; every refusal here ends the connection."""
         self.close_connection = True
         api = self.server.api
-        if path != DROP and path not in api.changes:
+        if path not in (DROP, PICTURE) and path not in api.changes:
             return self.refuse(405, "nothing can be changed here")
         if "Origin" not in self.headers and "Authorization" not in self.headers:
             return self.refuse(403, "a change has to come from the page itself")
-        wanted = FILE_TYPE if path == DROP else JSON_TYPE
+        wanted = FILE_TYPE if path in (DROP, PICTURE) else JSON_TYPE
         if self.headers.get_content_type() != wanted:
             return self.refuse(415, f"the body must be {wanted}")
         length = self.headers.get("Content-Length", "")
@@ -144,8 +144,9 @@ class Handler(BaseHTTPRequestHandler):
         length = int(length)
         if length > api.max_bytes:
             return self.refuse(413, f"larger than {api.max_bytes / 1e6:g} MB (irspec gui --max-file-size)")
-        if path == DROP:
-            answer = api.add(query.get("name", ""), self.rfile, length)
+        if path in (DROP, PICTURE):
+            answer = (api.add(query.get("name", ""), self.rfile, length) if path == DROP
+                      else api.picture(query, self.rfile, length))
             self.close_connection = answer[0] != 200
             return self.send_json(*answer)
         try:

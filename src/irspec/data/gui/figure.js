@@ -1,16 +1,21 @@
 // The Figure tab and Export. Both have irspec run a command beside the page and ask how it stands: TeX
 // takes seconds, and Safari gives up a request that is not answered within a minute.
 
+import {picture, png} from "/gui/picture.js";
+
 const ASK_EVERY = 250;            // ms between two questions about a running command
 const FORMATS = {pdf: "PDF", png: "PNG", tiff: "TIFF", svg: "SVG", "svg-text": "SVG, editable text", source: "TeX source"};
+// The plot of the Edit tab, which needs no program at all.
+const WINDOW = {id: "window", name: "Window", formats: ["png", "svg"], shows: false};
 const FIRST = ["pdf", "png"];     // ticked at first
 const $ = id => document.getElementById(id);
 
 // `page`: ask(path), post(path, body), file(), folder(), mayDraw() for a spectrum without trouble,
-// sortFirst() asks before loose files are sorted, settled() saves what is on its way, reload(), say(text).
+// sortFirst() asks before loose files are sorted, settled() saves what is on its way, reload(), say(text),
+// spectra() that can be drawn, plot() as it stands on the screen.
 export function figures(page) {
   let on = false, by = null, wanted = null, running = [], shown = null;
-  const drawer = id => page.folder().drawers.find(d => d.id === id);
+  const drawers = () => [WINDOW, ...page.folder().drawers], drawer = id => drawers().find(d => d.id === id);
 
   // The answer of a command that was started, when it has ended; null once `still()` says nobody waits.
   async function ended(job, still) {
@@ -88,12 +93,7 @@ export function figures(page) {
   function turn(to) {
     on = to;
     if (!to) { for (const job of running.splice(0)) page.post("/api/stop", {id: job}).catch(() => {}); wanted = null; return; }
-    by ||= page.folder().drawers.find(d => d.shows)?.id;
-    if (!by) {
-      $("figure").hidden = false;
-      tell("Nothing here can draw the figure: install TeX with poppler, or matplotlib (pip install matplotlib).", false, true);
-      return;
-    }
+    by ||= page.folder().drawers.find(d => d.shows).id;
     radios($("drawers"), "drawer", page.folder().drawers.filter(d => d.shows), by, id => { by = id; show(); });
     show();
   }
@@ -104,14 +104,16 @@ export function figures(page) {
   const chosen = new Set(FIRST);
   let with_ = null, busy = null, asked = 0, forced = false;
   const every = () => document.querySelector("#which input:checked").value === "all";
-  const wish = () => ({file: page.file(), all: every(), by: with_, dpi: Number($("dpi").value),
+  const wish = () => ({file: page.file(), all: every(), by: with_, dpi: dpi(),
                        formats: drawer(with_).formats.filter(f => chosen.has(f) && !(every() && with_ === "tex" && f === "source"))});
+
+  const dpi = () => Number($("dpi").value), badDpi = () => chosen.has("png") && (!Number.isInteger(dpi()) || dpi() < 1);
 
   function trouble(text) { $("export-trouble").textContent = text || ""; $("export-trouble").hidden = !text; }
 
   // What the choices mean: the command, the folder, and what comes along with a whole session.
   async function describe() {
-    const all = every(), tex = with_ === "tex", {formats} = drawer(with_), mine = ++asked;
+    const all = every(), tex = with_ === "tex", own = with_ === "window", {formats} = drawer(with_), mine = ++asked;
     $("formats").replaceChildren(...formats.map(format => {
       const label = document.createElement("label"), input = document.createElement("input"), given = all && tex && ["pdf", "source"].includes(format);
       Object.assign(input, {type: "checkbox", value: format, checked: given || chosen.has(format), disabled: given});
@@ -120,8 +122,20 @@ export function figures(page) {
       return label;
     }));
     $("dpi-row").hidden = !["png", "tiff"].some(f => chosen.has(f) && formats.includes(f));
-    $("export-also").textContent = !all ? "" : tex ? "One PDF for all, a picture of each, and the Markdown and the CSVs with it."
+    $("call-row").hidden = !tex || !page.mayDraw();
+    $("export-same").hidden = $("export-command").hidden = own;
+    $("export-copy").hidden = !own || all;
+    $("export-copy").textContent = "Copy picture";
+    $("export-also").textContent = own ? (all ? "Each spectrum as Edit shows it at first, in light colours." : "Just as you see it in Edit, in light colours.") : !all ? "" : tex ? "One PDF for all, a picture of each, and the Markdown and the CSVs with it."
       : "A file for each spectrum, and the Markdown and the CSVs with it.";
+    if (own) {
+      const none = !formats.some(f => chosen.has(f));
+      $("export-into").textContent = `${page.folder().name}/figures/window/`;
+      trouble(none ? "Choose at least one format." : badDpi() ? "The resolution must be a whole number above 0." : "");
+      $("export-go").disabled = none || badDpi();
+      $("export-copy").disabled = !Number.isInteger(dpi()) || dpi() < 1;
+      return;
+    }
     try {
       const {commands, into} = await page.post("/api/export", {...wish(), only_say: true});
       if (mine !== asked) return;
@@ -144,31 +158,68 @@ export function figures(page) {
     $("export-state").className = name === "running" ? "busy" : "";
     $("made").hidden = name !== "ended";
     $("export-go").hidden = name !== "form";
+    if (name !== "form") $("export-copy").hidden = true;
     $("export-close").textContent = name === "form" ? "Cancel" : name === "running" ? "Stop" : "Done";
   }
 
   async function open() {
     await page.settled();
-    const {drawers, spectra} = page.folder(), many = spectra.length, able = page.mayDraw();
-    with_ = drawers.some(d => d.id === (with_ || by)) ? with_ || by : drawers.find(d => d.shows)?.id || drawers[0].id;
+    const many = page.folder().spectra.length, able = page.mayDraw();
+    with_ = on ? by : drawer(with_) ? with_ : "window";         // what one looks at, else what was taken last
     $("which-all").textContent = `All ${many}`;
     $("which").hidden = many < 2 || !able;
     // What cannot be drawn leaves only the whole folder to export; the next one is itself again.
     if (!able || forced) document.querySelector(`#which [value=${able ? "one" : "all"}]`).checked = true;
     forced = !able;
-    $("by-name").hidden = $("by").hidden = drawers.length < 2;
-    radios($("by"), "by", drawers, with_, id => { with_ = id; describe(); });
-    $("call-row").hidden = !able;
+    $("by-name").hidden = $("by").hidden = drawers().length < 2;
+    radios($("by"), "by", drawers(), with_, id => { with_ = id; describe(); });
     $("call-row").open = false;
     stage("form");
     describe();
     $("export-ask").showModal();
   }
 
+  // The window's own pictures, one file after the other. Stop ends it after the one being made.
+  async function own() {
+    const now = page.plot(), {all, formats} = wish(), files = [];
+    const list = all ? (await page.spectra()).map(spectrum => ({spectrum, view: null})) : [now];
+    busy = "own";
+    stage("running", "Writing…");
+    for (const {spectrum, view} of list) {
+      const svg = await picture(spectrum, view, now.size, now.original);
+      const part = view ? `&part=${view.x.map(v => Number(v.toFixed(spectrum.kind === "gc" ? 2 : 0))).join("-")}` : "";
+      for (const format of formats) {
+        if (busy !== "own") return {state: "stopped"};
+        const body = format === "svg" ? new Blob([svg]) : await png(svg, now.size, dpi());
+        const made = await page.ask(`/api/picture?file=${encodeURIComponent(spectrum.file)}&as=${format}${part}`,
+          {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body});
+        files.push({...made.files[0], id: made.id});
+      }
+    }
+    return {state: "done", files};
+  }
+
+  async function copy() {
+    const {spectrum, view, size, original} = page.plot(), button = $("export-copy");
+    try {
+      // Safari allows it only within the click, so the picture is promised and made afterwards.
+      const made = picture(spectrum, view, size, original).then(svg => png(svg, size, dpi()));
+      await navigator.clipboard.write([new ClipboardItem({"image/png": made})]);
+      button.textContent = "Copied";
+    } catch (error) {
+      trouble(`It could not be copied (${error.message}). Export writes it into the folder.`);
+    }
+  }
+
   async function go() {
     trouble();
     $("export-go").disabled = true;
     let answer;
+    if (with_ === "window") {
+      try { answer = await own(); } catch (error) { answer = {state: "failed", error: error.message}; }
+      end(answer);
+      return;
+    }
     try {
       const body = {...wish(), revision: page.folder().revision};
       if (body.all && page.folder().setup.moves.length) {
@@ -181,8 +232,12 @@ export function figures(page) {
       answer = await ended(job, () => true);
       if (body.all) await page.reload();
     } catch (error) {
-      answer = {state: "failed", error: error.message, files: []};
+      answer = {state: "failed", error: error.message};
     }
+    end(answer);
+  }
+
+  function end(answer) {
     busy = null;
     if (answer.state !== "done") {
       stage("form");
@@ -192,10 +247,10 @@ export function figures(page) {
     }
     const count = answer.files.length;
     stage("ended", `${count === 1 ? "1 file" : `${count} files`} in ${page.folder().name}/`);
-    $("made").replaceChildren(...answer.files.map(({name, opens}, n) => {
+    $("made").replaceChildren(...answer.files.map(({name, opens, id = answer.id}, i) => {
       const li = document.createElement("li"), a = document.createElement(opens ? "a" : "span");
       a.textContent = opens ? name : `${name}/`;
-      if (opens) Object.assign(a, {href: `/made?id=${answer.id}&n=${n}`, target: "_blank", rel: "noopener"});
+      if (opens) Object.assign(a, {href: `/made?id=${id}&n=${id === answer.id ? i : 0}`, target: "_blank", rel: "noopener"});
       li.append(a);
       return li;
     }));
@@ -207,8 +262,9 @@ export function figures(page) {
   $("dpi").addEventListener("input", describe);
   $("dpi").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); if (!$("export-go").disabled) go(); } });
   $("export-go").addEventListener("click", go);
+  $("export-copy").addEventListener("click", copy);
   // While it runs, Stop and Escape end the command and leave the dialog open to say so.
-  const stop = event => { if (busy) { event.preventDefault(); page.post("/api/stop", {id: busy}).catch(() => {}); } };
+  const stop = event => { if (busy) { event.preventDefault(); if (busy === "own") busy = "stop"; else page.post("/api/stop", {id: busy}).catch(() => {}); } };
   $("export-close").addEventListener("click", stop);
   $("export-ask").addEventListener("cancel", stop);
   $("call-row").addEventListener("toggle", async () => {

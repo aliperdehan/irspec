@@ -17,6 +17,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -40,17 +41,19 @@ Step = collections.namedtuple("Step", "file words before after names", defaults=
 
 
 SHOWN = {"tex": "svg", "matplotlib": "svg", "r": "png"}   # what the Figure tab asks each program for
+PICTURES = {"png": b"\x89PNG\r\n\x1a\n", "svg": b"<?xml"}   # what the page may save, and how each begins
 SHOWN_DPI = 200                                # of R's, whose SVG needs a cairo that many a Mac lacks
 
 
 def drawers():
     """The programs that can draw the figures on this computer, the reference first: `formats` are
-    what each can write, `shows` whether the Figure tab can show its figure."""
+    what each can write, `shows` whether the Figure tab can show its figure. None of them has to be
+    there: the window saves its own plot (`save_picture`)."""
     has = shutil.which
     tex = [f for f, tools in {"pdf": (), "png": ("pdftoppm", "pdfinfo"), "tiff": ("pdftoppm", "pdfinfo"),
                               "svg": ("pdftocairo", "pdfinfo"), "svg-text": ("mutool", "pdfinfo")}.items()
-           if has("lualatex") and all(map(has, tools))]
-    found = [{"id": "tex", "name": "TeX", "formats": [*tex, single.SOURCE]}]
+           if all(map(has, tools))]
+    found = [{"id": "tex", "name": "TeX", "formats": [*tex, single.SOURCE]}] if has("lualatex") else []
     if importlib.util.find_spec("matplotlib"):
         found.append({"id": "matplotlib", "name": "Python", "formats": list(mpl.FORMATS)})
     if has("Rscript"):
@@ -368,7 +371,8 @@ class Api:
     def _drawer(self, asked):
         found = next((d for d in self.drawers if d["id"] == asked.get("by")), None)
         if found is None:
-            raise ApiError(400, "by must be one of " + ", ".join(d["id"] for d in self.drawers))
+            raise ApiError(400, "by must name a program that is installed: "
+                                + (", ".join(d["id"] for d in self.drawers) or "there is none"))
         return found
 
     def figure(self, asked):
@@ -386,7 +390,7 @@ class Api:
         source = os.stat(planned.get(entry["file"]) or os.path.join(self.folder, *entry["file"].split("/")))
         key = json.dumps([by["id"], entry, session.reference_name(self.folder, entry), source.st_size, source.st_mtime_ns])
         job = self._figures.get(key)
-        if job is None or job.state in ("stopped", "failed"):
+        if job is None or not job.join():
             dpi = ["--dpi", str(SHOWN_DPI)] if SHOWN[by["id"]] == "png" else []
             job = self._figures[key] = self._jobs.start(lambda out: [
                 ["plot", self.folder, *words, "--formats", SHOWN[by["id"]], *dpi, "--out", out]])
@@ -407,8 +411,6 @@ class Api:
         tex = by["id"] == "tex"
         if every and tex:                         # the PDF, the .tex and the .md always come with a session
             lines = [["session", "--build", "latex", *(["--formats", ",".join(pictures), *fine] if pictures else [])]]
-            if "pdf" not in by["formats"]:
-                raise ApiError(422, "There is no lualatex here to draw the whole folder.")
         elif not formats:
             raise ApiError(422, "Choose at least one format.")
         elif every:
@@ -453,14 +455,43 @@ class Api:
             return {**self._told(job), **say}
 
     def _adopt(self, before, saved=None):
-        """A session saves the manifest too (peaks it picked, names). When nobody else has written it
-        since, undo and redo go on from what it saved."""
-        if saved is None or self._text() != saved:
+        """A session saves the manifest too (peaks it picked, names): undo and redo go on from what it
+        saved. When somebody else has written it since, they find another text and stay off."""
+        if saved is None:
             return
         if self._undo and self._undo[-1].after == before:
             self._undo[-1] = self._undo[-1]._replace(after=saved)
         if self._redo and self._redo[-1].before == before:
             self._redo[-1] = self._redo[-1]._replace(before=saved)
+
+    def picture(self, query, stream, length):
+        """(status, answer): save the picture that the page made of its own plot."""
+        return self._answer({"picture": self._save_picture}, "picture", query, stream, length)
+
+    def _save_picture(self, query, stream, length):
+        """Into figures/window/, under the name the spectrum's other files get; `part`, the piece of the
+        x axis that is shown, is added to it, so that a detail does not replace the whole."""
+        ending, part = query.get("as"), query.get("part", "")
+        if ending not in PICTURES or not re.fullmatch(r"([0-9.]+-[0-9.]+)?", part):
+            raise ApiError(400, "as must be png or svg, and part two numbers")
+        _, (_, _, _, entries) = self.plan()
+        name = session.reference_name(self.folder, self._entry(entries, query.get("file")))
+        data = stream.read(length)
+        if len(data) != length or not data.startswith(PICTURES[ending]):
+            raise ApiError(400, "the picture did not arrive whole")
+        folder = os.path.join(self.folder, "figures", "window")
+        with self._writing:
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, f"{name}{part and '_' + part}.{ending}")
+            held = os.path.join(folder, f".picture-{secrets.token_hex(8)}.tmp")
+            try:
+                with open(held, "xb") as out:
+                    out.write(data)
+                os.replace(held, path)
+            finally:
+                if os.path.exists(held):
+                    os.unlink(held)
+        return self._told(self._jobs.finished([path]))
 
     def job(self, query):
         """How a figure or an export stands: running, done, failed or stopped."""
@@ -468,7 +499,7 @@ class Api:
 
     def stop(self, asked):
         job = self._job(asked)
-        job.stop()
+        job.leave()
         return self._told(job)
 
     def _job(self, asked):
