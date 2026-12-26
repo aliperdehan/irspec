@@ -9,6 +9,12 @@ DEFAULT_WINDOWS = ((3900, 3700), (2700, 2500), (1850, 1800))
 DEFAULT_LAM = 1e6
 DEFAULT_P = .01
 DEFAULT_DEPTH_WARN = .02
+DEFAULT_SPIKE_WINDOW = 5
+DEFAULT_SPIKE_THRESHOLD = 8.
+DEFAULT_SMOOTH_ORDER = 3
+STEPS = ("despike", "baseline", "smooth")   # the order they are applied in
+ABS = "Absorbance"
+TRANS = "Transmittance %"
 
 
 def baseline_settings(method, **options):
@@ -204,7 +210,7 @@ def _depth_warning(bands, threshold, shown=5):
                     "plots: the correction may have lifted or cut into the band."}
 
 
-def despike(y, threshold=8., window=5):
+def despike(y, threshold=DEFAULT_SPIKE_THRESHOLD, window=DEFAULT_SPIKE_WINDOW):
     """Replace an isolated jump and return by the mean of its two neighbours."""
     if not np.isfinite(threshold) or threshold <= 0:
         raise ValueError("--spike-threshold must be positive and finite")
@@ -227,10 +233,199 @@ def despike(y, threshold=8., window=5):
     return result, int(spikes.sum())
 
 
-def smooth(y, window, order=3):
+def smooth(y, window, order=DEFAULT_SMOOTH_ORDER):
     """Savitzky-Golay smoothing along the sampled trace."""
     from scipy.signal import savgol_filter
 
     if window % 2 == 0 or not order < window <= len(y):
         raise ValueError(f"--smooth needs an odd window above {order} and at most {len(y)}")
     return savgol_filter(y, window, order)
+
+
+# -----------------------------------------------------------------------------
+# All the steps together: `irspec process`, and the manifest's "process" key
+# -----------------------------------------------------------------------------
+def _whole(value, what):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+        raise ValueError(f"{what} needs a whole number, got {value!r}")
+    return int(value)
+
+
+def _step(spec, name, allowed):
+    options = spec[name]
+    if not isinstance(options, dict):
+        raise ValueError(f"{name} must be an object of settings, got {options!r}")
+    unknown = [k for k in options if k not in allowed]
+    if unknown:
+        raise ValueError(f"{name} has no setting {unknown[0]!r}; it takes {', '.join(allowed)}")
+    return dict(options)
+
+
+def process_settings(spec):
+    """The manifest's "process" object, checked, with every default written out: a fresh dict
+    holding the steps asked for, in the order they run, and "depth_warn"."""
+    if not isinstance(spec, dict):
+        raise ValueError(f"process must be an object, got {spec!r}")
+    unknown = [k for k in spec if k not in (*STEPS, "depth_warn")]
+    if unknown:
+        raise ValueError(f"process has no key {unknown[0]!r}; it takes "
+                         f"{', '.join(STEPS)}, depth_warn")
+    out = {}
+    try:
+        if "despike" in spec:
+            got = _step(spec, "despike", ("window", "threshold"))
+            window = _whole(got.get("window", DEFAULT_SPIKE_WINDOW), "despike window")
+            threshold = float(got.get("threshold", DEFAULT_SPIKE_THRESHOLD))
+            if window < 3 or window % 2 == 0:
+                raise ValueError("despike needs an odd window of at least 3")
+            if not np.isfinite(threshold) or threshold <= 0:
+                raise ValueError("the despike threshold must be positive and finite")
+            out["despike"] = {"window": window, "threshold": threshold}
+        if "baseline" in spec:
+            got = _step(spec, "baseline", ("method", "flat_windows", "anchors", "lam", "p"))
+            method = got.pop("method", None)
+            if method is None:
+                raise ValueError("baseline needs a method: offset, anchors or asls")
+            out["baseline"] = {"method": method, **baseline_settings(method, **got)}
+        if "smooth" in spec:
+            got = _step(spec, "smooth", ("window", "order"))
+            if "window" not in got:
+                raise ValueError("smooth needs a window (a number of samples)")
+            window = _whole(got["window"], "smooth window")
+            order = _whole(got.get("order", DEFAULT_SMOOTH_ORDER), "smooth order")
+            if order < 0 or window <= order or window % 2 == 0:
+                raise ValueError(f"smooth needs an odd window above its order ({order})")
+            out["smooth"] = {"window": window, "order": order}
+        warn = float(spec.get("depth_warn", DEFAULT_DEPTH_WARN))
+    except (TypeError, OverflowError) as err:
+        raise ValueError(f"process has a setting of the wrong type ({err})") from err
+    if not (np.isfinite(warn) and warn >= 0):
+        raise ValueError("depth_warn must be zero or a positive number")
+    out["depth_warn"] = warn
+    return out
+
+
+def entry_settings(entry):
+    """process_settings of a manifest entry, or None when it asks for no correction."""
+    if not entry or "process" not in entry:
+        return None
+    settings = process_settings(entry["process"])
+    return settings if any(step in settings for step in STEPS) else None
+
+
+def correct(x, raw, settings):
+    """Run the steps in `settings` on an absorbance trace:
+    (corrected, baseline or None, operations, diagnostics)."""
+    y, base, operations, windows = raw, None, [], []
+    if "despike" in settings:
+        params = dict(settings["despike"])
+        y, count = despike(y, **params)
+        operations.append({"operation": "despike", "params": params, "count": count})
+    if "baseline" in settings:
+        params = dict(settings["baseline"])
+        method = params.pop("method")
+        base = estimate_baseline(x, y, method, params)
+        op = {"operation": "baseline", "method": method, "params": params,
+              "baseline_min": float(base.min()), "baseline_max": float(base.max())}
+        if method == "offset":
+            op["offset"] = float(base[0])
+            windows = params["flat_windows"]
+        y = apply_baseline(y, base)
+        operations.append(op)
+    if "smooth" in settings:
+        params = dict(settings["smooth"])
+        y = smooth(y, **params)
+        operations.append({"operation": "smooth", "params": params})
+    return y, base, operations, check_bands(raw, y, x, windows, settings["depth_warn"])
+
+
+def transmittance(absorbance):
+    with np.errstate(over="raise", invalid="raise"):
+        return 100 * 10**(-absorbance)
+
+
+def max_transmittance(axis, values):
+    """The highest %T of a spectrum, whatever its axis (the lowest absorbance is the highest %T)."""
+    if axis == TRANS:
+        return float(values.max())
+    return float(transmittance(values.min()))
+
+
+def _overshoot(raw_max, corrected_max):
+    """IR_WORSE_OVERSHOOT: the result ends farther above 100 %T than the input was.
+
+    Both maxima are in %T. A correction that lifts a spectrum towards 100 %T is expected,
+    so the corrected maximum must be above the raw one and above 100 %T."""
+    if not (corrected_max > raw_max + 1e-9 * max(1., abs(raw_max))
+            and corrected_max > 100 * (1 + 1e-9)):
+        return None
+    return {"id": "IR_WORSE_OVERSHOOT",
+            "text": f"The corrected maximum ({corrected_max:.4g} %T) is higher than the "
+                    f"raw maximum ({raw_max:.4g} %T): the result is farther above 100 %T "
+                    "than the input. Check the baseline anchors or windows against the "
+                    "original trace."}
+
+
+def correct_spectrum(x, original, axis, settings):
+    """Correct a trace in its own units (`axis`: ABS or TRANS): (y, baseline in absorbance or
+    None, record). The record has the operations, the diagnostics and the warnings."""
+    if axis == TRANS and np.any(original <= 0):
+        raise ValueError("transmittance must be positive for conversion to absorbance")
+    with np.errstate(over="raise", divide="raise", invalid="raise"):
+        raw = -np.log10(original / 100) if axis == TRANS else original
+        corrected, base, operations, diagnostics = correct(x, raw, settings)
+        y = corrected
+        if axis == TRANS:
+            # Keep every untouched sample exact through the log round trip.
+            changed = corrected != raw
+            y = original.copy()
+            y[changed] = transmittance(corrected[changed])
+    record = {"operations": operations, **diagnostics,
+              "raw_max": max_transmittance(axis, original),
+              "corrected_max": max_transmittance(axis, y)}
+    overshoot = _overshoot(record["raw_max"], record["corrected_max"])
+    if overshoot:
+        record["warnings"].append(overshoot)
+    return y, base, record
+
+
+def drawn(x, y, clip):
+    """The trace as the plain CSV holds it: from `clip` cm^-1 up, x to 3 and y to 4 decimals."""
+    keep = x >= clip
+    return (np.array([float(f"{v:.3f}") for v in x[keep]]),
+            np.array([float(f"{v:.4f}") for v in y[keep]]))
+
+
+def correct_drawn(x, y, settings, clip):
+    """What `irspec session`, `preview` and `edit` share: the %T trace of the plain CSV and its
+    correction, (x, raw, corrected, record), corrected to the decimals its CSV gets.
+    ValueError when the correction cannot be made."""
+    x, raw = drawn(*spectrum(x, y), clip)
+    x, raw = spectrum(x, raw)
+    try:
+        y, _, record = correct_spectrum(x, raw, TRANS, settings)
+    except FloatingPointError as err:
+        raise ValueError(f"the correction leaves the number range ({err})") from err
+    return x, raw, drawn(x, y, clip)[1], record
+
+
+def caption_note(operations):
+    """The sentence a corrected figure's caption gets."""
+    notes = []
+    for op in operations:
+        params = op["params"]
+        if op["operation"] == "despike":
+            notes.append(f"{op['count']} spike samples replaced")
+        elif op["operation"] == "smooth":
+            notes.append(f"Savitzky-Golay smoothing ({params['window']} points, "
+                         f"order {params['order']})")
+        elif op["method"] == "offset":
+            windows = ", ".join(f"{a:g}-{b:g}" for a, b in params["flat_windows"])
+            notes.append(f"constant baseline subtracted (median over {windows})")
+        elif op["method"] == "anchors":
+            notes.append("baseline subtracted through anchors at "
+                         + ", ".join(f"{a:g}" for a in params["anchors"]))
+        else:
+            notes.append(f"asymmetric least squares baseline subtracted "
+                         f"(lam = {params['lam']:g}, p = {params['p']:g})")
+    return "Corrected trace: " + "; ".join(notes)

@@ -18,7 +18,6 @@ does the work deletes the line, or shortens it when a part is left. A new item g
 - [ ] A JCAMP-DX writer and a command that builds the release folder of a spectra collection [collection.md: A JCAMP-DX writer; The dataset command]
 - [ ] Preview: several spectra in one drawing, the real picture, gas files without a manifest entry [commands.md: Preview]
 - [ ] `irspec edit ... restore` for a removed spectrum [commands.md: Restoring a removed spectrum]
-- [ ] Picker settings given directly to `peak auto` [commands.md: Picker settings on `peak auto`]
 
 ## The author decides
 
@@ -28,7 +27,7 @@ does the work deletes the line, or shortens it when a part is left. A new item g
 ## Small, or not checked
 
 - [ ] The x ticks of a cropped chromatogram differ from TeX's [plot-kinds.md: Tick step of a cropped chromatogram]
-- [ ] `--json` for the single-file tools, and warnings in the session's object [commands.md: JSON from the single-file tools]
+- [ ] `--json` for the single-file tools, and the absorbance note in the session's object [commands.md: JSON from the single-file tools]
 - [ ] Look at the Braille preview in a real terminal [commands.md: Braille dots]
 
 ## Ideas: not agreed, ask the author before building

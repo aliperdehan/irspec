@@ -64,6 +64,21 @@ later run keeps it. All keys except `file` are optional.
 | `check` | string | pictures only: the printed peak table, `"3490:84,2977:6"` |
 | `args` | list of string | pictures only: extra flags for `irspec digitize convert` |
 | `kind` | string | the plot kind; absent means `"ir"` |
+| `process` | object | IR only: the corrections `session` makes before it picks peaks and draws ([below](#the-process-key)); absent, or without a step, means none |
+
+### The `process` key
+
+Corrections run in absorbance on the plain trace (650 cm⁻¹ and up), always in the order of this table.
+Every part is optional. `irspec edit` stores each step with all its settings, defaults included.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `despike` | object | `window` (odd, in first differences, default 5) and `threshold` (median absolute deviations, default 8) |
+| `baseline` | object | `method`: `"offset"` with `flat_windows` (pairs in cm⁻¹, default `[[3900, 3700], [2700, 2500], [1850, 1800]]`), `"anchors"` with `anchors` (two or more wavenumbers), or `"asls"` with `lam` (default 1e6) and `p` (default 0.01) |
+| `smooth` | object | `window` (odd number of samples, required) and `order` of the polynomial (default 3) |
+| `depth_warn` | number | the `IR_BAND_DEPTH_CHANGE` threshold in absorbance units (default 0.02, 0 for never) |
+
+An unknown key or a setting of another method stops the session.
 
 GC entries (`gc/*.RAW`, any case) use `compounds` instead of `peaks` (a `peaks` key is
 refused). No analysis results are written back to the manifest. All keys below are optional;
@@ -101,8 +116,8 @@ A list of objects, in figure order.
 | Key | Type | Meaning |
 |---|---|---|
 | `spec` | integer | `SPEC_VERSION` |
-| `csv` | string | the plain CSV to plot, relative to `figures.json` |
-| `title` | string | caption |
+| `csv` | string | the plain CSV to plot, relative to `figures.json`; `plain/NAME_corrected.csv` for an entry with `process` |
+| `title` | string | caption; for an entry with `process` it ends with a sentence naming the corrections |
 | `axis` | string | y-axis label |
 | `peaks` | list of `[wavenumber, label_y]` | as above |
 | `ymin`, `ymax`, `xmin`, `xmax` | number | present when set, as in the manifest |
@@ -139,7 +154,9 @@ A `spectra` item:
 | `peaks` | list of `[wavenumber, label_y]` | as drawn |
 | `n_peaks` | integer | how many |
 | `ymin` | number or null | |
-| `csv`, `plain` | string | the archival and the plain CSV |
+| `csv`, `plain` | string | the archival and the plain CSV, both raw |
+| `corrected` | string | only with a `process` correction: the corrected CSV, which the figure reads |
+| `process` | object | only with a correction: `operations`, `prominence_tolerance`, `new_minima`, `max_depth_change`, `depth_warn`, `raw_max`, `corrected_max` and `warnings`, as in [`irspec process`](#irspec-process). `warnings` can also hold `IR_STORED_PEAKS`: the entry's stored peaks are not the ones automatic picking finds on the corrected trace |
 | `integrate` | string | GC only: this figure's triangulation and integration tables, relative to the session folder |
 
 `outputs`: `manifest` and `figures` (strings), `markdown`, `tex` and `pdf` (string, or null
@@ -169,6 +186,8 @@ exports and fits their standards.
 | `axis` | string | what the figure's y axis is called |
 | `converted_from` | string or null | `"Absorbance"` when it was converted to %T |
 | `points` | integer | points in the file |
+| `process` | object | only with a correction: as in a `session` spectrum; the peaks, range and frame are then the corrected trace's |
+| `trace` | object | only with `--points`: `x`, `raw` and `corrected`, lists of equal length. For IR they are what the plain CSVs hold (650 cm⁻¹ and up, %T). `corrected` is null without a correction; a sample without a number is null |
 | `range` | object with `x` and `y` | each `[min, max]`; `y` is the figure's window |
 | `ymin` | number or null | |
 | `xlim`, `ylim` | `[left, right]`, `[bottom, top]` | the frame the figure would have: the crop or 4000 to 650, and the y axis with its padding |
@@ -198,7 +217,10 @@ For `set`, `unset`, `peak` and `move`: an object with `kind`, `file` and `change
 is a list of objects with `key`, `old` and `new` (`old` null for a key that was not there, `new` null after `unset`; a peak has
 `key` `"peak"` and the pair as `old`/`new` (UV-Vis: `[wavelength, label_y]`; GC requests:
 `[time, name]`, with an empty name for a bare time). UV-Vis `auto` removes `peaks`; GC
-`clear`/`auto` remove `compounds`, reported as key removal records. `move` has key `"position"`). `remove` gives
+`clear`/`auto` remove `compounds`, reported as key removal records. A change of `process` gives one record per
+part (`process.baseline`, …; the step's whole object as `old`/`new`) and one `peak` record per label height worked out
+again, with both `old` and `new`; `notes`, a list of sentences, is there when the stored peaks differ from what
+automatic picking finds now. `move` has key `"position"`). `remove` gives
 `kind`, `file`, `removed` and `moved_to`, `removed` being the whole manifest entry that was taken out
 and `moved_to` `"removed/NAME"` or null. With `--build` the object gains `build`, with `mode` and `ok`
 (and `error`); a failed rebuild exits 3 with the object still printed.
@@ -210,7 +232,8 @@ list; the entries are the manifest's, with no key added.
 
 `--json` prints one object with `kind` equal to `"ir"` and a `spectra` list in input
 order. Each record also lives in its own `NAME_processed.json`, beside the processed
-CSV. This command leaves the session's `manifest.json` alone.
+CSV. This command leaves the session's `manifest.json` alone; the manifest's own
+corrections are its [`process` key](#the-process-key).
 
 | Key | Meaning |
 |---|---|

@@ -28,11 +28,52 @@ Check that the baseline follows the background across the spectrum. If it
 crosses a broad band, the correction may remove part of that band. Compare
 the band shapes and read the warnings before using the result.
 
+## Put the correction in the figure
+
+`irspec process` is for trying things out. Once a correction suits, store it in the
+session's `manifest.json`, and `irspec session` applies it before it picks peaks and draws.
+
+```
+irspec edit DIR sample set process.baseline=offset process.baseline.flat_windows=2700-2500 --build auto
+irspec edit DIR sample set process.baseline=asls process.baseline.lam=1e5 process.smooth=9
+irspec edit DIR sample unset process.smooth
+irspec edit DIR sample unset process
+```
+
+| Key | Value |
+|---|---|
+| `process.despike` | `on`; settings `.window` (5) and `.threshold` (8) |
+| `process.baseline` | `offset`, `anchors` or `asls`; settings `.flat_windows` (`3900-3700,2700-2500`), `.anchors` (`660,1850,2600`), `.lam`, `.p` |
+| `process.smooth` | the window in samples; setting `.order` (3) |
+| `process.depth_warn` | the threshold for `IR_BAND_DEPTH_CHANGE` (0.02) |
+
+- **Same result.** The session corrects the plain trace, from 650 cm⁻¹ up. It gives what
+  `irspec process plain/sample_plain.csv` gives with the same settings, to the four decimals of
+  the CSV. Run on the `.SPA` itself, `irspec process` also fits the noise below 650 cm⁻¹, so an
+  AsLS baseline and the diagnostics differ.
+- **Raw files stay raw.** The corrected trace is a file of its own, `plain/NAME_corrected.csv`.
+  The figure reads it, and a picture made with `--formats` is named after it. After `unset` the
+  file stays on disk, unused.
+- **The caption says so.** It ends with a sentence naming the corrections. `title` in the
+  manifest is not touched.
+- **Stored peaks keep their wavenumbers.** The first session stores its automatic peaks, so
+  they are still there when you add a correction. `edit` works out their label heights again on
+  the corrected trace, and on the raw one after `unset process`. A label height you typed by
+  hand is replaced too (`--json` lists the old ones). When automatic picking would find other
+  peaks, `edit` prints a note and the session warns with `IR_STORED_PEAKS`. `peak auto` picks
+  again, and replaces hand edits. If you edit `process` in a text editor, the labels keep their
+  heights.
+- **Errors come first.** `edit` tries the correction on the spectrum and writes nothing when it
+  cannot be made. A session with a bad `process` stops and names the entry.
+- **Warnings** go to standard error, and with `--json` into the spectrum's `process` object.
+- **Look before you build.** `irspec preview DIR/SPA/sample.SPA` shows the corrected trace;
+  `--json --points` gives the samples, raw and corrected.
+
 ## Inputs and units
 
 Give one or more files before the options. Without `--out`, each result goes
 beside its input. Existing files are never overwritten. Use separate directories
-for inputs with the same stem. The session's `manifest.json` stays unchanged.
+for inputs with the same stem. This command does not touch the session's `manifest.json`.
 With no correction flags, the command copies a CSV byte for byte or writes
 the unaltered samples from an OMNIC `.SPA` file to CSV.
 
@@ -119,6 +160,7 @@ tolerance. Only bands above that tolerance count.
 
 | Diagnostic | What to check |
 |---|---|
+| `IR_STORED_PEAKS` | Sessions only: the stored peaks are not the ones automatic picking finds on the corrected trace. Keep them, or run `irspec edit DIR FILE peak auto`. |
 | `IR_WINDOW_BAND` | A raw band falls in an offset window. The fit still uses that window. Choose a flatter interval and rerun. |
 | `IR_NEW_MINIMA` | The final trace has extra %T minima. Compare the plots and try different anchors or a shorter smoothing window. |
 | `IR_BAND_DEPTH_CHANGE` | The correction changed the depth of an existing band by more than `--depth-warn` (default 0.02 absorbance units; `0` turns it off). The message and the record name each band, its wavenumber and its change. A negative change is a shallower band: the baseline may have cut into it (AsLS with a small `--lam`, anchors under a band) or smoothing may have flattened it. Check the plot, then use a stiffer baseline, anchors on flat stretches or a shorter smoothing window. |

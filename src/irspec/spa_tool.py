@@ -308,11 +308,11 @@ def write_archival_csv(x, y, out_stem, axis_label):
     return path
 
 
-def write_plain_csv(x, y, out_stem, clip=CLIP_CM):
+def write_plain_csv(x, y, out_stem, clip=CLIP_CM, suffix="_plain"):
     """Clipped (>=clip cm^-1, AT WRITE TIME) plain CSV -- what \\irspectrum
     reads (module docstring sec. 4). out_stem is a path prefix; writes
-    '<out_stem>_plain.csv'."""
-    path = f"{out_stem}_plain.csv"
+    '<out_stem>_plain.csv' (another `suffix`: session's corrected trace)."""
+    path = f"{out_stem}{suffix}.csv"
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("wavenumber,intensity\n")

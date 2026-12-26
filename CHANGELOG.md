@@ -2,6 +2,27 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.7.19 — 2026-12-26
+
+Pre-edit state: commit `d22ff063`.
+
+- A corrected trace reaches the figure. An IR entry of `manifest.json` can carry `process`
+  (`despike`, `baseline` with `offset`, `anchors` or `asls`, `smooth`, `depth_warn`), and
+  `irspec session` applies it before it picks peaks and draws. The corrected trace is a new
+  file, `plain/NAME_corrected.csv`; the instrument file, `csv/` and `plain/NAME.csv` stay raw,
+  and the caption names the corrections. Without the key every output is unchanged.
+- `irspec edit ... set process.baseline=asls process.smooth=9` and `unset process` (or a part
+  of it). Stored peaks keep their wavenumbers and their label heights are worked out again on
+  the trace as it then is; a note says when automatic picking would find other peaks.
+- The session's JSON has the diagnostics and warnings of the correction, under `process` in
+  each corrected spectrum.
+- `irspec preview` draws the corrected trace, and `--json --points` adds the samples, raw and
+  corrected.
+- `irspec edit ... peak auto --threshold N --prominence N --distance N` stores the settings and
+  picks with them.
+- `irspec process` gives the same files as before; its steps moved to `processing.py`, where
+  all four commands use them.
+
 ## v0.7.18b — 2026-12-24
 
 Pre-edit state: commit `d0a53048`. `tests/test_docs.py` keeps `TODO.md` and `docs/design/`

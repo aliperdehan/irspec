@@ -405,6 +405,8 @@ irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak add 1720 3000    # snappe
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak remove 3253
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak clear            # no peaks at all
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak auto             # pick again, drop hand edits
+irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak auto --threshold 8   # ...with this setting, which is stored
+irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 set process.baseline=asls # correct the trace in the figure
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 move --to 1           # first figure in the report
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 move --to last
 irspec edit my_lab_folder/ 62-44-2-IR remove                            # out of the manifest, file to removed/
@@ -425,7 +427,10 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
   session's progress lines go to stderr. `show` takes no `--build`.
 - **Which keys.** `set` and `unset` take `title`, `axis`, `name` (text) and `ymin`, `ymax`,
   `xmin`, `xmax`, `threshold`, `prominence`, `distance` (numbers, stored as JSON numbers; a
-  value that is not a number is refused). Any other key is an error naming the allowed ones.
+  value that is not a number is refused). For IR they also take the parts of `process`, the
+  corrections made before the peaks are picked and the figure is drawn (`process.baseline=asls`,
+  `process.smooth=9`; [all of them](docs/process.md#put-the-correction-in-the-figure)). Any other
+  key is an error naming the allowed ones.
   `xmin`/`xmax` crop the x axis and `ymax` is the top of the y axis, in the TeX figure, in `irspec plot`
   and in `irspec preview`; `set` refuses a lower limit that is not below its upper one, the default
   4000 or 650 when only one x limit is set (exit 2).
@@ -433,7 +438,8 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
   spectrum (within 15 cm⁻¹) and adds it with the label height `session` gives a band named by
   its wavenumber alone. `peak remove X ...` takes out the stored peak nearest X, if one is
   within 15 cm⁻¹. `peak clear` leaves the figure with no peaks (`"peaks": []`). `peak auto`
-  picks again with the entry's `threshold`, `prominence` and `distance`, **replaces everything
+  picks again with the entry's `threshold`, `prominence` and `distance` (`--threshold N`,
+  `--prominence N` and `--distance N` store them first), **replaces everything
   stored, hand edits included**, and lists what it dropped. Each writes an explicit `peaks`
   list, which `irspec session` keeps, so the redraw shows exactly these peaks. They start from
   what the figure shows now (an entry with no `peaks` yet starts from the automatic list), a
@@ -829,7 +835,8 @@ Anything that depends on irspec before 1.0 should pin the minor version
 - **`\irspectrum` reading `.SPA` and `.jdx` files directly** in LuaTeX, with automatic peaks
   and the x and y ranges chosen in the call, so a report needs no CSV;
 - [**Optional IR processing**](docs/process.md) is available in the 0.7 series.
-  `irspec process` supports despiking, baseline correction and smoothing. Band areas remain open.
+  `irspec process` supports despiking, baseline correction and smoothing, and the manifest's `process`
+  key puts the result in the figure. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
 - a **GUI** over the same commands: a page in the browser, with a small native window around it.
 

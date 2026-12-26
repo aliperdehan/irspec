@@ -239,6 +239,30 @@ def _finish(e, stem, x, y, axis, absorbance, archival, plain):
     }
 
 
+def relabel(peaks, x, y):
+    """The [wavenumber, label_y] pairs of `peaks` with the heights worked out again on this %T
+    trace: the wavenumbers stay as stored, each label hangs below the sample nearest to it."""
+    stored = sorted(float(p[0]) for p in peaks)
+    heights = [(px, float(y[np.argmin(abs(x - px))])) for px in stored]
+    return [[px, round(ly, 1)] for px, _, ly in spa_peaks.assign_label_y(heights)]
+
+
+def stored_peaks_note(e, x, y, axis):
+    """A sentence when the stored peaks of `e` are not the ones automatic picking finds on this
+    %T trace now, else None. Peaks cleared by hand (an empty list) need no note."""
+    if not e.get("peaks"):
+        return None
+    stored, auto = dict(e), {k: v for k, v in e.items() if k != "peaks"}
+    for probe in (stored, auto):
+        _finish(probe, "", x, y, axis, False, "", "")
+    a, b = ([p[0] for p in probe["peaks"]] for probe in (stored, auto))
+    if len(a) == len(b) and all(abs(p - q) < 0.05 for p, q in zip(a, b)):
+        return None
+    return (f"the {len(a)} stored peaks keep their wavenumbers; automatic picking on the trace "
+            f"as it is now finds {len(b)}. `irspec edit DIR FILE peak auto` picks again and "
+            f"replaces hand edits")
+
+
 def allocate_output_names(entries, names=None, plain_suffixes=None):
     """Resolve every archival CSV name before any spectrum writes its output."""
     from .naming import allocate
@@ -247,7 +271,9 @@ def allocate_output_names(entries, names=None, plain_suffixes=None):
     names = names or [e.get("name") or spa_tool.clean_stem(p) for e, p in zip(entries, paths)]
     names = [filename_component(name) for name in names]
     suffixes = plain_suffixes or ["_plain"] * len(entries)
-    allocated = allocate(paths, names, lambda i, n: [("csv", n), ("plain", n + suffixes[i])])
+    allocated = allocate(paths, names, lambda i, n: [
+        ("csv", n), ("plain", n + suffixes[i]),
+        *([("plain", n + "_corrected")] if entries[i].get("process") else [])])
     for e, old, new in zip(entries, names, allocated):
         if old != new:
             e["name"] = new
@@ -400,6 +426,8 @@ def main():
     os.makedirs(plain_dir, exist_ok=True)
     results = []
     for e in entries:
+        if e.get("process"):
+            sys.exit(f"{e['file']}: its \"process\" key needs `irspec session`")
         path = os.path.join(folder, e["file"])
         proc = process_spa if path.lower().endswith(SPA_EXT) else process_jdx
         r = proc(path, e, csv_dir, plain_dir)

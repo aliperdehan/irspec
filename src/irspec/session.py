@@ -38,6 +38,9 @@ prominence, distance):
     check    images only: the peak table printed under the plot, typed as
              "3490:84,2977:6,...", for ir_digitize's own cross-check
     args     images only: more ir_digitize flags, as a list
+    process  IR only: corrections made before the peaks are picked and the
+             figure is drawn (docs/process.md). The corrected trace is
+             plain/NAME_corrected.csv; the other files stay raw.
     model, weights, equation, block, degree
              .vqud only: calibration settings (see docs/schema.md). The run
              writes calibration_STEM.tex for a report to input.
@@ -72,7 +75,7 @@ from pathlib import Path
 import numpy as np
 
 from . import ir_organize as _io
-from . import calibrate, export, jdx_tool, kinds, layout, spa_tool, texout
+from . import calibrate, export, jdx_tool, kinds, layout, processing, spa_tool, texout
 from .figure import FIGURES_NAME, Figure, write_figures
 from .filenames import contained_path, filename_component
 from .naming import allocate
@@ -345,7 +348,33 @@ def process_jdx_reference(folder, e, csv_dir, plain_dir):
     if kind in ("absorbance", "quantir"):
         must("absorbance_to_transmittance", [plain, "--out", plain], f"{e['file']} (A to %T)")
     x, y = read_plain(plain)
-    return _io._finish(e, name, x, y, TRANSMITTANCE, False, csv, plain)
+    return finish_ir(e, name, x, y, csv, plain)
+
+
+def finish_ir(e, name, x, y, csv, plain, raw_labels=False):
+    """Peaks and limits of a %T trace, after the corrections its "process" key asks for. The
+    corrected trace gets its own plain/NAME_corrected.csv, which the figure reads; `plain` stays
+    raw. `raw_labels`: the entry's peaks were just made from the raw trace, so hang them again."""
+    try:
+        settings = processing.entry_settings(e)
+        if settings is None:
+            return _io._finish(e, name, x, y, TRANSMITTANCE, False, csv, plain)
+        x, _, y, record = processing.correct_drawn(*read_plain(plain), settings, spa_tool.CLIP_CM)
+    except ValueError as err:
+        raise SessionError(f"{e['file']}: process: {err} (in manifest.json; `irspec edit` can "
+                           f"change or unset it)") from err
+    if raw_labels:
+        e["peaks"] = _io.relabel(e["peaks"], x, y)
+    note = _io.stored_peaks_note(e, x, y, TRANSMITTANCE)
+    if note:
+        record["warnings"].append({"id": "IR_STORED_PEAKS", "text": f"{note}."})
+    directory = os.path.dirname(plain)
+    reference_output(directory, f"{name}_corrected.csv", e)
+    corrected = spa_tool.write_plain_csv(x, y, os.path.join(directory, name), suffix="_corrected")
+    r = _io._finish(e, name, x, y, TRANSMITTANCE, False, csv, corrected)
+    r["title"] = f"{r['title'].rstrip('.')}. {processing.caption_note(record['operations'])}"
+    r.update(raw_plain_path=plain, process=record)
+    return r
 
 
 def process_image(folder, e, csv_dir, plain_dir):
@@ -375,15 +404,18 @@ def process_image(folder, e, csv_dir, plain_dir):
         raise SessionError(f"{e['file']}: ir_digitize stopped (exit {code}); "
                            f"see check/{name}.log\n{(err or out).strip()[-600:]}")
     printed = re.search(r"^\s*peaklist:\s*(\S+)\s*$", out, re.M)
-    if printed and "peaks" not in e:  # the manifest's own "peaks" always wins
+    fresh = bool(printed and "peaks" not in e)
+    if fresh:  # the manifest's own "peaks" always wins
         e["peaks"] = [[float(a), float(b)] for a, b in
                       (pair.split("/") for pair in printed.group(1).split(","))]
     x, y = read_plain(plain)
-    return _io._finish(e, name, x, y, TRANSMITTANCE, False, csv, plain)
+    return finish_ir(e, name, x, y, csv, plain, raw_labels=fresh)
 
 
 def process(folder, e, csv_dir, plain_dir):
     """One manifest entry -> its CSVs, by its kind's own code (kinds.py)."""
+    if "process" in e and kinds.of(e) is not kinds.IR:
+        raise SessionError(f"{e['file']}: the \"process\" key is for IR spectra only")
     return kinds.of(e).function("process")(folder, e, csv_dir, plain_dir)
 
 
@@ -398,7 +430,7 @@ def process_ir(folder, e, csv_dir, plain_dir):
         if axis.startswith("Absorbance"):
             y = 100.0 * np.power(10.0, -y)
         plain = spa_tool.write_plain_csv(x, y, os.path.join(plain_dir, stem))
-        return _io._finish(e, stem, x, y, TRANSMITTANCE, False, archival, plain)
+        return finish_ir(e, stem, x, y, archival, plain)
     if f.lower().endswith(_io.JDX_EXT):
         return process_jdx_reference(folder, e, csv_dir, plain_dir)
     return process_image(folder, e, csv_dir, plain_dir)
@@ -455,7 +487,10 @@ def spectrum_record(folder, e, r, fig):
     record = {"file": e["file"], "kind": fig.kind, "title": fig.title, "name": r["stem"],
             "axis": fig.axis, "peaks": [[x, ly] for x, ly in fig.peaks], "n_peaks": r["n_peaks"],
             "ymin": fig.ymin, "csv": _rel(folder, r["archival_path"]),
-            "plain": _rel(folder, r["plain_path"])}
+            "plain": _rel(folder, r.get("raw_plain_path", r["plain_path"]))}
+    if r.get("process"):
+        record["corrected"] = _rel(folder, r["plain_path"])
+        record["process"] = r["process"]
     if r.get("integrate_path"):
         record["integrate"] = _rel(folder, r["integrate_path"])
     return record
@@ -629,6 +664,8 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
             results.append((e, result))
             print(f"# {result['stem']}: axis={result['axis_label']} "
                   f"peaks={result['n_peaks']} ymin={result['ymin']}")
+            for warning in result.get("process", {}).get("warnings", []):
+                print(f"{e['file']}: {warning['id']}: {warning['text']}", file=sys.stderr)
     _io.save_manifest(folder, entries)
     snippets = write_calibrations(folder, calibrations, csv_dir)
     if report is not None:

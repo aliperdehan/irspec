@@ -12,8 +12,7 @@ import numpy as np
 
 from . import __version__, processing as ir, spa_tool
 
-ABS = "Absorbance"
-TRANS = "Transmittance %"
+ABS, TRANS = ir.ABS, ir.TRANS
 
 
 def _read(path, data, override):
@@ -36,32 +35,6 @@ def _read(path, data, override):
     else:
         raise ValueError("expected a plain CSV or an SPA file")
     return x, y, override or axis
-
-
-def _correct(x, raw, args):
-    y = raw
-    base = None
-    operations = []
-    windows = []
-    if args.despike:
-        params = {"window": 5, "threshold": args.spike_threshold}
-        y, count = ir.despike(y, **params)
-        operations.append({"operation": "despike", "params": params, "count": count})
-    if args.baseline:
-        params = args.settings
-        base = ir.estimate_baseline(x, y, args.baseline, params)
-        op = {"operation": "baseline", "method": args.baseline, "params": params,
-              "baseline_min": float(base.min()), "baseline_max": float(base.max())}
-        if args.baseline == "offset":
-            op["offset"] = float(base[0])
-            windows = params["flat_windows"]
-        y = ir.apply_baseline(y, base)
-        operations.append(op)
-    if args.smooth is not None:
-        params = {"window": args.smooth, "order": 3}
-        y = ir.smooth(y, **params)
-        operations.append({"operation": "smooth", "params": params})
-    return y, base, operations, ir.check_bands(raw, y, x, windows, args.depth_warn)
 
 
 def _csv(x, y):
@@ -100,33 +73,6 @@ def _caption(operations):
     return ". ".join(notes) or "Unchanged spectrum"
 
 
-def _transmittance(absorbance):
-    with np.errstate(over="raise", invalid="raise"):
-        return 100 * 10**(-absorbance)
-
-
-def _max_transmittance(axis, values):
-    """The highest %T of a spectrum, whatever its axis (the lowest absorbance is the highest %T)."""
-    if axis == TRANS:
-        return float(values.max())
-    return float(_transmittance(values.min()))
-
-
-def _overshoot(raw_max, corrected_max):
-    """IR_WORSE_OVERSHOOT: the result ends farther above 100 %T than the input was.
-
-    Both maxima are in %T. A correction that lifts a spectrum towards 100 %T is expected,
-    so the corrected maximum must be above the raw one and above 100 %T."""
-    if not (corrected_max > raw_max + 1e-9 * max(1., abs(raw_max))
-            and corrected_max > 100 * (1 + 1e-9)):
-        return None
-    return {"id": "IR_WORSE_OVERSHOOT",
-            "text": f"The corrected maximum ({corrected_max:.4g} %T) is higher than the "
-                    f"raw maximum ({raw_max:.4g} %T): the result is farther above 100 %T "
-                    "than the input. Check the baseline anchors or windows against the "
-                    "original trace."}
-
-
 def process_file(path, args):
     data = path.read_bytes()
     x, original, axis = _read(path, data, args.axis)
@@ -139,25 +85,11 @@ def process_file(path, args):
               "csv": output.as_posix(), "manifest": manifest.as_posix(),
               "operations": [], "warnings": [], "new_minima": 0, "max_depth_change": 0.,
               "depth_warn": args.depth_warn,
-              "raw_max": _max_transmittance(axis, original)}
+              "raw_max": ir.max_transmittance(axis, original)}
     record["corrected_max"] = record["raw_max"]
-    if args.baseline or args.despike or args.smooth is not None:
-        if axis == TRANS and np.any(original <= 0):
-            raise ValueError("transmittance must be positive for conversion to absorbance")
-        with np.errstate(over="raise", divide="raise", invalid="raise"):
-            raw = -np.log10(original / 100) if axis == TRANS else original
-            corrected, base, operations, diagnostics = _correct(x, raw, args)
-            y = corrected
-            if axis == TRANS:
-                # Keep every untouched sample exact through the log round trip.
-                changed = corrected != raw
-                y = original.copy()
-                y[changed] = _transmittance(corrected[changed])
-        record.update(operations=operations, **diagnostics)
-        record["corrected_max"] = _max_transmittance(axis, y)
-        overshoot = _overshoot(record["raw_max"], record["corrected_max"])
-        if overshoot:
-            record["warnings"].append(overshoot)
+    if any(step in args.steps for step in ir.STEPS):
+        y, base, result = ir.correct_spectrum(x, original, axis, args.steps)
+        record.update(result)
         content = _csv(x, y)
     else:
         y, base = original, None
@@ -169,9 +101,9 @@ def process_file(path, args):
         plot = folder / (stem + ".svg")
         record.update(plot=plot.as_posix(), caption=_caption(record["operations"]))
         outputs[plot] = processing_svg(
-            x, original if axis == TRANS else _transmittance(original),
-            y if axis == TRANS else _transmittance(y),
-            None if base is None else _transmittance(base), record["caption"])
+            x, original if axis == TRANS else ir.transmittance(original),
+            y if axis == TRANS else ir.transmittance(y),
+            None if base is None else ir.transmittance(base), record["caption"])
     outputs[manifest] = (json.dumps(record, indent=2, allow_nan=False) + "\n").encode()
     folder.mkdir(parents=True, exist_ok=True)
     _write(outputs)
@@ -217,7 +149,7 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="print the records and diagnostics as JSON")
     args = ap.parse_args(argv)
     if args.spike_threshold is None:
-        args.spike_threshold = 8.
+        args.spike_threshold = ir.DEFAULT_SPIKE_THRESHOLD
     elif not args.despike:
         ap.error("--spike-threshold requires --despike")
     if not (np.isfinite(args.depth_warn) and args.depth_warn >= 0):
@@ -232,6 +164,14 @@ def main(argv=None):
             args.settings = ir.baseline_settings(args.baseline, **options)
     except ValueError as exc:
         ap.error(str(exc))
+    args.steps = {"depth_warn": args.depth_warn}
+    if args.despike:
+        args.steps["despike"] = {"window": ir.DEFAULT_SPIKE_WINDOW,
+                                 "threshold": args.spike_threshold}
+    if args.baseline:
+        args.steps["baseline"] = {"method": args.baseline, **args.settings}
+    if args.smooth is not None:
+        args.steps["smooth"] = {"window": args.smooth, "order": ir.DEFAULT_SMOOTH_ORDER}
     records = []
     for path in args.files:
         try:

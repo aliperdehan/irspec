@@ -1,6 +1,6 @@
 """irspec preview: one spectrum, drawn as plain text on stdout.
 
-    irspec preview FILE [--width N] [--height N] [--ascii] [--json]
+    irspec preview FILE [--width N] [--height N] [--ascii] [--json [--points]]
 
 FILE is an OMNIC .SPA/.SPG, a JCAMP-DX .jdx or a house CSV (archival or plain),
 read the way `irspec peaks` reads them. Nothing is written, nothing is asked,
@@ -32,6 +32,10 @@ of the session would. Otherwise the peaks are the automatic ones.
      "ymin", "xlim" and "ylim" (the frame the figure would have: [left, right], [bottom, top]),
      "peaks": [[wavenumber, label_y], ...], "peaks_from"}
 
+An IR entry's "process" key is applied as the session applies it; the object then also has
+"process" (the operations, diagnostics and warnings). --points adds "trace": {"x", "raw",
+"corrected"}, the samples from 650 cm-1 up in %T ("corrected" is null without a correction).
+
 Exit status: 0 done; 2 when the file cannot be read or drawn (the reason is on
 stderr). The honest limit: shape, ranges, peak positions and which peaks are
 marked. Not fonts, the exact placement of the labels in the figure or its tick
@@ -45,7 +49,7 @@ import sys
 
 import numpy as np
 
-from . import kinds, layout   # `kind` in --json is the plot kind (kinds.py); `format` the file's own
+from . import kinds, layout, processing   # `kind` in --json is the plot kind (kinds.py); `format` the file's own
 
 DEFAULT_WIDTH = 80      # columns when stdout is not a terminal
 DEFAULT_HEIGHT = 20     # rows of plot
@@ -183,6 +187,24 @@ def work_out_entry(path, entry, mpath):
     from where it will be filed."""
     x, y, axis, absorbance, fmt, converted = read_spectrum(path, entry)
     kind = kinds.for_entry(path, entry)
+    points, raw, corrected, record = int(x.size), (x, y), None, None
+    if kind is kinds.IR:
+        from . import ir_organize as _io
+        from . import spa_tool
+        try:
+            settings = processing.entry_settings(entry)
+            if settings is not None:
+                x, raw_y, y, record = processing.correct_drawn(x, y, settings, spa_tool.CLIP_CM)
+                raw, corrected = (x, raw_y), y
+            else:
+                raw = processing.drawn(x, y, spa_tool.CLIP_CM)
+        except ValueError as e:
+            raise PreviewError(f"{path}: process: {e}")
+        note = _io.stored_peaks_note(entry, x, y, axis) if record else None
+        if note:
+            record["warnings"].append({"id": "IR_STORED_PEAKS", "text": f"{note}."})
+    elif entry and "process" in entry:
+        raise PreviewError(f"{path}: the \"process\" key is for IR spectra only")
     probe = dict(entry) if entry else {}
     from_manifest = bool(entry and "peaks" in entry)
     try:
@@ -198,8 +220,9 @@ def work_out_entry(path, entry, mpath):
     except ValueError as e:
         raise PreviewError(f"{path}: {e}")
     return {
+        **({"process": record} if record else {}),
         "file": path, "kind": kind.name, "format": fmt, "axis": axis, "converted_from": converted,
-        "points": int(x.size),
+        "points": points,
         "range": {"x": [float(x.min()), float(x.max())],
                   "y": [float(yw.min()), float(yw.max())]},
         "ymin": None if ymin is None else float(ymin),
@@ -208,6 +231,7 @@ def work_out_entry(path, entry, mpath):
         "peaks_from": "manifest.json" if from_manifest else "automatic",
         "_xw": xw, "_yw": yw, "_absorbance": absorbance, "_manifest": mpath,
         "_window_points": int(xw.size), "_entry": entry, "_kind": kind,
+        "_raw": raw, "_corrected": corrected,
     }
 
 
@@ -397,6 +421,16 @@ def public(info):
     return {k: v for k, v in info.items() if not k.startswith("_")}
 
 
+def trace(info):
+    """--points: the samples behind the drawing, raw and corrected (None without a correction)."""
+    def numbers(values):
+        return [float(v) if np.isfinite(v) else None for v in values]
+    x, raw = info["_raw"]
+    corrected = info["_corrected"]
+    return {"x": numbers(x), "raw": numbers(raw),
+            "corrected": None if corrected is None else numbers(corrected)}
+
+
 def pack(items, width, indent="  "):
     """Items laid out in columns that fit `width`."""
     w = max(len(s) for s in items) + 2
@@ -439,6 +473,9 @@ def render(info, width, height, braille):
         lines.append(f"ymax:    {entry['ymax']:g}")
     if entry.get("xmin") is not None or entry.get("xmax") is not None:
         lines.append(f"x axis:  {info['xlim'][0]:g} to {info['xlim'][1]:g} {kind.x_unit} (cropped)")
+    if info.get("process"):
+        lines.append(f"process: {processing.caption_note(info['process']['operations'])}")
+        lines += [f"  {w['id']}: {w['text']}" for w in info["process"]["warnings"]]
     n = len(info["peaks"])
     src = "from manifest.json" if info["peaks_from"] == "manifest.json" else "picked automatically"
     lines.append(f"peaks:   {n} ({src}); {kind.x_column}/label height")
@@ -475,6 +512,9 @@ def build_parser():
                    help="draw with . : * | instead of Braille dots")
     p.add_argument("--json", action="store_true",
                    help="print one JSON object (file, axis, points, range, ymin, peaks) and no plot")
+    p.add_argument("--points", action="store_true",
+                   help="--json: also the samples of the trace, raw and corrected, as "
+                        "trace: {x, raw, corrected}")
     return p
 
 
@@ -487,9 +527,14 @@ def main(argv=None):
             raise PreviewError(f"--width must be at least {MIN_WIDTH} (got {width})")
         if height < MIN_HEIGHT:
             raise PreviewError(f"--height must be at least {MIN_HEIGHT} (got {height})")
+        if args.points and not args.json:
+            raise PreviewError("--points goes with --json")
         info = work_out(args.file)
         if args.json:
-            print(json.dumps(public(info), ensure_ascii=False))
+            shown = public(info)
+            if args.points:
+                shown["trace"] = trace(info)
+            print(json.dumps(shown, ensure_ascii=False))
         else:
             text = render(info, width, height, utf8_stdout() and not args.ascii)
             sys.stdout.write(text)

@@ -5,7 +5,7 @@
     irspec edit DIR FILE peak add X [X ...]
     irspec edit DIR FILE peak remove X [X ...]
     irspec edit DIR FILE peak clear
-    irspec edit DIR FILE peak auto
+    irspec edit DIR FILE peak auto [--threshold N] [--prominence N] [--distance N]
     irspec edit DIR FILE move --to POSITION
     irspec edit DIR FILE remove
     irspec edit DIR show [FILE] [--json]
@@ -20,6 +20,17 @@ Keys that `set` and `unset` accept:
     title, axis, name                   text
     ymin, ymax, xmin, xmax              numbers (the axis limits)
     threshold, prominence, distance     numbers (peak-picking sensitivity)
+    process.*                           IR corrections made before the peaks (docs/process.md)
+
+`process` (IR) goes by its parts: process.despike=on (.window, .threshold), process.baseline=
+offset|anchors|asls (.flat_windows=3900-3700,2700-2500; .anchors=660,1850,2600; .lam, .p),
+process.smooth=N samples (.order), process.depth_warn. A step is stored with all its settings,
+defaults included; another baseline method starts from its own defaults. `unset process.baseline`
+drops a step, `unset process.smooth.order` puts a default back, `unset process` drops everything.
+The correction is tried on the spectrum first: one that cannot be made is exit 2, nothing written.
+Stored peaks keep their wavenumbers, and their label heights are worked out again on the trace as
+it then is (heights typed by hand are replaced; --json lists the old ones). A note says when
+automatic picking would find other peaks now.
 
 xmin and xmax (cm-1, wavenumbers; xmax is the left edge) crop the x axis, ymax is the top of the y
 axis (ymin the bottom): the TeX figure, `irspec plot` and `irspec preview` all take them (a crop
@@ -31,7 +42,8 @@ Peaks (IR). `peak add X` snaps each X (a wavenumber) to the nearest local band o
 spectrum with `find_peaks_manual`, and puts it in the entry's "peaks" with the label height
 `irspec session` gives a band that is only named by its wavenumber. `peak remove X` takes out
 the stored peak nearest X, if one is within PEAK_TOLERANCE cm-1. `peak clear` leaves the entry
-with no peaks. `peak auto` picks again with the entry's threshold, prominence and distance
+with no peaks. `peak auto` picks again with the entry's threshold, prominence and distance (given
+as --threshold, --prominence, --distance they are stored in the entry first)
 (`find_peaks_auto`, `assign_label_y`) and replaces whatever is stored, hand edits included.
 Each of them writes an explicit "peaks" list, which `session` always keeps (an empty list
 means no peaks). They are worked out from what `session` would draw now: an entry with no
@@ -100,13 +112,20 @@ import struct
 import sys
 import tempfile
 
-from . import kinds
+from . import kinds, processing
 from .figure import KIND
 
 NUMERIC_KEYS = ("ymin", "ymax", "xmin", "xmax", "threshold", "prominence", "distance")
 TEXT_KEYS = ("title", "axis", "name")
 ALLOWED_KEYS = ("title", "axis", "ymin", "ymax", "xmin", "xmax",
                 "threshold", "prominence", "distance", "name")
+
+PICKER_KEYS = ("threshold", "prominence", "distance")
+# "process" and its parts, as set and unset name them: PROCESS_LEAVES[step] are step's settings
+PROCESS_LEAVES = {"despike": ("window", "threshold"),
+                  "baseline": ("flat_windows", "anchors", "lam", "p"),
+                  "smooth": ("window", "order"), "depth_warn": ()}
+PROCESS_WHOLE = ("window", "order")   # whole numbers
 
 PEAK_ACTIONS = ("add", "remove", "clear", "auto")
 REMOVED_DIR = "removed"  # where `remove` puts the spectrum; session never scans it
@@ -127,15 +146,61 @@ class EditError(Exception):
 # -----------------------------------------------------------------------------
 # values and keys
 # -----------------------------------------------------------------------------
+def is_process(key):
+    return key == "process" or key.startswith("process.")
+
+
+def process_keys():
+    return [f"process.{step}{leaf}" for step, leaves in PROCESS_LEAVES.items()
+            for leaf in ("", *("." + name for name in leaves))]
+
+
 def check_key(key):
-    if key not in ALLOWED_KEYS:
-        raise EditError(f"unknown key {key!r}; the keys you can set or unset are: "
-                        f"{', '.join(ALLOWED_KEYS)}")
+    if key in ALLOWED_KEYS or key == "process" or key in process_keys():
+        return
+    raise EditError(f"unknown key {key!r}; the keys you can set or unset are: "
+                    f"{', '.join(ALLOWED_KEYS)}, {', '.join(process_keys())}")
+
+
+def _process_number(key, text, whole=False):
+    s = text.strip()
+    if not (_INT if whole else _NUMBER).match(s):
+        raise EditError(f"{key} needs a {'whole ' if whole else ''}number, got {text!r}")
+    return int(s) if whole else float(s)
+
+
+def parse_process_value(key, text):
+    """The value of process.STEP or process.STEP.SETTING as the manifest stores it."""
+    step, _, leaf = key[len("process."):].partition(".")
+    if key == "process":
+        raise EditError("set the parts of process, for example process.baseline=asls "
+                        "(unset process removes all of it)")
+    if leaf == "anchors":
+        return [_process_number(key, v) for v in text.split(",")]
+    if leaf == "flat_windows":
+        pairs = [pair.split("-") for pair in text.split(",")]
+        if any(len(pair) != 2 for pair in pairs):
+            raise EditError(f"{key} needs ranges such as 3900-3700,2700-2500, got {text!r}")
+        return [[_process_number(key, v) for v in pair] for pair in pairs]
+    if leaf:
+        return _process_number(key, text, leaf in PROCESS_WHOLE)
+    if step == "despike":
+        if text.strip().lower() != "on":
+            raise EditError("process.despike takes only 'on' (unset process.despike turns it off)")
+        return "on"
+    if step == "baseline":
+        method = text.strip().lower()
+        if method not in ("offset", "anchors", "asls"):
+            raise EditError(f"process.baseline needs offset, anchors or asls, got {text!r}")
+        return method
+    return _process_number(key, text, step == "smooth")
 
 
 def parse_value(key, text):
     """The JSON value for KEY=text: a number for the numeric keys, else the text."""
     check_key(key)
+    if is_process(key):
+        return parse_process_value(key, text)
     if key in TEXT_KEYS:
         return text
     s = text.strip()
@@ -322,6 +387,86 @@ def apply_unset(entry, keys):
     return changes
 
 
+def _process_changes(old, new):
+    """What differs between two "process" objects, one change per step."""
+    return [{"key": f"process.{k}", "old": old.get(k), "new": new.get(k)}
+            for k in PROCESS_LEAVES if old.get(k) != new.get(k)]
+
+
+def apply_process(entry, assignments=(), unset=()):
+    """Set or unset parts of the entry's "process". What is stored is complete: every setting of
+    each step, defaults included, so a later default cannot change an old figure."""
+    if "process" not in entry and not assignments:
+        return []
+    stored = entry.get("process", {})
+    if "process" in unset:
+        entry.pop("process", None)
+        return _process_changes(stored, {}) or [{"key": "process", "old": stored, "new": None}]
+    if not isinstance(stored, dict) or not all(isinstance(stored.get(k, {}), dict)
+                                               for k in processing.STEPS):
+        raise EditError("the stored \"process\" is not an object of steps; unset process first")
+    spec = {k: dict(v) if isinstance(v, dict) else v for k, v in stored.items()}
+    # A step's own value first (it can start the step, or change the method), then its settings.
+    for key, value in sorted(assignments, key=lambda a: a[0].count(".")):
+        step, _, leaf = key[len("process."):].partition(".")
+        if leaf:
+            if step == "baseline" and step not in spec:
+                raise EditError(f"{key}: choose the method too, for example process.baseline=asls")
+            spec.setdefault(step, {})[leaf] = value
+        elif step == "depth_warn":
+            spec[step] = value
+        elif step == "despike":
+            spec.setdefault(step, {})
+        elif step == "smooth":
+            spec.setdefault(step, {})["window"] = value
+        elif spec.get(step, {}).get("method") != value:   # another method has other settings
+            spec[step] = {"method": value}
+    touched = False
+    for key in unset:
+        step, _, leaf = key[len("process."):].partition(".")
+        where, name = (spec.get(step, {}), leaf) if leaf else (spec, step)
+        touched |= where.pop(name, None) is not None
+    if unset and not touched:
+        return []
+    if unset and not any(step in spec for step in processing.STEPS):
+        entry.pop("process")
+        return _process_changes(stored, {})
+    try:
+        new = processing.process_settings(spec)
+    except ValueError as err:
+        raise EditError(f"process: {err}")
+    changes = _process_changes(stored, new)
+    if changes:
+        entry["process"] = new
+    return changes
+
+
+def after_process(folder, entry):
+    """After "process" changed: try it on the entry's own spectrum, hang the labels of the stored
+    peaks on the trace as it is now (the wavenumbers stay) and return (changes, note).
+    EditError, before anything is written, for a correction the spectrum refuses, or when there
+    are labels to hang and no spectrum to hang them on."""
+    from . import ir_organize as _io
+    peaks = entry.get("peaks")
+    pairs = (isinstance(peaks, list) and bool(peaks)
+             and all(isinstance(p, (list, tuple)) and len(p) == 2 for p in peaks))
+    try:
+        raw = load_raw_ir(folder, entry)
+    except EditError:
+        if pairs:
+            raise
+        return [], None   # nothing drawn yet: the first session checks the correction
+    x, y, axis, _ = correct_ir(entry, raw)
+    changes = []
+    if pairs:
+        new = _io.relabel(peaks, x, y)
+        changes = [{"key": "peak", "old": list(a), "new": b}
+                   for a, b in zip(sorted(peaks, key=lambda p: p[0]), new) if list(a) != b]
+        if changes:
+            entry["peaks"] = new
+    return changes, _io.stored_peaks_note(entry, x, y, axis)
+
+
 def parse_peak_args(items, named=False):
     """['add', '1720', '3253'] -> ('add', [1720, 3253]), checked."""
     if not items:
@@ -361,7 +506,27 @@ def load_spectrum(folder, entry):
 
 
 def load_saved_ir(folder, entry):
-    """(x, y, axis, absorbance) of an IR entry as `irspec session` sees it: for an own .SPA entry
+    """(x, y, axis, absorbance) of an IR entry as `irspec session` draws it: load_raw_ir, then the
+    corrections of its "process" key."""
+    return correct_ir(entry, load_raw_ir(folder, entry))
+
+
+def correct_ir(entry, spectrum):
+    """The spectrum of load_raw_ir with the entry's "process" applied, as the session applies it."""
+    from . import spa_tool
+    x, y, axis, absorbance = spectrum
+    try:
+        settings = processing.entry_settings(entry)
+        if settings is None:
+            return spectrum
+        x, _, y, _ = processing.correct_drawn(x, y, settings, spa_tool.CLIP_CM)
+    except ValueError as err:
+        raise EditError(f"process: {err}")
+    return x, y, axis, absorbance
+
+
+def load_raw_ir(folder, entry):
+    """(x, y, axis, absorbance) of an IR entry before any correction: for an own .SPA entry
     the .SPA itself (session reads that), else the plain/ CSV session wrote, else csv/; for a
     reference spectrum the plain/ CSV. EditError (2) if there is none."""
     from . import ir_organize as _io
@@ -575,10 +740,15 @@ def format_changes(file, changes):
     if not changes:
         return f"{file}: no change"
     lines = [file]
+    moved = [c for c in changes if c["key"] == "peak" and c["old"] and c["new"]]
     for c in changes:
+        if c in moved:
+            continue
         old = "(not set)" if c["old"] is None else _show_value(c["old"])
         new = "(removed)" if c["new"] is None else _show_value(c["new"])
         lines.append(f"  {c['key']}: {old} -> {new}")
+    if moved:
+        lines.append(f"  peaks: {len(moved)} label heights worked out again")
     return "\n".join(lines)
 
 
@@ -612,20 +782,26 @@ def check_limits(entry):
             raise EditError(f"{lo} ({said[lo]}) must be below {hi} ({said[hi]})")
 
 
-def edit(folder, name, verb, items):
-    """Run `set`, `unset` or `peak` on the entry `name`. Returns (file, changes); writes only if needed."""
+def edit(folder, name, verb, items, picker=(), notes=None):
+    """Run `set`, `unset` or `peak` on the entry `name`. Returns (file, changes); writes only if
+    needed. `picker`: (key, value) pairs of PICKER_KEYS that `peak auto` stores and then uses.
+    `notes`, a list, gets the sentence about stored peaks after a change of "process"."""
     if verb == "set":
         plan = parse_assignments(items)  # checked before the manifest is even read
     elif verb == "unset":
         plan = parse_unset_keys(items)
     elif verb == "peak":
         plan = parse_peak_args(items, named=True)
+        if picker and plan[0] != "auto":
+            raise EditError("--threshold, --prominence and --distance go with peak auto")
     else:
         raise EditError(f"unknown action {verb!r}; use set, unset, peak, move or remove "
                         f"(or: irspec edit DIR show)")
     entries, text = read_manifest(folder)
     i = find_entry(entries, name)
     entry = entries[i]
+    if picker and (verb != "peak" or entry.get("kind", KIND) != KIND):
+        raise EditError("--threshold, --prominence and --distance go with peak auto on an IR entry")
     if verb == "peak":
         kind = kinds.of(entry) if entry.get("kind", kinds.DEFAULT.name) in kinds.REGISTRY else None
         if kind is kinds.GC:
@@ -633,11 +809,26 @@ def edit(folder, name, verb, items):
         elif kind is kinds.UVVIS:
             changes = apply_uvvis_peaks(entry, folder, *parse_peak_args(items))
         else:
-            changes = apply_peaks(entry, folder, *parse_peak_args(items))
+            changes = apply_set(entry, picker)
+            changes += apply_peaks(entry, folder, *parse_peak_args(items))
     else:
-        changes = apply_set(entry, plan) if verb == "set" else apply_unset(entry, plan)
         if verb == "set":
+            process = [a for a in plan if is_process(a[0])]
+            changes = apply_set(entry, [a for a in plan if not is_process(a[0])])
             check_limits(entry)
+        else:
+            process = [k for k in plan if is_process(k)]
+            changes = apply_unset(entry, [k for k in plan if not is_process(k)])
+        if process:
+            if entry.get("kind", KIND) != KIND:
+                raise EditError("process is for IR spectra only")
+            corrected = (apply_process(entry, assignments=process) if verb == "set"
+                         else apply_process(entry, unset=process))
+            if corrected:
+                labels, note = after_process(folder, entry)
+                changes += corrected + labels
+                if note and notes is not None:
+                    notes.append(note)
     if changes:
         write_atomic(manifest_path(folder), serialize(entries, text))
     return entry_file(entry), changes
@@ -767,6 +958,9 @@ def build_parser():
                         "FILE remove | show [FILE]")
     p.add_argument("--to", metavar="POSITION", default=None,
                    help="move: the new position of the entry (1 is first, or 'last')")
+    for key in PICKER_KEYS:
+        p.add_argument(f"--{key}", metavar="N", default=None,
+                       help=f"peak auto (IR): store this {key} in the entry and pick with it")
     p.add_argument("--json", action="store_true",
                    help="print one JSON object (set/unset/peak/move/remove) or the entries (show) on stdout")
     p.add_argument("--build", choices=BUILD_MODES, default=None,
@@ -799,13 +993,19 @@ def run_verb(args, rest):
                 + "\n  csv/ and plain/ files made for it are left in place; "
                   "run `irspec session` to redraw")
         return {"kind": kind, "file": file, "removed": entry, "moved_to": moved_to}, text
-    file, changes = edit(folder, file_arg, verb, rest[2:])
-    text = format_changes(file, changes)
+    picker = [(k, parse_value(k, getattr(args, k))) for k in PICKER_KEYS
+              if getattr(args, k) is not None]
+    notes = []
+    file, changes = edit(folder, file_arg, verb, rest[2:], picker, notes)
+    text = "\n".join([format_changes(file, changes), *(f"note: {n}" for n in notes)])
     if verb == "peak" and rest[2:3] == ["auto"] and kind == kinds.IR.name:
-        dropped = [str(c["old"][0]) for c in changes if c["new"] is None]
+        dropped = [str(c["old"][0]) for c in changes if c["key"] == "peak" and c["new"] is None]
         text += ("\npeak auto replaces the stored peaks, hand edits included"
                  + (f"; dropped: {', '.join(dropped)}" if dropped else ""))
-    return {"kind": kind, "file": file, "changes": changes}, text
+    payload = {"kind": kind, "file": file, "changes": changes}
+    if notes:
+        payload["notes"] = notes
+    return payload, text
 
 
 def stored_kind(folder, name):
@@ -851,6 +1051,8 @@ def main(argv=None):
                             "or  irspec edit DIR show [FILE]")
         if args.to is not None and rest[1] != "move":
             raise EditError("--to goes with move only")
+        if any(getattr(args, k) is not None for k in PICKER_KEYS) and rest[1:3] != ["peak", "auto"]:
+            raise EditError("--threshold, --prominence and --distance go with peak auto")
         if (args.md_name or args.pdfmd) and not args.build:
             raise EditError("--md-name and --pdfmd go with --build")
         payload, lines = run_verb(args, rest)
