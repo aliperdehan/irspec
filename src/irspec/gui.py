@@ -11,7 +11,10 @@ manifest.json at once; undo and redo last until the command ends. The spectra th
 changed. `irspec edit` needs a manifest.json, so the first change in a new folder does
 `irspec session DIR --setup` before it; when that would sort loose files into SPA/, jdx/ and so on,
 the page asks. A file dropped on the page is copied into the folder, never over another one.
-Figures and CSVs are made by `irspec session`, not by the window.
+
+The Figure tab shows the figure itself, drawn by TeX, matplotlib or R, whichever is installed. Export
+writes it into the folder, as `irspec plot DIR --only FILE` does, or the figures of the whole folder,
+as `irspec session DIR` does. The page shows the command for these too.
 
 The page is served by this command on 127.0.0.1, so no other computer can reach it, and the
 address it prints carries a key that is new each time. Close it with Ctrl-C.

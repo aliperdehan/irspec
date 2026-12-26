@@ -13,14 +13,18 @@ import collections
 import contextlib
 import copy
 import hashlib
+import importlib.util
+import io
+import json
 import os
 import secrets
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
 
-from . import __version__, edit, kinds, layout, preview, processing, session, spa_peaks
+from . import __version__, edit, export, gui_jobs, kinds, layout, mpl, preview, processing, session, single, spa_peaks
 from . import ir_organize as _io
 from .figure import FIGURES_NAME
 from .filenames import filename_component
@@ -35,12 +39,39 @@ MAX_FILE = 200                                 # MB: --max-file-size
 Step = collections.namedtuple("Step", "file words before after names", defaults=(None,))
 
 
+SHOWN = {"tex": "svg", "matplotlib": "svg", "r": "png"}   # what the Figure tab asks each program for
+SHOWN_DPI = 200                                # of R's, whose SVG needs a cairo that many a Mac lacks
+
+
+def drawers():
+    """The programs that can draw the figures on this computer, the reference first: `formats` are
+    what each can write, `shows` whether the Figure tab can show its figure."""
+    has = shutil.which
+    tex = [f for f, tools in {"pdf": (), "png": ("pdftoppm", "pdfinfo"), "tiff": ("pdftoppm", "pdfinfo"),
+                              "svg": ("pdftocairo", "pdfinfo"), "svg-text": ("mutool", "pdfinfo")}.items()
+           if has("lualatex") and all(map(has, tools))]
+    found = [{"id": "tex", "name": "TeX", "formats": [*tex, single.SOURCE]}]
+    if importlib.util.find_spec("matplotlib"):
+        found.append({"id": "matplotlib", "name": "Python", "formats": list(mpl.FORMATS)})
+    if has("Rscript"):
+        found.append({"id": "r", "name": "R", "formats": list(mpl.FORMATS)})
+    return [{**d, "shows": SHOWN[d["id"]] in d["formats"]} for d in found]
+
+
 class ApiError(Exception):
     """A request that cannot be answered: the HTTP status and a sentence for the person."""
 
     def __init__(self, status, message):
         super().__init__(message)
         self.status, self.message = status, message
+
+
+def _whole(text):
+    """Whether the manifest's text is complete: a session does not write it in one stroke."""
+    try:
+        return isinstance(json.loads(text or ""), list)
+    except ValueError:
+        return False
 
 
 def command_line(words):
@@ -62,9 +93,14 @@ class Api:
         self._writing = threading.RLock()
         self._undo, self._redo = [], []           # Steps, the newest last
         self._cached = None                       # (revision, plan)
+        self._exporting = False                   # a session runs in the folder, so nothing else may change it
+        self._jobs, self._figures = gui_jobs.Jobs(), {}      # _figures: what is drawn -> its job
+        self.drawers = drawers()
         self.calls = {"/api/folder": self.list, "/api/spectrum": self.spectrum,
-                      "/api/revision": lambda query: {"revision": self.revision()}}
-        self.changes = {"/api/edit": self.edit, "/api/try": self.attempt, "/api/undo": self.undo, "/api/redo": self.redo}
+                      "/api/revision": lambda query: {"revision": self.revision()},
+                      "/api/call": self.tex_call, "/api/job": self.job}
+        self.changes = {"/api/edit": self.edit, "/api/try": self.attempt, "/api/undo": self.undo, "/api/redo": self.redo,
+                        "/api/figure": self.figure, "/api/export": self.export, "/api/stop": self.stop}
 
     def handle(self, path, query):
         """(status, answer) of GET `path`."""
@@ -137,7 +173,7 @@ class Api:
         return {"version": __version__, "name": os.path.basename(self.folder) or self.folder,
                 "revision": revision, "check_every": self.check_every, "unfiled": len(planned),
                 "command": command_line(["irspec", "gui", self.given]),
-                "undo": undo, "redo": redo, "setup": self._setup(moves),
+                "undo": undo, "redo": redo, "setup": self._setup(moves), "drawers": self.drawers,
                 "takes": sorted(self._taken()), "max_bytes": self.max_bytes,
                 "spectra": [{**self._item(e), "listed": e["file"] in listed} for e in entries]}
 
@@ -186,6 +222,8 @@ class Api:
         manifest that is not as the last change left it was changed elsewhere: putting an old text
         back would lose that, so the history ends there."""
         with self._writing:
+            if self._exporting:
+                return None, None
             if self._undo or self._redo:
                 now = self._text()
                 if (self._undo and self._undo[-1].after != now) or (self._redo and self._redo[-1].before != now):
@@ -206,6 +244,8 @@ class Api:
 
     def _fresh(self, asked):
         """The plan, when the page has seen the folder as it is now."""
+        if self._exporting:
+            raise ApiError(409, "An export is still running. Nothing was changed.")
         revision, plan = self.plan()
         if asked.get("revision") != revision:
             raise ApiError(409, "The folder was changed by another program, so nothing was written. "
@@ -225,17 +265,7 @@ class Api:
             file = words[0]
             self._entry(entries, file)
             args = self._parse(words)
-            before = self._text()
-            if file not in listed:
-                if moves and asked.get("file_first") is not True:
-                    raise ApiError(409, "The loose files are not sorted into folders yet.")
-                with contextlib.redirect_stdout(sys.stderr):
-                    moved = session.set_up(self.folder)[0]
-                now = self._text()
-                if moved:
-                    self._undo.append(Step(file, None, before, now, [os.path.basename(p) for _, p in moved]))
-                    self._redo.clear()
-                before = now if moved else before or now
+            before = self._text() if file in listed else self._sort_first(asked, moves, file)
             changes = edit.run_verb(args, args.rest)[0]["changes"]
             answer = self._after(file)
             if "error" in answer:
@@ -245,6 +275,21 @@ class Api:
                 self._undo.append(Step(file, words, before, self._text()))
                 self._redo.clear()
             return {**answer, "folder": self.list({}), "changes": changes, "command": self._command(words)}
+
+    def _sort_first(self, asked, moves, file):
+        """Do `irspec session DIR --setup`: sorting the loose files is a step that Undo takes back.
+        Returns the manifest's text to go back to when the change itself is undone."""
+        if moves and asked.get("file_first") is not True:
+            raise ApiError(409, "The loose files are not sorted into folders yet.")
+        before = self._text()
+        with contextlib.redirect_stdout(sys.stderr):
+            moved = session.set_up(self.folder)[0]
+        now = self._text()
+        if not moved:
+            return before or now
+        self._undo.append(Step(file, None, before, now, [os.path.basename(p) for _, p in moved]))
+        self._redo.clear()
+        return now
 
     def attempt(self, asked):
         """The spectrum as `irspec edit DIR WORDS...` would leave it, with nothing written: what the
@@ -315,6 +360,148 @@ class Api:
         if not steps:
             raise ApiError(409, f"There is nothing to {what}.")
         return steps[-1]
+
+    # ---- figures and exports ------------------------------------------------------------------------
+    def close(self):
+        self._jobs.close()
+
+    def _drawer(self, asked):
+        found = next((d for d in self.drawers if d["id"] == asked.get("by")), None)
+        if found is None:
+            raise ApiError(400, "by must be one of " + ", ".join(d["id"] for d in self.drawers))
+        return found
+
+    def figure(self, asked):
+        """Start to draw the figure of `file` with the program `by`, or find the one drawn before: the
+        same entry and the same input give the same figure."""
+        by = self._drawer(asked)
+        if not by["shows"]:
+            raise ApiError(422, f"{by['name']} cannot draw a figure here: a program it needs is missing.")
+        _, (_, planned, _, entries) = self.plan()
+        entry = self._entry(entries, asked.get("file"))
+        note = self._item(entry)["note"]
+        if note:
+            raise ApiError(422, note)
+        words = ["--only", entry["file"], "--backend", by["id"]]
+        source = os.stat(planned.get(entry["file"]) or os.path.join(self.folder, *entry["file"].split("/")))
+        key = json.dumps([by["id"], entry, session.reference_name(self.folder, entry), source.st_size, source.st_mtime_ns])
+        job = self._figures.get(key)
+        if job is None or job.state in ("stopped", "failed"):
+            dpi = ["--dpi", str(SHOWN_DPI)] if SHOWN[by["id"]] == "png" else []
+            job = self._figures[key] = self._jobs.start(lambda out: [
+                ["plot", self.folder, *words, "--formats", SHOWN[by["id"]], *dpi, "--out", out]])
+        return {**self._told(job), "command": command_line(["irspec", "plot", self.given, *words])}
+
+    def export(self, asked):
+        """Write the figure of `file`, or with `all` those of the whole folder, with the program `by` in
+        each of `formats`: `irspec plot --only` or `irspec session`. With `only_say` nothing is
+        done: the answer has the commands and where the files go."""
+        by, formats, every = self._drawer(asked), asked.get("formats"), asked.get("all") is True
+        dpi = asked.get("dpi", 300)
+        if not isinstance(formats, list) or not all(f in by["formats"] for f in formats):
+            raise ApiError(400, f"formats must be a list of {', '.join(by['formats'])}")
+        pictures = [f for f in formats if f in export.FORMATS]
+        fine = ["--dpi", str(dpi)] if {"png", "tiff"} & set(formats) else []
+        if fine and (type(dpi) is not int or dpi < 1):
+            raise ApiError(422, "The resolution must be a whole number above 0.")
+        tex = by["id"] == "tex"
+        if every and tex:                         # the PDF, the .tex and the .md always come with a session
+            lines = [["session", "--build", "latex", *(["--formats", ",".join(pictures), *fine] if pictures else [])]]
+            if "pdf" not in by["formats"]:
+                raise ApiError(422, "There is no lualatex here to draw the whole folder.")
+        elif not formats:
+            raise ApiError(422, "Choose at least one format.")
+        elif every:
+            lines = [["session", "--build", "none"],
+                     ["plot", "--backend", by["id"], "--formats", ",".join(formats), *fine]]
+        else:
+            lines = [["plot", "--only", asked.get("file"), "--backend", by["id"], "--formats", ",".join(formats), *fine]]
+        with self._writing:
+            _, (moves, _, _, entries) = self.plan()
+            if not every:
+                note = self._item(self._entry(entries, asked.get("file")))["note"]
+                if note:
+                    raise ApiError(422, note)
+            into = [] if every and tex else ["figures"] if tex else ["figures", by["id"]]
+            say = {"commands": [command_line(["irspec", words[0], self.given, *words[1:]]) for words in lines],
+                   "into": "/".join([os.path.basename(self.folder), *into]) + "/"}
+            if asked.get("only_say") is True:
+                return say
+            self._fresh(asked)
+            commands = [[words[0], self.folder, *words[1:], *(["--json"] if words[0] == "session" else [])]
+                        for words in lines]
+            if not every:
+                return {**self._told(self._jobs.start(commands)), **say}
+            if moves:
+                self._sort_first(asked, moves, asked.get("file"))
+            self._history()
+            seen = [self._text()]                 # the manifest before, and as the session saves it
+
+            def watch():
+                now = self._text()
+                if len(seen) == 1 and now != seen[0] and _whole(now):
+                    seen.append(now)
+
+            def done():
+                with self._writing:
+                    self._exporting = False
+                    watch()
+                    self._adopt(*seen)
+            job = self._jobs.start(commands, watch=watch, done=done, hold=True)
+            self._exporting = True
+            job.thread.start()
+            return {**self._told(job), **say}
+
+    def _adopt(self, before, saved=None):
+        """A session saves the manifest too (peaks it picked, names). When nobody else has written it
+        since, undo and redo go on from what it saved."""
+        if saved is None or self._text() != saved:
+            return
+        if self._undo and self._undo[-1].after == before:
+            self._undo[-1] = self._undo[-1]._replace(after=saved)
+        if self._redo and self._redo[-1].before == before:
+            self._redo[-1] = self._redo[-1]._replace(before=saved)
+
+    def job(self, query):
+        """How a figure or an export stands: running, done, failed or stopped."""
+        return self._told(self._job(query))
+
+    def stop(self, asked):
+        job = self._job(asked)
+        job.stop()
+        return self._told(job)
+
+    def _job(self, asked):
+        job = self._jobs.get(asked.get("id"))
+        if job is None:
+            raise ApiError(404, "no such job")
+        return job
+
+    def _told(self, job):
+        return {"id": job.id, "state": job.state, "error": job.error and self._short(job.error),
+                "files": [{"name": self._name(p), "opens": os.path.isfile(p)} for p in job.files]
+                if job.state == "done" else []}
+
+    def _name(self, path):
+        """A written file as seen from the folder; one in the temporary folder by its name alone."""
+        inside = os.path.relpath(os.path.realpath(path), os.path.realpath(self.folder))
+        return os.path.basename(path) if inside.startswith(os.pardir) else inside.replace(os.sep, "/")
+
+    def made(self, query):
+        """The path of file `n` of a job that is done, or None: the only files of the folder that are
+        ever sent as they are."""
+        job, n = self._jobs.get(query.get("id")), query.get("n", "0")
+        if job is None or job.state != "done" or not (n.isascii() and n.isdigit()) or int(n) >= len(job.files):
+            return None
+        path = job.files[int(n)]
+        return path if os.path.isfile(path) else None
+
+    def tex_call(self, query):
+        """What `irspec plot DIR --only FILE --tex-call` prints."""
+        _, (_, _, _, entries) = self.plan()
+        entry = self._entry(entries, query.get("file"))
+        with self._writing, contextlib.redirect_stderr(io.StringIO()):       # its warnings are on the page already
+            return {"call": single.tex_call(self.folder, entry["file"])}
 
     # ---- files dropped on the page ------------------------------------------------------------------
     @staticmethod

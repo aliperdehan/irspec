@@ -5,10 +5,12 @@ would silently block, and everything it shows is compared with what the commands
 """
 import contextlib
 import http.client
+import importlib.util
 import io
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -22,7 +24,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from irspec import cli, edit, gui, gui_api, gui_server, layout, kinds, processing, session  # noqa: E402
+from irspec import cli, edit, gui, gui_api, gui_jobs, gui_server, layout, kinds, processing, session  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 PAGE = ROOT / "src" / "irspec" / "data" / "gui"
@@ -568,6 +570,246 @@ class CleaningUp(Lab):
         self.assertFalse(any("Pick again" in s for s in again["cleanup"]["said"]))
 
 
+MPL = importlib.util.find_spec("matplotlib") is not None
+
+
+class Exporting(Folder):
+    """The Figure tab and Export: commands that run beside the page."""
+
+    def api(self, *names):
+        api = gui_api.Api(organized(self.tmp, *(names or ("uvvis.vspd", "gc_lab4.RAW"))))
+        self.addCleanup(api.close)
+        return api
+
+    def post(self, api, path, status=200, **asked):
+        got, answer = api.change(path, asked)
+        self.assertEqual(got, status, answer)
+        return answer
+
+    def ended(self, api, answer):
+        for _ in range(600):
+            if answer["state"] != "running":
+                return answer
+            time.sleep(0.05)
+            answer = self.ask(api, "/api/job", id=answer["id"])
+        self.fail("it does not end")
+
+    def export(self, api, **asked):
+        return self.post(api, "/api/export", **{"by": "tex", "formats": ["source"], "file": "uv/uvvis.vspd",
+                                                "revision": api.revision(), **asked})
+
+    def command(self, api, *calls):
+        """Every command of the next exports is one of `calls` instead: a function, given the words."""
+        calls = iter(calls)
+        return mock.patch.object(gui_jobs.Job, "_call", lambda job, words: next(calls)(words))
+
+    @staticmethod
+    def session(api, then=lambda: None):
+        """A stand-in for a session that saves the manifest with a key more."""
+        def call(words):
+            entries = json.loads((Path(api.folder) / "manifest.json").read_text(encoding="utf-8"))
+            session._io.save_manifest(api.folder, [{**e, "name": "of_session"} for e in entries])
+            time.sleep(0)
+            then()
+            return 0, json.dumps({"outputs": {"pdf": None, "pictures": [], "markdown": "a.md", "tex": None}}), ""
+        return call
+
+    @unittest.skipUnless(MPL, "matplotlib not installed")
+    def test_a_figure_is_drawn_once_and_leaves_the_folder_alone(self):
+        api = self.api()
+        before = tree(api.folder)
+        first = self.post(api, "/api/figure", file="uv/uvvis.vspd", by="matplotlib")
+        self.assertEqual(first["command"], f"irspec plot {shlex.quote(api.given)} --only uv/uvvis.vspd --backend matplotlib")
+        done = self.ended(api, first)
+        self.assertEqual((done["state"], done["files"]), ("done", [{"name": "uvvis.svg", "opens": True}]))
+        path = api.made({"id": done["id"], "n": "0"})
+        self.assertIn("<svg", Path(path).read_text(encoding="utf-8")[:800])
+        self.assertEqual(tree(api.folder), before)
+        again = self.post(api, "/api/figure", file="uv/uvvis.vspd", by="matplotlib")
+        self.assertEqual((again["id"], again["state"]), (done["id"], "done"))
+        self.post(api, "/api/edit", words=["uv/uvvis.vspd", "set", "title=New"], revision=api.revision())
+        other = self.post(api, "/api/figure", file="uv/uvvis.vspd", by="matplotlib")
+        self.assertNotEqual(other["id"], done["id"])
+        self.assertEqual(self.post(api, "/api/stop", id=other["id"])["state"], "stopped")
+        api.close()
+        self.assertFalse(os.path.exists(path))
+
+    def test_the_commands_an_export_stands_for(self):
+        api = self.api()
+        d, only = shlex.quote(api.given), "--only uv/uvvis.vspd"
+        every = [{**x, "formats": [*gui_api.mpl.FORMATS, "source"]} for x in ({"id": "tex", "name": "TeX"}, {"id": "r", "name": "R"})]
+        with mock.patch.object(api, "drawers", every):
+            for asked, commands, into in (
+                    ({"formats": ["pdf"]}, [f"irspec plot {d} {only} --backend tex --formats pdf"], "my lab/figures/"),
+                    ({"formats": ["png", "source"], "dpi": 600},
+                     [f"irspec plot {d} {only} --backend tex --formats png,source --dpi 600"], "my lab/figures/"),
+                    ({"by": "r", "formats": ["svg"], "dpi": 0}, [f"irspec plot {d} {only} --backend r --formats svg"], "my lab/figures/r/"),
+                    ({"all": True, "formats": ["pdf"]}, [f"irspec session {d} --build latex"], "my lab/"),
+                    ({"all": True, "formats": ["pdf", "tiff"]}, [f"irspec session {d} --build latex --formats tiff --dpi 300"], "my lab/"),
+                    ({"all": True, "by": "r", "formats": ["png"]},
+                     [f"irspec session {d} --build none", f"irspec plot {d} --backend r --formats png --dpi 300"], "my lab/figures/r/")):
+                with self.subTest(asked=asked):
+                    before = tree(api.folder)
+                    self.assertEqual(self.export(api, only_say=True, **asked), {"commands": commands, "into": into})
+                    self.assertEqual(tree(api.folder), before)
+
+    def test_what_cannot_be_exported(self):
+        api = self.api("uvvis.vspd", "quant_510nm.vqud")
+        for status, asked in ((400, {"by": "word"}), (400, {"formats": "pdf"}), (400, {"formats": ["docx"]}), (422, {"formats": []}),
+                              (404, {"file": "../x"}), (404, {"file": None}), (422, {"file": "uv/quant_510nm.vqud"}),
+                              (409, {"revision": "old"})):
+            with self.subTest(asked=asked):
+                self.post(api, "/api/export", status, **{"by": "tex", "formats": ["source"], "file": "uv/uvvis.vspd",
+                                                         "revision": api.revision(), **asked})
+        with mock.patch.object(api, "drawers", [{"id": "r", "name": "R", "formats": ["png"], "shows": False}]):
+            self.post(api, "/api/export", 422, by="r", formats=["png"], dpi=0, file="uv/uvvis.vspd", revision=api.revision())
+            self.post(api, "/api/figure", 422, by="r", file="uv/uvvis.vspd")
+        self.assertFalse((Path(api.folder) / "figures").exists())
+        self.refused(api, "/api/job", id="none")
+        self.assertIsNone(api.made({"id": "none"}))
+
+    def test_one_spectrum_is_written_by_the_command_itself(self):
+        api = self.api()
+        text = api._text()
+        done = self.ended(api, self.export(api))
+        self.assertEqual((done["state"], done["error"]), ("done", None))
+        self.assertEqual(done["files"], [{"name": "figures/uvvis_source", "opens": False}])
+        self.assertIsNone(api.made({"id": done["id"], "n": "0"}))              # a folder is not sent
+        self.assertTrue((Path(api.folder) / "figures/uvvis_source/uvvis.tex").is_file())
+        self.assertEqual(api._text(), text)
+
+    def test_the_whole_folder_and_undo_goes_on(self):
+        api = self.api()
+        title = self.ask(api, "/api/spectrum", file="uv/uvvis.vspd")["title"]
+        for name in ("One", "Two"):
+            self.post(api, "/api/edit", words=["uv/uvvis.vspd", "set", f"title={name}"], revision=api.revision())
+        self.post(api, "/api/undo", revision=api.revision())
+        both = [{"id": "matplotlib", "name": "Python", "formats": ["png"], "shows": True}]
+        with mock.patch.object(api, "drawers", both), self.command(api, self.session(api), lambda words: (0, "font\nwrote /x/a.png\n", "")):
+            job = self.export(api, all=True, by="matplotlib", formats=["png"])
+            self.assertEqual([f["name"] for f in self.ended(api, job)["files"]], ["a.md", "a.png"])
+        self.assertIn("of_session", api._text())
+        folder = self.ask(api, "/api/folder")
+        self.assertTrue(folder["undo"].endswith("title=One"))
+        self.assertTrue(folder["redo"].endswith("title=Two"))
+        self.assertEqual(self.post(api, "/api/redo", revision=api.revision())["spectrum"]["title"], "Two")
+        self.post(api, "/api/undo", revision=api.revision())
+        self.assertEqual(self.post(api, "/api/undo", revision=api.revision())["spectrum"]["title"], title)
+
+    def test_a_change_from_outside_during_an_export_ends_undo(self):
+        api = self.api()
+        self.post(api, "/api/edit", words=["uv/uvvis.vspd", "set", "title=One"], revision=api.revision())
+        job = {}
+
+        def outside():
+            job["watch"]()                       # the export looks: the session has saved
+            run("edit", api.folder, "uv/uvvis.vspd", "set", "title=Theirs")
+        start = api._jobs.start
+
+        def started(*args, **calls):
+            job["watch"] = calls["watch"]
+            return start(*args, **calls)
+        with mock.patch.object(api._jobs, "start", started), self.command(api, self.session(api, outside)), \
+                mock.patch.object(api, "drawers", [{"id": "tex", "name": "TeX", "formats": ["pdf"]}]):
+            self.assertEqual(self.ended(api, self.export(api, all=True, formats=["pdf"]))["state"], "done")
+        self.assertIsNone(self.ask(api, "/api/folder")["undo"])
+        self.assertIn("Theirs", api._text())
+
+    def test_nothing_changes_the_folder_during_an_export(self):
+        api = self.api()
+        self.post(api, "/api/edit", words=["uv/uvvis.vspd", "set", "title=One"], revision=api.revision())
+        go, words = threading.Event(), ["uv/uvvis.vspd", "set", "title=Two"]
+        with mock.patch.object(api, "drawers", [{"id": "tex", "name": "TeX", "formats": ["pdf"]}]), \
+                self.command(api, self.session(api, lambda: go.wait(20))):
+            job = self.export(api, all=True, formats=["pdf"])
+            self.post(api, "/api/edit", 409, words=words, revision=api.revision())
+            self.post(api, "/api/undo", 409, revision=api.revision())
+            self.assertIsNone(self.ask(api, "/api/folder")["undo"])
+            go.set()
+            self.ended(api, job)
+        self.assertTrue(self.ask(api, "/api/folder")["undo"])
+        self.post(api, "/api/edit", words=words, revision=api.revision())
+
+    def test_loose_files_are_sorted_only_when_agreed(self):
+        api = gui_api.Api(lab(self.tmp, "uvvis.vspd"))
+        self.addCleanup(api.close)
+        before = tree(api.folder)
+        asked = {"by": "tex", "formats": ["pdf"], "file": "uv/uvvis.vspd", "all": True, "revision": api.revision()}
+        with mock.patch.object(api, "drawers", [{"id": "tex", "name": "TeX", "formats": ["pdf"]}]), self.command(api, self.session(api)):
+            self.post(api, "/api/export", 409, **asked)
+            self.assertEqual(tree(api.folder), before)
+            self.ended(api, self.post(api, "/api/export", file_first=True, **asked))
+        self.assertTrue((Path(api.folder) / "uv/uvvis.vspd").is_file())
+        self.post(api, "/api/undo", revision=api.revision())
+        self.assertTrue((Path(api.folder) / "uvvis.vspd").is_file())
+
+    def test_a_session_that_stops_says_why(self):
+        api = self.api("uvvis.vspd")
+        (Path(api.folder) / "jdx").mkdir(exist_ok=True)
+        shutil.copy(DATA / "phenacetin_quantir.jdx", Path(api.folder) / "jdx")
+        with mock.patch.object(api, "drawers", [{"id": "r", "name": "R", "formats": ["png"]}]):
+            done = self.ended(api, self.export(api, all=True, by="r", formats=["png"]))
+        self.assertEqual((done["state"], done["files"]), ("failed", []))
+        self.assertTrue(done["error"].startswith("jdx/phenacetin_quantir.jdx is a NIST QUANT-IR"), done["error"])
+        self.assertNotIn(self.tmp, done["error"])
+        self.post(api, "/api/edit", words=["uv/uvvis.vspd", "set", "title=Goes on"], revision=api.revision())
+
+    def test_two_first_jobs_at_once_share_the_temporary_folder(self):
+        jobs, made = gui_jobs.Jobs(), tempfile.TemporaryDirectory
+        self.addCleanup(jobs.close)
+
+        def slowly(**options):
+            time.sleep(0.2)
+            return made(**options)
+        started = []
+        with mock.patch.object(gui_jobs.tempfile, "TemporaryDirectory", slowly):
+            threads = [threading.Thread(target=lambda: started.append(jobs.start([]))) for _ in range(2)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(len({os.path.dirname(job.folder) for job in started}), 1)
+
+    @unittest.skipIf(os.name == "nt", "process groups are POSIX")
+    def test_a_stopped_command_takes_its_own_with_it(self):
+        jobs = gui_jobs.Jobs()
+        self.addCleanup(jobs.close)
+        job = jobs.start([["session", self.tmp]], hold=True)
+        script = Path(self.tmp) / "slow.py"
+        script.write_text("import subprocess, sys\np = subprocess.Popen(['sleep', '60'])\nprint(p.pid, file=open(sys.argv[1], 'w'), flush=True)\np.wait()\n",
+                          encoding="utf-8")
+        note, popen = Path(self.tmp) / "pid", subprocess.Popen
+        with mock.patch.object(gui_jobs.subprocess, "Popen", lambda words, **o: popen([sys.executable, str(script), str(note)], **o)):
+            job.thread.start()
+            for _ in range(200):
+                if note.exists() and note.read_text().strip():
+                    break
+                time.sleep(0.05)
+            job.stop()
+            job.thread.join(10)
+        self.assertEqual((job.state, job.thread.is_alive()), ("stopped", False))
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(note.read_text()), 0)
+
+    def test_who_can_draw(self):
+        def found(tools, matplotlib=False):
+            with mock.patch.object(gui_api.shutil, "which", lambda name: name in tools), \
+                    mock.patch.object(gui_api.importlib.util, "find_spec", lambda name: matplotlib or None):
+                return {d["id"]: (d["formats"], d["shows"]) for d in gui_api.drawers()}
+        five = list(gui_api.mpl.FORMATS)
+        self.assertEqual(found(()), {"tex": (["source"], False)})
+        self.assertEqual(found(("pdftocairo", "pdfinfo", "Rscript")), {"tex": (["source"], False), "r": (five, True)})
+        self.assertEqual(found(("lualatex",), True), {"tex": (["pdf", "source"], False), "matplotlib": (five, True)})
+        self.assertEqual(found(("lualatex", "pdftocairo", "pdftoppm", "pdfinfo", "mutool")),
+                         {"tex": (["pdf", "png", "tiff", "svg", "svg-text", "source"], True)})
+
+    def test_the_tex_call_is_the_commands(self):
+        api = self.api()
+        self.assertEqual(self.ask(api, "/api/call", file="gc/gc_lab4.RAW")["call"],
+                         run("plot", api.folder, "--only", "gc/gc_lab4.RAW", "--tex-call"))
+
+
 class Dropping(Folder):
     def add(self, api, name, data, length=None):
         return api.add(name, io.BytesIO(data), len(data) if length is None else length)
@@ -634,6 +876,30 @@ class Asking(unittest.TestCase):
         cookie = {"Cookie": cookie.split(";")[0]}
         self.assertIn(b"<title>irspec</title>", self.ask("/", cookie)[1])
         self.assertEqual(json.loads(self.ask("/api/folder", cookie)[1])["name"], "my lab")
+
+    def test_a_made_file_is_sent_and_nothing_else(self):
+        folder = Path(self.server.api.folder)
+        self.addCleanup(shutil.rmtree, folder / "made")
+        (folder / "made").mkdir()
+        job = mock.Mock(state="done", files=[])
+        for name in ("a b\u00e9.svg", "a.pdf", "a.md", "a.html", "gone.png"):
+            job.files.append(str(folder / "made" / name))
+            if name != "gone.png":
+                (folder / "made" / name).write_text(name, encoding="utf-8")
+        with mock.patch.object(self.server.api._jobs, "get", {"j": job}.get):
+            response, body = self.ask("/made?id=j&n=0", self.key)
+            self.assertEqual((response.status, body.decode()), (200, "a b\u00e9.svg"))
+            self.assertEqual(response.headers["Content-Type"], "image/svg+xml")
+            self.assertEqual(response.headers["Content-Disposition"], "inline; filename*=UTF-8''a%20b%C3%A9.svg")
+            self.assertIn("sandbox", response.headers["Content-Security-Policy"])
+            self.assertNotIn("script-src", response.headers["Content-Security-Policy"])
+            self.assertEqual(self.ask("/made?id=j&n=1", self.key)[0].headers["Content-Type"], "application/pdf")
+            self.assertTrue(self.ask("/made?id=j&n=2", self.key)[0].headers["Content-Type"].startswith("text/plain"))
+            for bad in ("id=j&n=3", "id=j&n=4", "id=j&n=5", "id=j&n=-1", "id=j&n=x", "id=k", ""):
+                self.assertEqual(self.ask("/made?" + bad, self.key)[0].status, 404, bad)
+            self.assertEqual(self.ask("/made?id=j&n=0")[0].status, 403)
+            job.state = "running"
+            self.assertEqual(self.ask("/made?id=j&n=0", self.key)[0].status, 404)
 
     def test_without_the_key_nothing_is_said(self):
         port = self.port

@@ -13,7 +13,6 @@ does the work deletes the line, or shortens it when a part is left. A new item g
 - [ ] `\irspectrum` reads `.SPA` and `.jdx` files itself, with ranges in the call [tex-package.md: Reading the instrument file]
 - [ ] `peaks=auto` in the call [tex-package.md: Automatic peaks in the call]
 - [ ] Upload to CTAN under the name `irspec`, in time for TeX Live 2027 [tex-package.md: The CTAN upload]
-- [ ] The window, step 4: the Figure tab and Export [gui.md: Step 4]
 - [ ] The window, later: Compare, controls for UV-Vis and GC, the Mac and Windows shells [gui.md: Later]
 - [ ] Session kinds for MS and NMR spectra read from pictures, then TLC [plot-kinds.md: MS, NMR and TLC as session kinds]
 - [ ] A JCAMP-DX writer and a command that builds the release folder of a spectra collection [collection.md: A JCAMP-DX writer; The dataset command]

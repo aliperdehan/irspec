@@ -14,21 +14,29 @@ connection, so that the rest of it cannot be taken for another request.
 """
 import hmac
 import json
+import os
 import secrets
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from socketserver import TCPServer
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 # Written out: on Windows `mimetypes` reads the registry, where a program may have changed .js.
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
         ".svg": "image/svg+xml", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8"}
+# What an export writes, to look at in a tab of its own.
+MADE = {".png": "image/png", ".tiff": "image/tiff", ".pdf": "application/pdf", ".svg": MIME[".svg"],
+        ".md": MIME[".txt"], ".tex": MIME[".txt"]}
 
 # The page's own files and nothing else: a title in a manifest can never run as a script.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+# matplotlib writes the colours of an SVG as styles; a browser shows no PDF in a sandbox.
+MADE_CSP = {".pdf": "frame-ancestors 'none'",
+            ".svg": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; sandbox"}
 
 JSON_TYPE, FILE_TYPE = "application/json", "application/octet-stream"
 DROP = "/api/add"               # its body is a file, every other one's is JSON
@@ -61,6 +69,10 @@ class Server(ThreadingHTTPServer):
         self.cookie = f"irspec_token_{port}"
         self.url = f"http://127.0.0.1:{port}/?t={self.token}"
 
+    def server_close(self):
+        super().server_close()
+        self.api.close()                          # ends what still runs and removes the drawn figures
+
     def server_bind(self):
         """Without HTTPServer's own step, which asks the network for this computer's name: where
         nothing answers, that takes half a minute."""
@@ -76,11 +88,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ---- answers --------------------------------------------------------------------------------
-    def send(self, status, data, mime, headers=()):
+    def send(self, status, data, mime, headers=(), csp=CSP):
         self.send_response(status)
         for key, value in (("Content-Type", mime), ("Content-Length", str(len(data))),
                            ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
-                           ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP),
+                           ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", csp),
                            ("Cross-Origin-Resource-Policy", "same-origin"), *headers):
             self.send_header(key, value)
         if self.close_connection:
@@ -175,10 +187,23 @@ class Handler(BaseHTTPRequestHandler):
                                f"HttpOnly; SameSite=Strict; Path=/")])
         if parts.path.startswith("/api/"):
             return self.send_json(*self.server.api.handle(parts.path, query))
+        if parts.path == "/made":
+            return self.send_made(self.server.api.made(query))
         found = self.server.files.get(parts.path)
         if found is None:
             return self.refuse(404, "not found")
         self.send(200, found.read_bytes(), MIME[suffix(found.name)])
+
+    def send_made(self, path):
+        """A picture or document that a job wrote."""
+        ending = suffix(path or "")
+        if ending not in MADE:
+            return self.refuse(404, "not found")
+        with open(path, "rb") as f:
+            data = f.read()
+        self.send(200, data, MADE[ending], [
+            ("Content-Disposition", "inline; filename*=UTF-8''" + quote(os.path.basename(path), safe=""))],
+            MADE_CSP.get(ending, CSP))
 
     def handle_any(self):
         try:

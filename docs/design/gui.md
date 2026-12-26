@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.7 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -9,7 +9,7 @@ True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
 - It invents nothing: it calls the same functions as the commands (commands.md, "Principles"). Every change is one that a
   command could make, saved in `manifest.json`; raw files are never changed. The matching command stands under the plot.
 - The look is the author's sketch A2 (2026-12-26). Left: the spectra by kind, each with a small trace. Middle: the plot, with
-  the tabs Edit, Compare and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
+  the tabs Edit, Compare (not built) and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
   not work yet is left out, not greyed.
 - No new dependencies, plain JavaScript, no build step.
 - Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or in its fields.
@@ -37,6 +37,17 @@ True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
   so placing is turned on at once. Points and peaks are both made by a click, hence the switch between them.
 - The warnings are said in plain words by `processing.plain_words`; the commands keep the exact ones. The AsLS weight `p`, the
   order of the smoothing and the spike threshold are left to `irspec edit`, which the page then shows and keeps.
+- The Figure tab shows what a command draws, not a picture of its own: the page has `irspec plot DIR --only FILE` run in a process
+  beside it, with a temporary folder as its `--out`. So a figure nobody waits for can be stopped, and looking writes nothing.
+  TeX comes first because it is the reference; it took 4 s for one figure and 12 s the first time (2026-12-27), hence Python's
+  stand-in, which differs only in the spacing of the y ticks and the margins. The panel serves both tabs.
+- Export of one spectrum does not depend on the others: a session stops at the first that cannot be drawn. Export of the
+  whole folder is the session itself, so it saves the manifest; Undo and Redo go on from what it saved, unless someone else
+  wrote the file meanwhile. Until it ends nothing else may change the folder.
+- An export is started and then asked about, because Safari gives up a request that has no answer within a minute.
+- Corners (the author found them "inconsistently squarish and roundish", 2026-12-27): what is pressed is round, what holds a
+  value is a soft box, large surfaces are cards. Three variables in `app.css`; no other corner size. The top bar has the tabs of
+  the sketch, an outlined pill and plain words; the grey switch is for settings only.
 - No change is lost. The page sends the revision it has seen, and when the folder has changed since, nothing is written. `edit`
   itself compares the manifest once more just before it writes. Undo ends where another program changed the manifest.
 - A change that leaves a spectrum impossible to draw is taken back at once and the reason shown.
@@ -50,7 +61,8 @@ True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
 | `gui.py` | the command and its options |
 | `gui_server.py` | HTTP and the checks, after pdfmd's `pdfmd_serve/shell.py` |
 | `gui_api.py` | the calls, without HTTP |
-| `data/gui/` | the page: `plot.js` draws, `app.js` does the rest |
+| `gui_jobs.py` | the commands that run beside the page |
+| `data/gui/` | the page: `plot.js` draws, `figure.js` has the Figure tab and Export, `app.js` does the rest |
 
 | Call | Answer |
 |---|---|
@@ -60,6 +72,11 @@ True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
 | `POST /api/try` | the same `words`, only `set` and `unset` of `process`: the spectrum they would give, nothing written |
 | `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change, and the files when that change sorted them; kept in memory while the command runs. `notice` says what could not be put back |
 | `POST /api/add?name=` | the body is a dropped file. It goes into its kind's folder when there is a manifest, else it lies loose like the others |
+| `POST /api/figure` | `file` and `by` (`tex`, `matplotlib`, `r`): starts to draw the figure, or finds the one drawn before |
+| `POST /api/export` | also `formats`, `dpi`, and `all` for the whole folder: starts the export; with `only_say` only the commands and the folder |
+| `GET /api/job?id=`, `POST /api/stop` | how a figure or an export stands: `running`, `done` with its `files`, `failed` with the `error`, `stopped` |
+| `GET /made?id=&n=` | file `n` of a job that is done, as it is |
+| `GET /api/call?file=` | what `irspec plot --only FILE --tex-call` prints |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |
 
 - The checks, in this order: the Host is this server, the Origin too when there is one, then the key. The key is new each
@@ -71,17 +88,15 @@ True as of irspec 0.8.6 (2026-12-27). How to use it: README.md, "In a window".
 - Constants of the page, not settings: the zoom speed, the 0.4 s without a step that end a pinch, the closest zoom, the label spacing, 4 pixels between a click and a
   drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
   listed before "more", the steps of a sliding number with the pixels for one step, and the ends of the sliders: stiffness 10² to
-  10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`).
+  10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`); 0.25 s between two questions about a running command, and
+  1440 pixels for the enlarged page (`figure.js`, `app.css`); 200 dpi for R's figure in the tab (`gui_api.py`); 0.1 s between two
+  looks at a command and the last 900 characters of its error (`gui_jobs.py`).
 - `file` is looked up in the list and never used as a path, so only listed files are opened.
 - `tests/test_gui.py` compares the answers with what the commands print. The page itself is looked at in a real browser.
 
 ## Steps
 
 One version for each, and the author tries it before the next.
-
-### Step 4: the Figure tab and Export
-Not built. The real figure, and every export irspec has: the TeX call, a standalone page, Markdown or TeX source, and the
-pictures made without TeX. TeX is one way out, used when it is installed.
 
 ### Later
 Not built. The Compare tab, controls for the peaks of UV-Vis and GC, `peak_a` for a QUANT-IR file, dropped pictures,

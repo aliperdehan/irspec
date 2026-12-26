@@ -618,8 +618,13 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   `manifest.json` yet, the first change sorts the loose files into `SPA/`, `jdx/` and so on. The page
   asks before it does. Undo puts them back, and so does `irspec session DIR --unsort` at any later time.
   The spectra themselves are never changed.
-- **The figures come from `irspec session`.** Run it after editing to make the CSVs and the PDF.
-  Export and peaks of UV-Vis and GC come later ([plan](docs/design/gui.md)).
+- **Figure.** This tab shows the figure as it will be exported, drawn by TeX, Python (matplotlib) or R,
+  whichever is installed. Click the page to enlarge it. A change on the right draws it again; while TeX
+  is at work, Python's version stands in. The zoom of the plot does not count here, the range does.
+- **Export.** Writes this spectrum, or the whole folder, as PDF, PNG, TIFF, SVG or TeX source into the
+  folder, and lists the files. **The TeX for your own document** has the call to paste into a report.
+  The commands are [`irspec plot --only`](#drawing-without-tex-matplotlib-and-r) and `irspec session`.
+  Changing the peaks of UV-Vis and GC comes later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that
   is new each time. Close it with Ctrl-C in the terminal.
 

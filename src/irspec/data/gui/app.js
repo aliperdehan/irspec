@@ -2,6 +2,7 @@
 // sends each change as the words of one `irspec edit` command.
 // Titles and names come from files, so they are only ever set as text, never as HTML.
 import {CLICK, FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, round, roundStep, thumbnail} from "/gui/plot.js";
+import {figures} from "/gui/figure.js";
 
 const GROUPS = {ir: "IR", uvvis: "UV-Vis", gc: "GC", calibration: "Calibration"};
 const THUMB = [54, 36];
@@ -30,6 +31,30 @@ const plot = new Plot($("plot"), {
   points: placePoints,
 });
 
+const figure = figures({
+  ask, post, settled, say: notice, file: () => state.file, folder: () => state.folder, mayDraw: () => Boolean(plot.spectrum),
+  sortFirst: () => askToSort(state.folder.setup), reload: async () => { await load(); showChosen(true); },
+  command: text => { $("command").textContent = text; },
+});
+
+// ---- the tabs -----------------------------------------------------------------------------------------
+// The panel serves both: in the Figure tab a change draws the figure again.
+const tab = () => document.querySelector("#tabs input:checked").value;
+
+async function showTab(name) {
+  if (!state.folder) name = "edit";
+  document.querySelector(`#tabs [value=${name}]`).checked = true;
+  const drawn = name === "figure";
+  if (drawn) { if (plot.placing) setPlacing(false); choosePeak(null); await settled(); }
+  if (tab() !== name) return;                    // turned back meanwhile
+  $("plot").toggleAttribute("hidden", drawn);
+  $("reading").hidden = $("zoom").hidden = drawn;
+  if (!drawn) $("figure").hidden = true;
+  figure.turn(drawn);
+  if (!drawn && state.folder) showChosen(true);
+}
+for (const input of document.querySelectorAll("#tabs input")) input.addEventListener("change", () => showTab(input.value));
+
 // ---- asking the server ------------------------------------------------------------------------------
 let queue = Promise.resolve();
 // One question at a time, so an answer from before a change can never land after it.
@@ -49,7 +74,7 @@ async function ask(path, options) {
   return answer;
 }
 
-const post = (path, body) => ask(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+function post(path, body) { return ask(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); }
 
 function say(text) {
   $("message").textContent = text || "";
@@ -238,8 +263,9 @@ function showChosen(keep = false) {
   const item = state.folder.spectra.find(s => s.file === state.file), spectrum = state.spectra.get(state.file);
   if (!item) {
     plot.show(null);
-    $("panel").hidden = true;
+    $("panel").hidden = $("export").hidden = true;
     $("command").textContent = state.folder.command;
+    figure.show();
     say(`No spectra here yet. Drop ${state.folder.takes.join(", ")} files on this page.`);
     return;
   }
@@ -253,9 +279,11 @@ function showChosen(keep = false) {
     plot.choose(i < 0 ? null : i);
   }
   $("panel").hidden = Boolean(trouble);
+  $("export").hidden = false;
   const last = state.last?.file === state.file ? state.last.command : null;
   $("command").textContent = last || (!trouble && spectrum.command) || state.folder.command;
   if (!trouble) drawPanel(spectrum);
+  figure.show();
 }
 
 const plain = (value, span) => number(value, Math.max(0, 2 - Math.floor(Math.log10(span)))).replace(/\u2009/g, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
@@ -353,7 +381,7 @@ function showSmoothing(points) {
 }
 
 function setPlacing(on) {
-  if (on) choosePeak(null);
+  if (on) { choosePeak(null); if (tab() === "figure") showTab("edit"); }
   plot.placing = on;
   $("place").textContent = on ? "Done" : "Place them";
   $("place").setAttribute("aria-pressed", String(on));
@@ -392,6 +420,7 @@ function drawChips(spectrum) {
 
 // ---- the chosen peak ---------------------------------------------------------------------------------
 async function choosePeak(i) {
+  if (i !== null && tab() === "figure") await showTab("edit");          // only the plot can show it
   if (state.move) {                              // saving a move redraws the peaks: find this one again
     const x = i === null ? null : plot.spectrum.peaks[i][0], same = i === plot.chosen;
     await settled();
@@ -656,12 +685,12 @@ $("plot").addEventListener("keydown", event => {
 document.addEventListener("keydown", event => { if (event.key === "Escape" && plot.placing) setPlacing(false); });
 // Safari leaves the keyboard with nobody after a click on a button: such a key is meant for the plot.
 document.addEventListener("keydown", event => {
-  if (event.target !== document.body || event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;
+  if (event.target !== document.body || tab() === "figure" || document.querySelector("dialog[open]") || event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;
   $("plot").focus({preventScroll: true});
   if (!$("plot").dispatchEvent(new KeyboardEvent("keydown", {key: event.key, shiftKey: event.shiftKey, cancelable: true}))) event.preventDefault();
 });
 document.addEventListener("keydown", event => {
-  if (!(event.metaKey || event.ctrlKey) || event.altKey || $("ask").open) return;
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || document.querySelector("dialog[open]")) return;
   const {target} = event, typing = !state.slide && target.matches?.("input[type=text]") && target.value !== target.dataset.saved;
   const key = event.key.toLowerCase(), which = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
   if (!which || typing) return;                  // the field's own undo

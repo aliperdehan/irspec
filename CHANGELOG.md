@@ -2,6 +2,22 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.7 — 2026-12-27
+
+Pre-edit state: commit `0df27638`.
+
+- The window has the tab **Figure**: the figure as it will be exported, drawn by TeX, Python
+  (matplotlib) or R, whichever is installed. A change in the panel draws it again. TeX takes some
+  seconds, so Python's drawing stands in until it is ready. Nothing is written into the folder.
+- **Export** writes the figure of one spectrum (`irspec plot DIR --only FILE`) or those of the
+  whole folder (`irspec session DIR`, and `irspec plot DIR` without TeX) as PDF, PNG, TIFF, SVG,
+  SVG with editable text, or TeX source. It shows the command, the folder, the files it wrote,
+  and the TeX for a document of your own. It can be stopped.
+- Undo goes on after an export of the whole folder, although that saves `manifest.json` too.
+- The top bar follows the sketch: the tabs, Undo and Redo, and Export above the panel. The
+  corners have three sizes instead of a dozen: what is pressed is round, what holds a value is a
+  soft box, large surfaces are cards.
+
 ## v0.8.6 — 2026-12-27
 
 Pre-edit state: commit `5ccd23df`.

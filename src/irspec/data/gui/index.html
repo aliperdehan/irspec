@@ -21,9 +21,12 @@
     <input id="files" type="file" multiple tabindex="-1">
   </label>
 </nav>
-<main>
-  <div id="bar">
-    <p id="reading"></p>
+<header id="bar">
+  <div>
+    <div id="tabs" class="tabs" role="radiogroup" aria-label="View">
+      <label title="Change the spectrum"><input type="radio" name="tab" value="edit" checked><span>Edit</span></label>
+      <label title="The figure as it will be exported"><input type="radio" name="tab" value="figure"><span>Figure</span></label>
+    </div>
     <div id="zoom" role="group" aria-label="Zoom">
       <button id="whole" type="button" class="pill" title="The whole spectrum again (0). A right click goes back one zoom." hidden>Show all</button>
       <button id="out" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
@@ -34,8 +37,19 @@
       <button id="redo" type="button" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10l0 6l-6 0M19.500 15.500C17 9 7 6.500 4 16"/></svg></button>
     </div>
   </div>
+  <button id="export" type="button" class="pill main">Export</button>
+</header>
+<main>
   <div id="stage">
     <svg id="plot" tabindex="0" role="img"></svg>
+    <p id="reading"></p>
+    <div id="figure" hidden>
+      <div id="figure-head">
+        <p id="figure-state" role="status"></p>
+        <div id="drawers" class="tabs" role="radiogroup" aria-label="Drawn by"></div>
+      </div>
+      <div id="paper"></div>
+    </div>
     <div id="bubble" role="group" aria-label="The chosen peak" hidden>
       <strong id="bubble-x"></strong><span id="bubble-y"></span>
       <span id="bubble-move">
@@ -117,6 +131,34 @@
     <p>The same as a command:</p>
     <p id="ask-command" class="typed"></p>
     <div class="buttons"><button value="no">Not now</button><button value="yes" class="main">Sort and save</button></div>
+  </form>
+</dialog>
+<dialog id="export-ask" aria-labelledby="export-title">
+  <form method="dialog">
+    <h2 id="export-title">Export</h2>
+    <div id="export-form">
+      <div id="which" class="choice" role="radiogroup" aria-label="Which spectra">
+        <label><input type="radio" name="which" value="one" checked><span>This spectrum</span></label>
+        <label><input type="radio" name="which" value="all"><span id="which-all"></span></label>
+      </div>
+      <p id="by-name">Drawn by</p>
+      <div id="by" class="choice" role="radiogroup" aria-labelledby="by-name"></div>
+      <div id="formats" role="group" aria-label="Formats"></div>
+      <label id="dpi-row" class="row" for="dpi">Resolution <span><input id="dpi" type="text" inputmode="numeric" value="300" autocomplete="off"> dpi</span></label>
+      <p id="export-also"></p>
+      <p>Into <b id="export-into"></b></p>
+      <p>The same as a command:</p>
+      <p id="export-command" class="typed"></p>
+      <details id="call-row">
+        <summary>The TeX for your own document</summary>
+        <pre id="call" class="typed"></pre>
+        <p>It needs <code>\usepackage{irspec}</code> and the CSV it names. The format <b>TeX source</b>, drawn by TeX, writes both. <button id="copy" type="button" class="link">Copy</button></p>
+      </details>
+    </div>
+    <p id="export-state" role="status" hidden></p>
+    <ul id="made" hidden></ul>
+    <p id="export-trouble" role="alert" hidden></p>
+    <div class="buttons"><button id="export-close" value="no">Cancel</button><button id="export-go" type="button" class="main">Export</button></div>
   </form>
 </dialog>
 <div id="drop" hidden><p>Drop to add to <b id="drop-folder"></b></p></div>
