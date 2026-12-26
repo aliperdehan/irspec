@@ -20,6 +20,7 @@ irspec session my_lab_folder/ --formats png,svg
 [Install](#install) · [Quick start](#quick-start) · [Inputs](#session-inputs) ·
 [Calibration curves](#calibration-curves) ·
 [Names](#names) · [CSV files](#csv-files) · [Manifest](#the-manifest) · [Editing](#editing-the-manifest-irspec-edit) ·
+[Window](#in-a-window-irspec-gui) ·
 [Pictures](#pictures-png-tiff-svg) · [Without TeX](#drawing-without-tex-matplotlib-and-r) ·
 [PDF build](#how-the-pdf-is-made) · [All commands](#the-other-commands) ·
 [Trust](#can-i-trust-the-output) · [Versioning](#versioning) · [Roadmap](#roadmap) ·
@@ -574,6 +575,32 @@ is read from where it lies.
   error and the others are still shown); 2 when `DIR` is not a folder, has no spectra, its
   `manifest.json` cannot be used, or `--width`/`--height` are too small. The reason is on stderr.
 
+## In a window: `irspec gui`
+
+```
+irspec gui my_lab_folder/
+```
+
+This opens the folder in your browser. The spectra stand on the left, sorted by kind. The chosen one
+is in the middle, and its title, range, corrections and peaks are on the right. It draws IR, UV-Vis
+and GC. A picture shows once `irspec session` has read it, and a calibration is listed without a plot.
+
+- **Zoom and move.** Scroll over the plot to zoom, or over the y numbers to zoom in height. Drag to
+  move. Double-click, or press `0`, to see all of it again. `+`, `−` and the arrow keys work too.
+- **Find a peak.** Click its number on the right to mark it in the plot.
+- **It only shows, for now.** Nothing in the folder is changed, and it needs no `manifest.json`. Change
+  a title or a peak with [`irspec edit`](#editing-the-manifest-irspec-edit) and the page follows. Editing
+  in the window comes next ([plan](docs/design/gui.md)).
+- **It stays on your computer.** No other computer can reach the page, and its address carries a key that
+  is new each time. Close it with Ctrl-C in the terminal.
+
+| Option | Meaning |
+|---|---|
+| `--no-browser` | print the address and open nothing |
+| `--check-every SECONDS` | how often the page looks for changes on disk (default 1; 0 for never) |
+
+The labels are placed for the screen, so they can stand elsewhere than in the figure.
+
 ## Pictures: PNG, TIFF, SVG
 
 `--formats` takes a comma-separated list. The pictures are made **from the figure
@@ -709,6 +736,7 @@ all you need. Each has its own `--help`.
 | `irspec edit DIR` | set or unset a manifest key, edit peaks, reorder or remove an entry, show the entries ([above](#editing-the-manifest-irspec-edit)) | `irspec edit own-29.09/ X set ymin=-5` |
 | `irspec process FILE...` | [despike, correct a baseline or smooth IR spectra](docs/process.md) | `irspec process X.csv --baseline offset --json` |
 | `irspec preview FILE` | one spectrum as text in the terminal, with its peaks ([above](#looking-at-a-spectrum-in-the-terminal-irspec-preview)) | `irspec preview own-29.09/SPA/X.SPA --ascii` |
+| `irspec gui DIR` | the folder's spectra in a window of the browser ([above](#in-a-window-irspec-gui)) | `irspec gui own-29.09/` |
 | `irspec plot DIR` | the figures drawn by matplotlib or R, no TeX | `irspec plot own-29.09/ --backend r --formats png` |
 | `irspec spa` | `.SPA` → CSVs and peaks; `batch` for several, `plot` for a legacy matplotlib PNG/SVG | `irspec spa convert run.SPA` |
 | `irspec jdx` | `.jdx` → CSVs, one file or a folder | `irspec jdx convert X.jdx --name X --out csv/X.csv --plain-out plain/X.csv` |
@@ -815,7 +843,8 @@ student's data and no instructor's material is in this repository.
 - **0.1.0** was the first release: the TeX pipeline, the exports and the matplotlib
   and R backends. **0.2.0** added the command-line foundation: `irspec edit`,
   `irspec preview`, `--json` and [`docs/schema.md`](docs/schema.md). **0.3.0** opened
-  the GC line with `irspec gc`, breaking nothing of 0.2. **1.0.0** is
+  the GC line with `irspec gc`, breaking nothing of 0.2. **0.8.0** opened the window,
+  `irspec gui`. **1.0.0** is
   planned for when the formats have settled.
 - The version lives in one place, `irspec.__version__`. A release is a git tag
   `vX.Y.Z` plus an entry in `CHANGELOG.md`.
@@ -838,7 +867,8 @@ Anything that depends on irspec before 1.0 should pin the minor version
   `irspec process` supports despiking, baseline correction and smoothing, and the manifest's `process`
   key puts the result in the figure. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
-- a **GUI** over the same commands: a page in the browser, with a small native window around it.
+- **A window** (`irspec gui`) shows a folder's spectra in the browser. Still to come: editing, live corrections,
+  the finished figure and export, and small native windows for Mac and Windows.
 
 What is open is listed in [`TODO.md`](TODO.md); the reasons and the design are in [`docs/design/`](docs/design/).
 

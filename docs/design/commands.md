@@ -1,6 +1,6 @@
 # Commands: editing, JSON, preview, processing
 
-True as of irspec 0.7.20 (2026-12-26). How to use them: README.md, `docs/process.md`; every key: `docs/schema.md`.
+True as of irspec 0.8.0 (2026-12-26). How to use them: README.md, `docs/process.md`; every key: `docs/schema.md`.
 
 ## Principles, for every command
 

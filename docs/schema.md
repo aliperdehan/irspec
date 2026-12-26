@@ -193,6 +193,7 @@ exports and fits their standards.
 | `ymin` | number or null | |
 | `xlim`, `ylim` | `[left, right]`, `[bottom, top]` | the frame the figure would have: the crop or 4000 to 650, and the y axis with its padding |
 | `peaks` | list of `[wavenumber, label_y]` | |
+| `names` | list of string | GC only: peak names, same order as `peaks`; empty for a peak without one |
 | `peaks_from` | string | `"automatic"` or `"manifest.json"` |
 
 ## `irspec peaks FILE --json`

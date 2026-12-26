@@ -1,0 +1,472 @@
+"""irspec gui: what the page is told (gui_api), who may ask (gui_server) and the command itself.
+
+The page is looked at in a real browser by hand; here its files are checked for what the server's rules
+would silently block, and everything it shows is compared with what the commands print.
+"""
+import contextlib
+import http.client
+import io
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+from irspec import cli, gui, gui_api, gui_server, layout, kinds, session  # noqa: E402
+
+DATA = ROOT / "tests" / "data"
+PAGE = ROOT / "src" / "irspec" / "data" / "gui"
+SPA = "PHENACETIN_CRUDE_LR1-2.SPA"
+LOOSE = {SPA: SPA, "phenacetin_T.jdx": "62-44-2-IR.jdx", "uvvis.vspd": "uvvis.vspd",
+         "gc_lab4.RAW": "gc_lab4.RAW", "quant_510nm.vqud": "quant_510nm.vqud"}
+
+
+def lab(d, *names):
+    """A folder "my lab" with sample files lying loose in it, the way one arrives (default: all)."""
+    folder = Path(d) / "my lab"
+    folder.mkdir()
+    for name in names or LOOSE:
+        shutil.copy(DATA / name, folder / LOOSE[name])
+    return folder
+
+
+def organized(d, *names):
+    folder = lab(d, *names)
+    run("session", folder, "--build", "none")
+    return folder
+
+
+def run(*argv):
+    """stdout of `irspec <argv>`, in this process."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        try:
+            cli.main([str(a) for a in argv])
+        except SystemExit as e:
+            if e.code:
+                raise AssertionError(f"irspec {argv}: {e.code}") from e
+    return out.getvalue()
+
+
+def tree(folder):
+    return sorted((str(p.relative_to(folder)), p.stat().st_size, p.stat().st_mtime_ns)
+                  for p in Path(folder).rglob("*"))
+
+
+class Folder(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+
+    def ask(self, api, path, **query):
+        status, answer = api.handle(path, query)
+        self.assertEqual(status, 200, answer)
+        return answer
+
+    def refused(self, api, path, **query):
+        status, answer = api.handle(path, query)
+        self.assertNotEqual(status, 200)
+        self.assertEqual(set(answer), {"error"})
+        self.assertNotIn(self.tmp, answer["error"])       # not the folder's own path
+        return status, answer["error"]
+
+
+class Listing(Folder):
+    def test_a_loose_folder_lists_what_a_session_would_make(self):
+        folder = lab(self.tmp)
+        answer = self.ask(gui_api.Api(folder), "/api/folder")
+        planned = json.loads(run("session", folder, "--preview", "--json"))
+        self.assertEqual({(s["file"], s["kind"], s["title"]) for s in answer["spectra"]
+                          if s["kind"] != "calibration"},
+                         {(s["will_be_filed_as"], s["kind"], s["title"]) for s in planned["spectra"]})
+        self.assertEqual([s["file"] for s in answer["spectra"] if s["kind"] == "calibration"],
+                         planned["calibrations"])
+        self.assertEqual((answer["name"], answer["unfiled"]), ("my lab", len(LOOSE)))
+
+    def test_looking_writes_nothing(self):
+        loose, filed = lab(self.tmp), Path(self.tmp) / "filed"
+        shutil.copytree(loose, filed)
+        run("session", filed, "--build", "none")
+        for folder in (loose, filed):
+            with self.subTest(folder=folder.name):
+                before, api = tree(folder), gui_api.Api(folder)
+                for item in self.ask(api, "/api/folder")["spectra"]:
+                    api.handle("/api/spectrum", {"file": item["file"]})
+                self.ask(api, "/api/revision")
+                self.assertEqual(tree(folder), before)
+
+    def test_the_manifests_order_and_titles(self):
+        folder = organized(self.tmp, SPA, "phenacetin_T.jdx")
+        run("edit", folder, "62-44-2-IR", "move", "--to", "1")
+        run("edit", folder, "62-44-2-IR", "set", "title=Phenacetin <NIST>")
+        spectra = self.ask(gui_api.Api(folder), "/api/folder")["spectra"]
+        self.assertEqual([s["title"] for s in spectra], ["Phenacetin <NIST>", "PHENACETIN_CRUDE_LR1-2"])
+
+    def test_an_empty_folder_is_an_empty_list(self):
+        self.assertEqual(self.ask(gui_api.Api(self.tmp), "/api/folder")["spectra"], [])
+
+    def test_a_broken_manifest_is_said_and_mended(self):
+        folder = organized(self.tmp, SPA)
+        api, manifest = gui_api.Api(folder), folder / "manifest.json"
+        good = manifest.read_bytes()
+        manifest.write_text("[{", encoding="utf-8")
+        status, error = self.refused(api, "/api/folder")
+        self.assertEqual(status, 422)
+        self.assertIn("manifest.json cannot be used", error)
+        manifest.write_bytes(good)
+        self.assertEqual(len(self.ask(api, "/api/folder")["spectra"]), 1)
+
+    def test_a_name_that_no_file_can_have_is_an_answer(self):
+        """SessionError is a SystemExit: in a thread of the server it must not end the request."""
+        folder = organized(self.tmp, SPA)
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        manifest[0]["name"] = "../elsewhere"
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        self.assertEqual(self.refused(gui_api.Api(folder), "/api/folder")[0], 422)
+
+    def test_a_folder_that_went_away(self):
+        folder = lab(self.tmp, SPA)
+        api = gui_api.Api(folder)
+        folder.rename(Path(self.tmp) / "renamed")
+        self.assertEqual(self.refused(api, "/api/folder")[0], 410)
+
+
+class Revision(Folder):
+    def test_it_follows_the_inputs_and_nothing_else(self):
+        folder = organized(self.tmp, SPA)
+        api = gui_api.Api(folder)
+        first = api.revision()
+        self.assertEqual(first, api.revision())
+        self.assertEqual(first, self.ask(api, "/api/folder")["revision"])
+        for name in ("figures.json", "report.pdf", ".hidden"):
+            (folder / name).write_text("something else", encoding="utf-8")
+        self.assertEqual(first, api.revision())
+        seen = [first]
+        for change in (lambda: run("edit", folder, SPA, "set", "title=New"),
+                       lambda: shutil.copy(DATA / "uvvis.vspd", folder),
+                       lambda: (folder / "cas_names.json").write_text("{}", encoding="utf-8"),
+                       lambda: os.utime(folder / "SPA" / SPA, (1, 1)),
+                       lambda: (folder / "plain" / "PICTURE.csv").write_text("x", encoding="utf-8")):
+            change()
+            seen.append(api.revision())
+        self.assertEqual(len(set(seen)), len(seen))
+
+    def test_the_list_and_the_spectrum_follow_an_edit(self):
+        folder = organized(self.tmp, SPA)
+        api, file = gui_api.Api(folder), f"SPA/{SPA}"
+        old = self.ask(api, "/api/spectrum", file=file)
+        run("edit", folder, SPA, "set", "title=Crude", "xmin=1000")
+        run("edit", folder, SPA, "peak", "remove", "1656.6")
+        new = self.ask(api, "/api/spectrum", file=file)
+        self.assertEqual((new["title"], new["xlim"]), ("Crude", [4000, 1000]))
+        self.assertEqual(len(new["peaks"]), len(old["peaks"]) - 1)
+        self.assertNotEqual(new["revision"], old["revision"])
+
+
+class Spectrum(Folder):
+    def test_it_is_the_previews_own_object(self):
+        folder = organized(self.tmp)
+        run("edit", folder, SPA, "set", "process.baseline=asls", "process.smooth=9")
+        api = gui_api.Api(folder)
+        drawn = [s for s in self.ask(api, "/api/folder")["spectra"] if not s["note"]]
+        self.assertEqual({s["kind"] for s in drawn}, {"ir", "uvvis", "gc"})
+        for item in drawn:
+            with self.subTest(file=item["file"]):
+                told = self.ask(api, "/api/spectrum", file=item["file"])
+                shown = json.loads(run("preview", folder / item["file"], "--json", "--points"))
+                self.assertEqual({k: told[k] for k in shown if k != "file"},
+                                 {k: v for k, v in shown.items() if k != "file"})
+                self.assertEqual((told["file"], told["title"]), (item["file"], item["title"]))
+                json.dumps(told, allow_nan=False)
+        corrected = self.ask(api, "/api/spectrum", file=f"SPA/{SPA}")
+        self.assertIn("least squares", corrected["correction"])
+        self.assertNotEqual(corrected["trace"]["raw"], corrected["trace"]["corrected"])
+
+    def test_the_command_shows_the_same_when_typed(self):
+        lab(self.tmp, SPA)
+        here = os.getcwd()
+        os.chdir(self.tmp)
+        self.addCleanup(os.chdir, here)
+        told = self.ask(gui_api.Api("my lab"), "/api/spectrum", file=f"SPA/{SPA}")
+        if os.name != "nt":
+            self.assertEqual(told["command"], f"irspec preview 'my lab/{SPA}'")    # where it is now
+        import shlex
+        words = shlex.split(told["command"].replace("\\", "/"))
+        self.assertEqual(json.loads(run(*words[1:], "--json"))["peaks"], told["peaks"])
+
+    def test_the_limits_are_the_ones_a_person_sets(self):
+        folder = organized(self.tmp, SPA)
+        run("edit", folder, SPA, "set", "ymin=20", "ymax=105")
+        told = self.ask(gui_api.Api(folder), "/api/spectrum", file=f"SPA/{SPA}")
+        for got, wanted in zip(told["limits"], (20, 105)):
+            self.assertAlmostEqual(got, wanted)
+        for kind in kinds.all_kinds():
+            for got, wanted in zip(layout.unpadded(layout.ylimits([1, 7], None, None, kind), kind), (1, 7)):
+                self.assertAlmostEqual(got, wanted)
+
+    def test_gc_names_go_with_their_peaks(self):
+        folder = organized(self.tmp, "gc_lab4.RAW")
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        manifest[0].update(compounds="3.02=Ethanol,5.30", solvent="3.30=Acetone")
+        (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        told = self.ask(gui_api.Api(folder), "/api/spectrum", file="gc/gc_lab4.RAW")
+        self.assertEqual([(round(x, 1), n) for (x, _), n in zip(told["peaks"], told["names"])],
+                         [(3.0, "Ethanol"), (3.3, "Acetone"), (5.3, "")])
+        self.assertEqual(len(told["names"]), len(told["peaks"]))
+
+    def test_only_files_of_the_list(self):
+        folder = lab(self.tmp, SPA)
+        shutil.copy(DATA / SPA, Path(self.tmp) / "secret.SPA")
+        api = gui_api.Api(folder)
+        for name in ("", "../secret.SPA", "SPA/../../secret.SPA", str(Path(self.tmp) / "secret.SPA"), SPA):
+            with self.subTest(name=name):
+                self.assertEqual(api.handle("/api/spectrum", {"file": name})[0], 404)
+        self.assertEqual(api.handle("/api/spectrum", {})[0], 404)
+
+    def test_a_calibration_has_no_plot(self):
+        api = gui_api.Api(lab(self.tmp, "quant_510nm.vqud"))
+        item, = self.ask(api, "/api/folder")["spectra"]
+        self.assertIn("calibration", item["note"])
+        self.assertEqual(self.refused(api, "/api/spectrum", file=item["file"]), (422, item["note"]))
+
+    def test_a_picture_shows_once_a_session_has_read_it(self):
+        folder = lab(self.tmp, SPA)
+        (folder / "img").mkdir()
+        (folder / "img" / "plot.gif").write_bytes(b"GIF89a")
+        api = gui_api.Api(folder)
+        note = {s["file"]: s["note"] for s in self.ask(api, "/api/folder")["spectra"]}["img/plot.gif"]
+        self.assertIn("not been read", note)
+        self.assertEqual(self.refused(api, "/api/spectrum", file="img/plot.gif")[0], 422)
+        (folder / "plain").mkdir()
+        shutil.copy(DATA / "golden_plain.csv", folder / "plain" / "plot.csv")
+        told = self.ask(api, "/api/spectrum", file="img/plot.gif")
+        self.assertIsNone(told["command"])
+        self.assertGreater(len(told["trace"]["x"]), 1000)
+        self.assertGreater(len(told["peaks"]), 5)
+
+    def test_a_file_that_cannot_be_read_is_one_answer(self):
+        folder = lab(self.tmp, SPA)
+        (folder / "broken.jdx").write_text("nothing", encoding="utf-8")
+        api = gui_api.Api(folder)
+        self.assertEqual(len(self.ask(api, "/api/folder")["spectra"]), 2)
+        self.assertEqual(self.refused(api, "/api/spectrum", file="jdx/broken.jdx")[0], 422)
+        self.ask(api, "/api/spectrum", file=f"SPA/{SPA}")
+
+    def test_a_fault_is_an_answer_and_is_said_on_the_terminal(self):
+        api, err = gui_api.Api(lab(self.tmp, SPA)), io.StringIO()
+        with mock.patch.object(session, "plan_folder", side_effect=KeyError("lost")), \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(self.refused(api, "/api/folder")[0], 500)
+        self.assertIn("KeyError", err.getvalue())
+
+
+class Asking(unittest.TestCase):
+    """The checks of the server, over a real connection."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cls.server = gui_server.Server(gui_api.Api(lab(cls.tmp.name, "uvvis.vspd")))
+        cls.addClassCleanup(cls.server.server_close)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.server.shutdown)
+        cls.port = cls.server.server_address[1]
+        cls.key = {"Authorization": f"Bearer {cls.server.token}"}
+
+    def ask(self, path, headers=None, method="GET", body=None):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(connection.close)
+        connection.request(method, path, body, headers or {})
+        response = connection.getresponse()
+        return response, response.read()
+
+    def test_this_computer_only(self):
+        self.assertEqual(self.server.server_address[0], "127.0.0.1")
+        self.assertGreater(len(self.server.token), 30)
+        other = gui_server.Server(self.server.api)
+        other.server_close()
+        self.assertNotEqual(other.token, self.server.token)
+
+    def test_the_address_trades_its_key_for_a_cookie(self):
+        response, _ = self.ask("/?t=" + self.server.token)
+        self.assertEqual((response.status, response.headers["Location"]), (302, "/"))
+        cookie = response.headers["Set-Cookie"]
+        for part in ("HttpOnly", "SameSite=Strict", "Path=/"):
+            self.assertIn(part, cookie)
+        cookie = {"Cookie": cookie.split(";")[0]}
+        self.assertIn(b"<title>irspec</title>", self.ask("/", cookie)[1])
+        self.assertEqual(json.loads(self.ask("/api/folder", cookie)[1])["name"], "my lab")
+
+    def test_without_the_key_nothing_is_said(self):
+        port = self.port
+        for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": "Bearer "},
+                        {"Cookie": f"irspec_token_{port}=wrong"}, {"Cookie": "%%%;;="},
+                        {"Cookie": f"other={self.server.token}"}):
+            for path in ("/", "/gui/app.js", "/api/folder", "/api/none", "/?t=wrong", "/?t="):
+                with self.subTest(headers=headers, path=path):
+                    response, body = self.ask(path, headers)
+                    self.assertEqual(response.status, 403)
+                    self.assertNotIn(b"my lab", body)
+                    self.assertNotIn("Set-Cookie", response.headers)
+
+    def test_the_key_in_another_address_opens_nothing(self):
+        self.assertEqual(self.ask("/api/folder?t=" + self.server.token)[0].status, 403)
+
+    def test_another_sites_name_or_page_is_refused(self):
+        for bad in ({"Host": f"evil.example:{self.port}"}, {"Host": "127.0.0.1"}, {"Host": ""},
+                    {"Origin": "http://evil.example"}, {"Origin": "null"},
+                    {"Origin": f"https://127.0.0.1:{self.port}"}, {"Origin": "http://127.0.0.1:1"}):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.ask("/api/folder", {**self.key, **bad})[0].status, 403)
+        for good in ({"Host": f"localhost:{self.port}"}, {"Origin": f"http://127.0.0.1:{self.port}"}):
+            with self.subTest(good=good):
+                self.assertEqual(self.ask("/api/folder", {**self.key, **good})[0].status, 200)
+
+    def test_it_only_reads(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            with self.subTest(method=method):
+                self.assertEqual(self.ask("/api/folder", self.key, method)[0].status, 405)
+
+    def test_a_body_is_not_read_and_ends_the_connection(self):
+        for headers, body in ((self.key, b"x" * 100), ({**self.key, "Transfer-Encoding": "chunked"}, None)):
+            with self.subTest(headers=list(headers)):
+                response, _ = self.ask("/api/folder", headers, "GET", body)
+                self.assertEqual((response.status, response.headers["Connection"]), (413, "close"))
+
+    def test_only_the_pages_files(self):
+        for path in ("/gui/../gui_api.py", "/gui/%2e%2e/gui_api.py", "/fonts/../irspec.sty", "/irspec.R",
+                     "/gui/", "/gui", "/gui/none.js", "/etc/passwd"):
+            with self.subTest(path=path):
+                self.assertEqual(self.ask(path, self.key)[0].status, 404)
+
+    def test_every_answer_carries_the_rules(self):
+        for path in ("/", "/gui/app.js", "/api/folder", "/api/none"):
+            headers = self.ask(path, self.key)[0].headers
+            with self.subTest(path=path):
+                self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
+                self.assertNotIn("unsafe", headers["Content-Security-Policy"])
+                self.assertEqual((headers["X-Content-Type-Options"], headers["Cache-Control"]),
+                                 ("nosniff", "no-store"))
+                self.assertNotIn("Access-Control-Allow-Origin", headers)
+
+    def test_head_has_no_body(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(connection.close)
+        size = (PAGE / "index.html").stat().st_size
+        for method, length in (("HEAD", 0), ("GET", size)):    # a body after HEAD would spoil the GET
+            connection.request(method, "/", headers=self.key)
+            response = connection.getresponse()
+            self.assertEqual((response.status, len(response.read())), (200, length))
+            self.assertEqual(int(response.headers["Content-Length"]), size)
+
+    def test_a_file_name_with_odd_letters(self):
+        folder = Path(self.tmp.name) / "odd"
+        folder.mkdir()
+        shutil.copy(DATA / "uvvis.vspd", folder / "50% & é #1.vspd")
+        with mock.patch.object(self.server, "api", gui_api.Api(folder)):
+            item, = json.loads(self.ask("/api/folder", self.key)[1])["spectra"]
+            from urllib.parse import quote
+            answer = json.loads(self.ask("/api/spectrum?file=" + quote(item["file"], safe=""), self.key)[1])
+        self.assertEqual(answer["file"], item["file"])
+
+
+class Page(unittest.TestCase):
+    """What the content rules or a missing file would break without a word in Python."""
+
+    def test_everything_it_names_is_served(self):
+        served = gui_server.static_files()
+        named = set()
+        for file in PAGE.iterdir():
+            if file.suffix in (".html", ".css", ".js"):
+                named |= set(re.findall(r"/(?:gui|fonts)/[\w.-]+", file.read_text(encoding="utf-8")))
+        self.assertLessEqual({"/gui/app.js", "/gui/app.css", "/gui/plot.js", "/fonts/STIXTwoText-Regular.ttf"}, named)
+        self.assertLessEqual(named, set(served))
+        self.assertIn("/", served)
+
+    def test_nothing_from_elsewhere_and_nothing_inline(self):
+        html = (PAGE / "index.html").read_text(encoding="utf-8")
+        self.assertNotRegex(html, r"<style|\sstyle=|\son\w+=|<script[^>]*>[^<]")
+        for file in PAGE.iterdir():
+            text = file.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")
+            with self.subTest(file=file.name):
+                self.assertNotRegex(text, r"https?://")
+        for name in ("app.js", "plot.js"):
+            self.assertNotRegex((PAGE / name).read_text(encoding="utf-8"),
+                                r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(")
+
+    def test_the_pages_kinds_are_irspecs(self):
+        groups = re.search(r"const GROUPS = \{(.*?)\}", (PAGE / "app.js").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(set(re.findall(r"(\w+):", groups)), {*kinds.REGISTRY, session.CALIBRATION})
+
+    def test_the_package_ships_it(self):
+        self.assertIn('"data/gui/*"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+
+
+class Command(unittest.TestCase):
+    def main(self, *argv):
+        out, err, code = io.StringIO(), io.StringIO(), 0
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                mock.patch.object(gui_server.Server, "serve_forever", side_effect=KeyboardInterrupt), \
+                mock.patch.object(gui.webbrowser, "open") as opened:
+            try:
+                gui.main([str(a) for a in argv])
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue(), err.getvalue(), opened
+
+    def test_it_opens_the_address_it_prints(self):
+        with tempfile.TemporaryDirectory() as d:
+            code, out, _, opened = self.main(d)
+            self.assertEqual(code, 0)
+            opened.assert_called_once()
+            self.assertIn(opened.call_args[0][0], out)
+            opened = self.main(d, "--no-browser")[3]
+            opened.assert_not_called()
+
+    def test_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            for argv in ((Path(d) / "none",), (d, "--check-every", "-1"), (d, "--check-every", "nan"),
+                         (d, "--check-every", "often")):
+                with self.subTest(argv=argv[1:]):
+                    code, out, err, opened = self.main(*argv)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertTrue(err)
+                    opened.assert_not_called()
+
+    def test_check_every_reaches_the_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(gui_api.Api(d, 0).list({})["check_every"], 0)
+            self.assertEqual(gui_api.Api(d).list({})["check_every"],
+                             gui.build_parser().parse_args([]).check_every)
+
+    @unittest.skipIf(os.name == "nt", "Ctrl-C is a POSIX signal here")
+    def test_ctrl_c_ends_it_quietly(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+            process = subprocess.Popen([sys.executable, "-m", "irspec", "gui", d, "--no-browser"], env=env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                self.assertIn("http://127.0.0.1:", process.stdout.readline())
+                process.stdout.readline()
+                time.sleep(0.3)               # until it serves
+                process.send_signal(signal.SIGINT)
+                _, err = process.communicate(timeout=20)
+            finally:
+                process.kill()
+            self.assertEqual((process.returncode, err), (0, ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -196,6 +196,7 @@ def pick(entry, x, y, axis, absorbance, path=None):
             settings.get('compounds') or settings.get('solvent'))
         res = analyse(plain, settings, removed_all)
     return dict(peaks=[[p['tR'], ly] for p, ly, _ in res['labels']],
+                names=[p['name'] for p, _, _ in res['labels']],
                 ymin=e.get('ymin'), ymax=res['ymax'])
 
 

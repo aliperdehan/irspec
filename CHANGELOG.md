@@ -2,6 +2,22 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.0 — 2026-12-26
+
+Pre-edit state: commit `5f3ca0fc`. The 0.8 series is the window.
+
+- `irspec gui DIR` opens a folder in the browser: its spectra on the left by kind, each with a
+  small trace, the chosen one in the middle with zoom and pan, and its title, range, corrections
+  and peaks on the right. IR, UV-Vis and GC are drawn; pictures too, once a session has read
+  them; calibrations are listed without a plot. Light and dark follow the system. This version
+  only shows: it writes nothing, and a folder without `manifest.json` opens as well.
+- The page follows changes on disk, such as an `irspec edit` in another terminal.
+  `--check-every SECONDS` says how often it looks (default 1, 0 for never), `--no-browser` only
+  prints the address.
+- The page is served on 127.0.0.1 with a new key each time, and a request from another site or
+  without the key is refused. No new dependencies.
+- `irspec preview --json` of a GC file has `names`, the peak names in the order of `peaks`.
+
 ## v0.7.20 — 2026-12-26
 
 Pre-edit state: commit `550ce601`.

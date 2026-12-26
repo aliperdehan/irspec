@@ -539,6 +539,30 @@ def planned_names(folder, e):
     return name, f"csv/{name}.csv", f"plain/{name}.csv"
 
 
+def plan_folder(folder, titles=None, sort="time"):
+    """(moves, planned, listed, entries) of what a run would do with `folder`, for a caller that only
+    looks (--preview, `irspec gui`); writes nothing. `planned` is {"SPA/x.SPA": where it is now} for
+    the inputs that are not filed yet, `listed` the files manifest.json already has, `entries` the
+    manifest the run would start from. ValueError when manifest.json cannot be used."""
+    moves = organize(folder, dry_run=True)
+    planned = {}
+    for src, dst in moves:
+        r = _rel(folder, dst)
+        if input_kind(r) is not None and not r.lower().endswith(IMG_EXT):
+            planned[r] = src
+    mpath = os.path.join(folder, "manifest.json")
+    listed = set()
+    try:
+        if os.path.exists(mpath):
+            with open(mpath, encoding="utf-8") as f:
+                listed = {_io.entry_file(e) for e in json.load(f)}
+        entries = build_manifest(folder, titles or {}, sort, planned)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        raise ValueError(f"manifest.json cannot be used ({str(err) or type(err).__name__})") from err
+    allocate_output_names(folder, [e for e in entries if e.get("kind") != CALIBRATION])
+    return moves, planned, listed, entries
+
+
 def preview_folder(folder, titles, sort, width, height, braille, as_json):
     """The planned moves (as --dry-run prints them), then for every spectrum the preview of
     `irspec preview`, headed by where it will be filed. Writes nothing. Returns the exit status:
@@ -557,27 +581,16 @@ def preview_folder(folder, titles, sort, width, height, braille, as_json):
         stop(f"--width must be at least {pv.MIN_WIDTH} (got {width})")
     if height < pv.MIN_HEIGHT:
         stop(f"--height must be at least {pv.MIN_HEIGHT} (got {height})")
-    moves = organize(folder, dry_run=True)
-    planned = {}
-    for src, dst in moves:
-        r = _rel(folder, dst)
-        if input_kind(r) is not None and not r.lower().endswith(IMG_EXT):
-            planned[r] = src
     mpath = os.path.join(folder, "manifest.json")
-    listed = set()
     try:
-        if os.path.exists(mpath):
-            with open(mpath, encoding="utf-8") as f:
-                listed = {_io.entry_file(e) for e in json.load(f)}
-        entries = build_manifest(folder, titles, sort, planned)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
-        stop(f"manifest.json cannot be used ({str(err) or type(err).__name__})")
+        moves, planned, listed, entries = plan_folder(folder, titles, sort)
+    except ValueError as err:
+        stop(str(err))
     if not entries:
         stop("no spectra found (SPA/, jdx/ or img/)")
 
     calibrations = [e["file"] for e in entries if e.get("kind") == CALIBRATION]
     traces = [e for e in entries if e.get("kind") != CALIBRATION]
-    allocate_output_names(folder, traces)
     spectra, images, blocks, failed = [], [], [], False
     for e in traces:
         rel = e["file"]

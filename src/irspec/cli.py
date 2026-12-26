@@ -6,6 +6,7 @@
     irspec edit DIR ...     change or show manifest.json (set/unset a key, peak add/remove, move, remove, show)
     irspec process FILE...  optional IR despiking, baseline correction and smoothing
     irspec preview FILE     one spectrum drawn as text, with its peaks
+    irspec gui DIR          the folder's spectra in a window of the browser
     irspec spa ...          OMNIC .SPA -> CSVs, peaks, legacy plots   (spa_tool)
     irspec jdx ...          JCAMP-DX -> CSVs                          (jdx_tool)
     irspec peaks ...        peak-pick a .SPA, .jdx or CSV             (spa_peaks)
@@ -40,6 +41,7 @@ COMMANDS = {
     "edit": "edit",
     "process": "process",
     "preview": "preview",
+    "gui": "gui",
     "spa": "spa_tool",
     "jdx": "jdx_tool",
     "peaks": "spa_peaks",

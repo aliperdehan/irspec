@@ -125,6 +125,14 @@ def ylimits(y, ymin=None, ymax=None, kind=kinds.IR):
     return base - lower * span, top + upper * span
 
 
+def unpadded(ylim, kind=kinds.IR):
+    """The (ymin, ymax) that `ylimits` turned into the frame `ylim`: the limits a person sets."""
+    lo, hi = ylim
+    lower, upper = kind.pad
+    span = (hi - lo) / (1 + lower + upper)
+    return lo + lower * span, hi - upper * span
+
+
 def y_step(lo, hi):
     """Smallest 1-2-5 x 10^k step with at most MAX_Y_INTERVALS intervals."""
     span = hi - lo

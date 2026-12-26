@@ -228,6 +228,7 @@ def work_out_entry(path, entry, mpath):
         "ymin": None if ymin is None else float(ymin),
         "xlim": [float(v) for v in xlim], "ylim": [float(v) for v in ylim],
         "peaks": peaks,
+        **({"names": list(result["names"])} if "names" in result else {}),
         "peaks_from": "manifest.json" if from_manifest else "automatic",
         "_xw": xw, "_yw": yw, "_absorbance": absorbance, "_manifest": mpath,
         "_window_points": int(xw.size), "_entry": entry, "_kind": kind,
