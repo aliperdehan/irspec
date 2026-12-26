@@ -3,12 +3,13 @@
 // because they change while one zooms; the figure's own label heights are made for its page.
 // What a person does to the peaks and the range is only drawn here: app.js has it saved.
 
-const ZOOM_PER_PIXEL = 0.0022;    // of scrolling
+const ZOOM_PER_PIXEL = 0.011;     // of a pinch, or of scrolling with Ctrl
 export const ZOOM_PER_CLICK = 1.5;       // a button or a key
 const MOVE_PER_KEY = 0.1;         // of the view, an arrow key
 const LEAST_SAMPLES = 12;         // the closest zoom still shows this many samples
 const LEAST_PART = 0.002;         // and this part of the whole height
-const CLICK = 4;                  // pixels the pointer may slip and it is still a click
+export const CLICK = 4;                  // pixels the pointer may slip and it is still a click
+const THIN = 12;                  // a box thinner than this many pixels takes the whole of that axis
 export const FAST = 10;              // Shift with an arrow key moves a peak this many steps
 const X_TICK_ROOM = 90, Y_TICK_ROOM = 60;   // pixels a labelled tick wants
 const LABEL = {gap: 20, wide: 13, letter: 6.6, apart: 5};   // of the peak labels, in pixels
@@ -42,9 +43,15 @@ export function ticks(a, b, most) {
   return {values, digits};
 }
 
+// The round step (1, 2 or 5 times a power of ten) that is `unit` or the next above it.
+export function roundStep(unit) {
+  const power = 10 ** Math.floor(Math.log10(unit) + 1e-9);
+  return [1, 2, 5, 10].map(m => m * power).find(s => s >= unit * (1 - 1e-9));
+}
+
 // The round number nearest to `value` in steps of at least `unit`: what a dragged handle lands on.
-function round(value, unit) {
-  const power = 10 ** Math.floor(Math.log10(unit)), step = [1, 2, 5, 10].map(m => m * power).find(s => s >= unit);
+export function round(value, unit) {
+  const step = roundStep(unit);
   return Number((Math.round(value / step) * step).toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))));
 }
 
@@ -110,6 +117,7 @@ export class Plot {
     this.shift = null;              // where the chosen peak stands while it is being moved
     this.trial = null;              // wavenumbers shown in place of the peaks, while a slider moves
     this.drag = null;               // the end of the range that is being dragged
+    this.box = null;                // the part to zoom to, {x: [left, right], y: [top, bottom]} in the frame's pixels
     this.guide = make("g", {class: "guide"});
     this.listen();
     new ResizeObserver(() => this.draw()).observe(svg);
@@ -118,7 +126,7 @@ export class Plot {
   // `keep`: the same spectrum again after a change on disk, so the view stays where it is.
   show(spectrum, keep = false) {
     this.spectrum = spectrum;
-    this.shift = this.trial = this.drag = null;
+    this.shift = this.trial = this.drag = this.box = null;
     this.point(null);
     if (!spectrum) { this.chosen = null; this.svg.replaceChildren(); this.on.view(true); this.on.place(null); return; }
     const {x, raw, corrected} = spectrum.trace;
@@ -185,13 +193,62 @@ export class Plot {
     return [a + move, b + move];
   }
 
+  // The shortest piece of an axis that the view may show.
+  least(axis) {
+    const [low, high] = this.world[axis];
+    return Math.min(high - low, axis === "x" ? this.step * LEAST_SAMPLES : (high - low) * LEAST_PART);
+  }
+
   // `factor` above 1 zooms in, around the place `at` (0 to 1 along the axis).
   zoom(axis, factor, at) {
     const [a, b] = this.view[axis], [low, high] = this.world[axis];
-    const least = axis === "x" ? this.step * LEAST_SAMPLES : (high - low) * LEAST_PART;
-    const span = Math.min(high - low, Math.max(Math.min(least, high - low), Math.abs(b - a) / factor));
+    const span = Math.min(high - low, Math.max(this.least(axis), Math.abs(b - a) / factor));
     const signed = Math.sign(b - a) * span, fixed = a + (b - a) * at;
     this.view[axis] = this.held([fixed - signed * at, fixed + signed * (1 - at)], this.world[axis]);
+  }
+
+  // Both axes grow around the pointer; over the numbers of an axis only that one does.
+  zoomAt(event, factor) {
+    const box = this.svg.getBoundingClientRect(), {w, h} = this.size, part = v => Math.min(1, Math.max(0, v));
+    const px = event.clientX - box.left - EDGE.left, py = event.clientY - box.top - EDGE.top;
+    if (px >= 0) this.zoom("x", factor, part(px / w));
+    if (px < 0 || py <= h) this.zoom("y", factor, part(1 - py / h));
+    this.draw();
+    this.point(event);
+  }
+
+  // The buttons and the keys have no pointer: they zoom around the chosen peak, or the middle, at the
+  // height of the trace there, so the curve does not leave the view.
+  zoomBy(factor) {
+    const {x, raw, corrected} = this.spectrum.trace, [a, b] = this.view.x, [low, high] = this.view.y;
+    const chosen = this.chosen === null ? null : (this.places()[this.chosen] - a) / (b - a);
+    const at = chosen >= 0 && chosen <= 1 && chosen !== null ? chosen : 0.5;
+    const height = (nearest(x, corrected || raw, a + (b - a) * at) - low) / (high - low);
+    this.zoom("x", factor, at);
+    this.zoom("y", factor, Math.min(1, Math.max(0, height)));
+    this.draw();
+  }
+
+  // The part of the frame between two places of the pointer, or null when it is too small to mean one.
+  // A thin one, or one begun over the numbers of an axis, keeps the whole of the other axis.
+  boxed(from, to) {
+    const box = this.svg.getBoundingClientRect(), {w, h} = this.size;
+    const place = event => [event.clientX - box.left - EDGE.left, event.clientY - box.top - EDGE.top];
+    const [x0, y0] = place(from), [x1, y1] = place(to);
+    const pair = (a, b, most) => [Math.min(a, b), Math.max(a, b)].map(v => Math.min(most, Math.max(0, v)));
+    const x = pair(x0, x1, w), y = pair(y0, y1, h);
+    const allX = x0 < 0 || x[1] - x[0] < THIN, allY = y0 > h || y[1] - y[0] < THIN;
+    return allX && allY ? null : {x: allX ? [0, w] : x, y: allY ? [0, h] : y};
+  }
+
+  // The view becomes exactly that part, or the smallest that may be shown around its middle.
+  zoomTo({x, y}) {
+    const {w, h} = this.size, [a, b] = this.view.x, [low, high] = this.view.y;
+    const wanted = {x: x.map(v => a + (b - a) * v / w), y: [y[1], y[0]].map(v => high - (high - low) * v / h)};
+    for (const axis of ["x", "y"]) {
+      const [p, q] = wanted[axis], half = Math.sign(q - p) * Math.max(this.least(axis), Math.abs(q - p)) / 2;
+      this.view[axis] = this.held([(p + q) / 2 - half, (p + q) / 2 + half], this.world[axis]);
+    }
   }
 
   move(axis, part) {
@@ -199,36 +256,38 @@ export class Plot {
     this.view[axis] = this.held([a + by, b + by], this.world[axis]);
   }
 
-  zoomBy(factor) { this.zoom("x", factor, 0.5); this.draw(); }
-
   listen() {
     const svg = this.svg;
+    // Two fingers move the view and a pinch zooms, as on a map. Chrome, Edge and Firefox send a pinch
+    // as scrolling with Ctrl; Safari has events of its own for it.
     svg.addEventListener("wheel", event => {
       if (!this.spectrum) return;
       event.preventDefault();
-      const box = svg.getBoundingClientRect(), {w, h} = this.size;
-      const px = event.clientX - box.left - EDGE.left, py = event.clientY - box.top - EDGE.top;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;    // lines, pages, pixels
+      const {w, h} = this.size, unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;   // lines, pages, pixels
       const dx = event.deltaX * unit, dy = event.deltaY * unit;
-      if (Math.abs(dx) > Math.abs(dy)) this.move("x", dx / w);
-      else if (event.shiftKey) this.move("x", dy / w);
-      else {
-        const factor = Math.exp(-dy * ZOOM_PER_PIXEL * (event.ctrlKey ? 5 : 1));   // a pinch sends small steps
-        if (px < 0) this.zoom("y", factor, 1 - Math.min(1, Math.max(0, py / h)));  // over the y numbers
-        else this.zoom("x", factor, Math.min(1, px / w));
-      }
+      if (event.ctrlKey || event.metaKey) { this.zoomAt(event, Math.exp(-dy * ZOOM_PER_PIXEL)); return; }
+      const aside = event.shiftKey && !dx;           // a mouse wheel with Shift
+      this.move("x", (aside ? dy : dx) / w);
+      if (!aside) this.move("y", -dy / h);
       this.draw();
       this.point(event);
     }, {passive: false});
+    let scale = 1;
+    svg.addEventListener("gesturestart", event => { event.preventDefault(); scale = 1; });
+    svg.addEventListener("gesturechange", event => {
+      event.preventDefault();
+      if (this.spectrum && event.scale > 0) this.zoomAt(event, event.scale / scale);
+      scale = event.scale;
+    });
 
-    // Down on a handle drags that end of the range; elsewhere it moves the view, unless the pointer
-    // stays where it is: then it was a click, on a peak or on a free place.
-    let last = null, start = null, peak = null;
+    // Down on a handle drags that end of the range; elsewhere it draws a box to zoom to, or with Shift
+    // moves the view. When the pointer stays where it is, it was a click, on a peak or on a free place.
+    let first = null, last = null, start = null, peak = null;
     svg.addEventListener("pointerdown", event => {
       if (!this.spectrum || event.button !== 0) return;
       const handle = event.target.closest(".handle");
       peak = event.target.closest(".peak");
-      last = start = event;
+      first = last = start = event;
       svg.setPointerCapture(event.pointerId);
       this.point(null);
       if (handle) {
@@ -242,6 +301,7 @@ export class Plot {
       if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < CLICK) return;
       start = null;
       if (this.drag) this.pull(event);
+      else if (!first.shiftKey) this.box = this.boxed(first, event);
       else {
         svg.classList.add("moving");
         this.move("x", (last.clientX - event.clientX) / this.size.w);
@@ -251,12 +311,15 @@ export class Plot {
       this.draw();
     });
     svg.addEventListener("pointerup", event => {
-      const {drag} = this, clicked = start;
-      last = start = null;
+      const {drag, box} = this, clicked = start;
+      last = start = this.box = null;
       svg.classList.remove("moving");
       if (drag) {
         if (drag.moved) this.on.range(this.keyOf(drag), drag.value);     // drawn so until the answer is here
         else this.drag = null;
+      } else if (box) {
+        this.zoomTo(box);
+        this.draw();
       } else if (clicked && this.spectrum) {
         const at = this.at(event);
         if (peak) this.on.choose(Number(peak.dataset.i));
@@ -264,15 +327,17 @@ export class Plot {
         else this.on.choose(null);
       }
     });
-    svg.addEventListener("pointercancel", () => {
-      last = start = this.drag = null;
+    const letGo = () => {
+      last = start = this.drag = this.box = null;
       svg.classList.remove("moving");
       this.draw();
-    });
+    };
+    svg.addEventListener("pointercancel", letGo);
     svg.addEventListener("pointerleave", () => this.point(null));
     svg.addEventListener("dblclick", event => this.spectrum && !this.at(event) && this.reset());
     svg.addEventListener("keydown", event => {
       if (!this.spectrum || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "Escape" && last) { event.stopImmediatePropagation(); letGo(); return; }
       const steps = {ArrowLeft: -1, ArrowRight: 1}[event.key];
       if (steps && this.chosen !== null && isIR(this.spectrum)) {
         event.preventDefault();
@@ -280,8 +345,8 @@ export class Plot {
         return;
       }
       const act = {
-        "+": () => this.zoom("x", ZOOM_PER_CLICK, 0.5), "=": () => this.zoom("x", ZOOM_PER_CLICK, 0.5),
-        "-": () => this.zoom("x", 1 / ZOOM_PER_CLICK, 0.5), "0": () => this.reset(),
+        "+": () => this.zoomBy(ZOOM_PER_CLICK), "=": () => this.zoomBy(ZOOM_PER_CLICK),
+        "-": () => this.zoomBy(1 / ZOOM_PER_CLICK), "0": () => this.reset(),
         ArrowLeft: () => this.move("x", -MOVE_PER_KEY), ArrowRight: () => this.move("x", MOVE_PER_KEY),
         ArrowUp: () => this.move("y", MOVE_PER_KEY), ArrowDown: () => this.move("y", -MOVE_PER_KEY),
       }[event.key];
@@ -305,18 +370,35 @@ export class Plot {
     return px < 0 || px > 1 || py < 0 || py > 1 ? null : {x: x[0] + (x[1] - x[0]) * px, y: y[1] + (y[0] - y[1]) * py};
   }
 
-  // A handle follows the pointer, on round numbers, and stops short of the other end.
+  // A handle follows the pointer, on round numbers.
   pull(event) {
-    const box = this.svg.getBoundingClientRect(), {w, h} = this.size, {drag} = this, [a, b] = this.view[drag.axis];
-    const part = drag.axis === "x" ? (event.clientX - box.left - EDGE.left) / w : 1 - (event.clientY - box.top - EDGE.top) / h;
-    const unit = Math.abs(b - a) / (drag.axis === "x" ? w : h), [low, high] = this.world[drag.axis];
+    const box = this.svg.getBoundingClientRect(), {w, h} = this.size, {axis} = this.drag, [a, b] = this.view[axis];
+    const part = axis === "x" ? (event.clientX - box.left - EDGE.left) / w : 1 - (event.clientY - box.top - EDGE.top) / h;
+    this.put(a + (b - a) * Math.min(1, Math.max(0, part)), Math.abs(b - a) / (axis === "x" ? w : h));
+  }
+
+  // The dragged end at `value`, in steps of `unit`; it stays in the data and stops short of the other end.
+  put(value, unit) {
+    const {drag} = this, [low, high] = this.world[drag.axis];
     const other = this.range()[drag.axis][1 - drag.end], up = this.keyOf(drag).endsWith("max");
     const room = Math.max(unit * 20, drag.axis === "x" ? this.step * LEAST_SAMPLES : 0);
-    let value = round(a + (b - a) * Math.min(1, Math.max(0, part)), unit);
+    value = round(value, unit);
     value = up ? Math.max(value, round(other + room, unit)) : Math.min(value, round(other - room, unit));
     drag.value = Math.min(Math.max(value, low), high);
     drag.moved = true;
   }
+
+  // The same for a number that slides in its field: drawn, not saved. Returns where the end stands.
+  // An end outside the view brings the whole range back, or one would not see what changes.
+  tryEnd(axis, end, value, unit) {
+    this.drag = {axis, end, value};
+    this.put(value, unit);
+    if ((this.drag.value - this.view[axis][0]) * (this.drag.value - this.view[axis][1]) > 0) this.reset();
+    this.draw();
+    return this.drag.value;
+  }
+
+  letEnd() { if (this.drag) { this.drag = null; this.draw(); } }
 
   // The line and the numbers under the pointer.
   point(event) {
@@ -383,7 +465,8 @@ export class Plot {
       make("linearGradient", {id: "shade", x1: 0, x2: 0, y1: EDGE.top, y2: base, gradientUnits: "userSpaceOnUse"},
         make("stop", {class: "top", offset: 0}), make("stop", {class: "end", offset: 1}))),
       frame, curves, this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), this.handles(toX, toY, base));
-    this.svg.classList.toggle("adds", isIR(s));
+    if (this.box) this.svg.append(make("rect", {class: "box", x: EDGE.left + this.box.x[0], y: EDGE.top + this.box.y[0],
+      width: this.box.x[1] - this.box.x[0], height: this.box.y[1] - this.box.y[0]}));
     this.svg.setAttribute("aria-label", `${s.title}: ${s.axis} against ${s.x_label}, ${s.peaks.length} peaks`);
     this.on.view(this.isWhole());
   }

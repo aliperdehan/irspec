@@ -1,19 +1,23 @@
 // The page of `irspec gui`: asks for the folder's list and its spectra, fills the three columns and
 // sends each change as the words of one `irspec edit` command.
 // Titles and names come from files, so they are only ever set as text, never as HTML.
-import {FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, thumbnail} from "/gui/plot.js";
+import {CLICK, FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, round, roundStep, thumbnail} from "/gui/plot.js";
 
 const GROUPS = {ir: "IR", uvvis: "UV-Vis", gc: "GC", calibration: "Calibration"};
 const THUMB = [54, 36];
 const CHIPS = 15;                 // peaks listed before "16 more"
-const MOVE_PAUSE = 700;           // ms without an arrow key until a moved peak is saved, as one change
+const MOVE_PAUSE = 700;           // ms without a key or scrolling until a moved peak or number is saved, as one change
+const STEPS = 1000;               // a number of the range slides in about this many steps over the whole range
+const PICKER_STEP = {threshold: 0.1, prominence: 0.1, distance: 0.5};
+const PER_STEP = {drag: 2, scroll: 12};         // pixels for one step of a number
 
 const ENDS = [["x0", "x", 0], ["x1", "x", 1], ["y0", "y", 0], ["y1", "y", 1]];   // the fields of the range
 
 const $ = id => document.getElementById(id);
 const state = {folder: null, spectra: new Map(), file: null, round: 0, stale: true, allChips: false,
                last: null,        // {file, command} of the newest change
-               move: null};       // {file, from, to, timer} of a peak on its way
+               move: null,        // {file, from, to, timer} of a peak on its way
+               slide: null};      // {input, value, step, timer, save} of a number on its way
 const plot = new Plot($("plot"), {
   view: whole => { $("whole").hidden = whole; },
   place: placeBubble, pointer: showReading,
@@ -55,10 +59,16 @@ function notice(text) {
 }
 
 // ---- changes ----------------------------------------------------------------------------------------
+// What is still on its way is saved before anything else happens.
+async function settled() {
+  await slideSettled();
+  await peakSettled();
+}
+
 // `words` are what follows `irspec edit DIR`. `pick`: choose the peak that this adds or moves, or the
 // one nearest to this place when there was one already.
 async function change(words, pick = null) {
-  await peakSettled();
+  await settled();
   await save(() => sendEdit(words), pick);
 }
 
@@ -72,7 +82,7 @@ async function sendEdit(words) {
 }
 
 async function history(which) {
-  await peakSettled();
+  await settled();
   if (state.folder?.[which]) await save(() => post(`/api/${which}`, {revision: state.folder.revision}), null);
 }
 
@@ -184,7 +194,7 @@ function drawThumb(file) {
 // ---- one spectrum --------------------------------------------------------------------------------
 async function choose(file) {
   if (file === state.file) return;
-  await peakSettled();
+  await settled();
   state.file = file;
   state.allChips = false;
   notice();
@@ -220,9 +230,9 @@ function showChosen(keep = false) {
 
 const plain = (value, span) => number(value, Math.max(0, 2 - Math.floor(Math.log10(span)))).replace(/\u2009/g, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 
-// A field shows what is saved, except while someone is typing in it.
+// A field shows what is saved, except while someone is typing in it or sliding it.
 function fill(input, text) {
-  const typing = input === document.activeElement && input.value !== input.dataset.saved;
+  const typing = state.slide?.input === input || input === document.activeElement && input.value !== input.dataset.saved;
   input.dataset.saved = text;
   if (!typing) input.value = text;
 }
@@ -284,7 +294,7 @@ function drawChips(spectrum) {
 async function choosePeak(i) {
   if (state.move) {                              // saving a move redraws the peaks: find this one again
     const x = i === null ? null : plot.spectrum.peaks[i][0], same = i === plot.chosen;
-    await peakSettled();
+    await settled();
     if (same) return;
     i = x === null ? null : nearestPeak(plot.spectrum, x);
   }
@@ -327,7 +337,7 @@ async function peakSettled() {
 }
 
 async function removePeak() {
-  await peakSettled();
+  await settled();
   if (plot.chosen === null || !isIR(plot.spectrum)) return;
   const x = plot.spectrum.peaks[plot.chosen][0];
   choosePeak(null);
@@ -337,7 +347,7 @@ async function removePeak() {
 function showReading(at) {
   const {spectrum} = plot, line = $("reading");
   if (!spectrum || !at) {
-    line.textContent = !spectrum ? "" : isIR(spectrum) ? "Click a band to label it. Scroll to zoom, drag to move." : "Scroll to zoom, drag to move.";
+    line.textContent = !spectrum ? "" : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
     return;
   }
   const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
@@ -346,24 +356,100 @@ function showReading(at) {
 
 // ---- the panel ------------------------------------------------------------------------------------------
 // A field is saved when it is left or Enter is pressed; Escape puts the saved text back.
-function field(id, words) {
+// `slides` ({step(), put(value, step)}) is for a number that can also be dragged up or down.
+function field(id, words, slides) {
   const input = $(id);
-  input.addEventListener("change", () => {
+  const save = () => {
     const text = input.value.trim();
-    if (text === input.dataset.saved) { input.value = text; return; }
+    if (text === input.dataset.saved) { input.value = text; plot.letEnd(); return; }
     const asked = words(text);
     input.dataset.saved = input.value;             // from here on the answer may replace it
-    if (asked) change([state.file, ...asked]);
-    else {
-      showChosen(true);
-      notice(`${text} is not a number.`);
-    }
-  });
+    if (asked) return change([state.file, ...asked]);
+    showChosen(true);
+    notice(`${text} is not a number.`);
+  };
+  const finish = () => state.slide?.input === input ? slideSettled() : save();
+  input.addEventListener("change", finish);
+  input.addEventListener("blur", finish);          // a number that was slid sends no change event
   input.addEventListener("keydown", event => {
-    if (event.key === "Enter") input.select();
+    if (event.key === "Enter") { finish(); input.select(); }
     if (event.key !== "Escape") return;
+    dropSlide();
     input.value = input.dataset.saved;
     input.blur();
+  });
+  if (slides) sliding(input, slides, save);
+}
+
+function dropSlide() {
+  clearTimeout(state.slide?.timer);
+  state.slide = null;
+}
+
+async function slideSettled() {
+  const {slide} = state;
+  if (!slide) return;
+  dropSlide();
+  await slide.save();
+}
+
+// Drag a number up or down; or click it, then scroll over it or press ↑ ↓. It is saved when it stops.
+function sliding(input, {step, put}, save) {
+  let press = null;
+  const by = (steps, pause) => {
+    const now = parsed(input.value);
+    if (!state.slide && now === null) return;
+    const slide = state.slide ||= {input, value: Number(now), step: step(), timer: null, save};
+    slide.value += steps * slide.step;
+    const shown = put(slide.value, slide.step);
+    if (Math.abs(shown - slide.value) > slide.step) slide.value = shown;      // at the end it stops
+    input.value = String(shown).replace("-", "−");
+    clearTimeout(slide.timer);
+    if (pause) slide.timer = setTimeout(slideSettled, MOVE_PAUSE);
+  };
+  input.classList.add("slides");
+  input.title = "Drag up or down, or click and scroll";
+  input.addEventListener("input", dropSlide);      // typing goes on from what stands there
+  input.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    press = {x: event.clientX, y: event.clientY, typing: input === document.activeElement, moved: false};
+    input.setPointerCapture(event.pointerId);
+  });
+  input.addEventListener("mousedown", event => { if (input !== document.activeElement) event.preventDefault(); });
+  input.addEventListener("pointermove", event => {
+    if (!press) return;
+    const up = press.y - event.clientY;
+    if (!press.moved) {
+      if (Math.abs(up) < CLICK || Math.abs(up) < Math.abs(event.clientX - press.x)) return;
+      press.moved = true;
+      input.blur();
+      document.body.classList.add("sliding");
+    }
+    by(up / PER_STEP.drag);
+    press.y = event.clientY;
+  });
+  const release = event => {
+    if (!press) return;
+    const {moved, typing} = press;
+    press = null;
+    document.body.classList.remove("sliding");
+    if (moved) slideSettled();
+    else if (!typing && event.type === "pointerup") { input.focus(); input.select(); }
+  };
+  input.addEventListener("pointerup", release);
+  input.addEventListener("pointercancel", release);
+  input.addEventListener("wheel", event => {
+    if (input !== document.activeElement || event.ctrlKey || !event.deltaY) return;      // else the panel scrolls
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode === 0 ? 1 : 16);
+    // Fingers up make it larger. Safari tells when the Mac turns scrolling round; elsewhere it is as in a number field.
+    by((event.webkitDirectionInvertedFromDevice ? pixels : -pixels) / PER_STEP.scroll, true);
+  }, {passive: false});
+  input.addEventListener("keydown", event => {
+    const steps = {ArrowUp: 1, ArrowDown: -1}[event.key];
+    if (!steps || event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    by(steps * (event.shiftKey ? FAST : 1), true);
   });
 }
 
@@ -377,10 +463,15 @@ const numeric = (words, empty) => text => text === "" ? empty() : parsed(text) =
 field("title", text => text ? ["set", `title=${text}`] : ["unset", "title"]);
 for (const [id, axis, end] of ENDS) {
   const key = () => plot.keyOf({axis, end});
-  field(id, numeric(value => ["set", `${key()}=${value}`], () => ["unset", key()]));
+  field(id, numeric(value => ["set", `${key()}=${value}`], () => ["unset", key()]), {
+    step: () => { const [a, b] = plot.range()[axis]; return roundStep(Math.abs(b - a) / STEPS); },
+    put: (value, step) => plot.tryEnd(axis, end, value, step),
+  });
 }
 for (const key of ["threshold", "prominence", "distance"]) {
-  field(key, numeric(value => ["peak", "auto", `--${key}`, value], () => ["peak", "auto", `--${key}`, "default"]));
+  field(key, numeric(value => ["peak", "auto", `--${key}`, value], () => ["peak", "auto", `--${key}`, "default"]), {
+    step: () => PICKER_STEP[key], put: (value, step) => Math.max(0, round(value, step)),
+  });
 }
 $("range-reset").addEventListener("click", () => change([state.file, "unset", ...Object.keys(plot.spectrum.own_range)]));
 $("again").addEventListener("click", () => change([state.file, "peak", "auto"]));
@@ -396,7 +487,7 @@ $("more").addEventListener("click", () => { state.allChips = !state.allChips; dr
 function showMany(count) {
   const many = $("many"), most = Number(many.max);
   $("many-value").textContent = count >= most ? String(count) : `${count} of ${most}`;
-  many.style.setProperty("--part", `${most > 1 ? (Math.min(count, most) - 1) / (most - 1) * 100 : 100}%`);
+  many.style.setProperty("--part", `${Math.min(count, most) / most * 100}%`);
 }
 // While it moves the plot shows the peaks it would leave; letting go saves it.
 $("many").addEventListener("input", () => {
@@ -405,8 +496,8 @@ $("many").addEventListener("input", () => {
   plot.tryPeaks(plot.spectrum.picker.found.slice(0, count).sort((a, b) => a - b));
 });
 $("many").addEventListener("change", () => {
-  const count = $("many").value, all = Number(count) === plot.spectrum.picker.found.length;
-  change([state.file, "peak", "auto", "--count", all ? "default" : count]);
+  const count = Number($("many").value), all = count === plot.spectrum.picker.found.length;
+  change([state.file, "peak", ...count ? ["auto", "--count", all ? "default" : String(count)] : ["clear"]]);
 });
 
 // ---- buttons and keys --------------------------------------------------------------------------------
@@ -425,15 +516,21 @@ $("plot").addEventListener("keydown", event => {
   if (event.key === "Escape") choosePeak(null);
   if ((event.key === "Delete" || event.key === "Backspace") && plot.chosen !== null) { event.preventDefault(); removePeak(); }
 });
+// Safari leaves the keyboard with nobody after a click on a button: such a key is meant for the plot.
+document.addEventListener("keydown", event => {
+  if (event.target !== document.body || event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;
+  $("plot").focus({preventScroll: true});
+  if (!$("plot").dispatchEvent(new KeyboardEvent("keydown", {key: event.key, shiftKey: event.shiftKey, cancelable: true}))) event.preventDefault();
+});
 document.addEventListener("keydown", event => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey || $("ask").open) return;
-  const {target} = event, typing = target.matches?.("input[type=text]") && target.value !== target.dataset.saved;
+  const {target} = event, typing = !state.slide && target.matches?.("input[type=text]") && target.value !== target.dataset.saved;
   const key = event.key.toLowerCase(), which = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
   if (!which || typing) return;                  // the field's own undo
   event.preventDefault();
   history(which);
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) peakSettled(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) settled(); });
 
 // ---- files dropped on the page --------------------------------------------------------------------------
 let over = 0;
@@ -455,7 +552,7 @@ $("add").addEventListener("keydown", event => { if (event.key === "Enter" || eve
 async function addFiles(files, folders) {
   const {takes, max_bytes} = state.folder, trouble = [];
   let first = null;
-  await peakSettled();
+  await settled();
   for (const file of files) {
     if (folders.includes(file.name)) { trouble.push(`${file.name} is a folder: drop the files in it.`); continue; }
     if (!takes.some(ending => file.name.toLowerCase().endsWith(ending))) { trouble.push(`${file.name} is not one of ${takes.join(", ")}.`); continue; }
@@ -521,7 +618,7 @@ async function follow() {
         await rest;
         wait = state.folder.check_every;
         if (!wait) return;
-      } else if (!document.hidden && !state.move) {
+      } else if (!document.hidden && !state.move && !state.slide) {
         await turn(async () => {
           if ((await ask("/api/revision")).revision !== state.folder.revision) state.stale = true;
         });

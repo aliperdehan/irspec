@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.1 (2026-12-26). How to use it: README.md, "In a window".
+True as of irspec 0.8.2 (2026-12-26). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -12,7 +12,12 @@ True as of irspec 0.8.1 (2026-12-26). How to use it: README.md, "In a window".
   the tabs Edit, Compare and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
   not work yet is left out, not greyed.
 - No new dependencies, plain JavaScript, no build step.
-- Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or typed.
+- Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or in its fields.
+- Dragging draws a box and zooms to exactly that part, as Spectragryph does (the author's wish, 2026-12-26). So moving went to
+  scrolling with two fingers, and to dragging with Shift; a pinch zooms both axes around the pointer. Safari has its own events
+  for a pinch, the others send scrolling with Ctrl. The buttons keep the trace at its height, so it does not leave the view.
+- A number can be dragged up or down, or scrolled once it is clicked; without the click the panel scrolls, so that no value
+  changes by accident.
 - The arrow keys move a peak freely: `peak move` does not snap, `peak add` does. "How many" keeps the N most prominent peaks
   (`peak auto --count N`). The window asks before it sorts loose files into folders. Files can be dropped on it. (The author
   said yes to these four on 2026-12-26.)
@@ -49,7 +54,8 @@ True as of irspec 0.8.1 (2026-12-26). How to use it: README.md, "In a window".
 - The page asks one thing at a time, so an answer from before a change cannot land after it. A peak moved with the arrows is
   saved as one change, 0.7 s after the last key or as soon as something else is done.
 - Constants of the page, not settings: the zoom speed, the closest zoom, the label spacing, 4 pixels between a click and a
-  drag, ten steps for Shift with an arrow (`plot.js`); that 0.7 s and the 15 peaks listed before "more" (`app.js`).
+  drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
+  listed before "more", and the steps of a sliding number with the pixels for one step (`app.js`).
 - `file` is looked up in the list and never used as a path, so only listed files are opened.
 - `tests/test_gui.py` compares the answers with what the commands print. The page itself is looked at in a real browser.
 

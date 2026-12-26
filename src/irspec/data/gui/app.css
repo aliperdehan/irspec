@@ -78,8 +78,7 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 #bar button:disabled { opacity: .28; }
 #whole { margin-right: 10px; }
 #stage { position: relative; min-height: 0; }
-#plot { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-#plot.adds { cursor: crosshair; }
+#plot { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 #plot.moving { cursor: grabbing; }
 #plot:focus { outline: none; }
 #plot:focus-visible { outline: 2px solid var(--line); outline-offset: -4px; border-radius: 12px; }
@@ -116,7 +115,8 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 #plot .top { stop-color: var(--fill-top); stop-opacity: 1; }
 #plot .end { stop-color: var(--fill-end); stop-opacity: 1; }
 #plot .outside rect { fill: var(--veil); }
-#plot .guide { pointer-events: none; }
+#plot .guide, #plot .box { pointer-events: none; }
+#plot .box { fill: var(--fill-top); stroke: var(--accent); }
 #plot .guide line { stroke: var(--soft); stroke-opacity: .45; stroke-dasharray: 2 4; }
 #plot .guide circle { fill: var(--page); stroke: var(--trace); stroke-width: 1.6; }
 #plot.moving .guide { display: none; }
@@ -169,6 +169,9 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 #settings { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--side); }
 #settings .row { margin-bottom: 8px; }
 #settings small { display: block; color: var(--soft); font-size: 12px; }
+input.slides { touch-action: none; }
+input.slides:not(:focus), .sliding, .sliding * { cursor: ns-resize !important; }
+.sliding { user-select: none; -webkit-user-select: none; }
 #settings input { width: 66px; padding: 6px 8px; border-radius: 8px; background: var(--page); border: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 
 /* over everything: the question, and the place to drop files */

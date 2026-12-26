@@ -2,6 +2,20 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.2 — 2026-12-26
+
+Pre-edit state: commit `61688371`.
+
+- In the window, dragging over the plot draws a box and zooms to exactly that part. A flat box,
+  or one begun over the numbers of an axis, changes that axis only.
+- A pinch zooms both axes around the pointer. It did nothing in Safari before. Scrolling now
+  moves the view, and so does dragging with Shift; with Ctrl or Cmd held, scrolling zooms.
+- `+` and `−` zoom both axes around the chosen peak, or the middle, and keep the trace in view.
+- "How many" goes down to 0 (`irspec edit ... peak clear`).
+- The numbers of the range and of the picker change when they are dragged up or down, or clicked
+  and then scrolled or changed with ↑ ↓. The plot shows a range while it changes.
+- The keys of the plot work in Safari after a click on a button.
+
 ## v0.8.1 — 2026-12-26
 
 Pre-edit state: commit `33ca4320`.

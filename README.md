@@ -592,13 +592,16 @@ This opens the folder in your browser. The spectra stand on the left, sorted by 
 is in the middle, and its title, range, corrections and peaks are on the right. It draws IR, UV-Vis
 and GC. A picture shows once `irspec session` has read it, and a calibration is listed without a plot.
 
-- **Zoom and move.** Scroll over the plot to zoom, or over the y numbers to zoom in height. Drag to
-  move. **Show all**, or `0`, goes back. `+`, `−` and the arrow keys work too.
+- **Zoom and move.** Drag a box over the part you want to see, and it fills the plot. A flat box, or
+  one begun over the numbers of an axis, changes that axis only. Pinch on a trackpad to zoom, or
+  scroll with Ctrl (Cmd on a Mac) held. Scrolling with two fingers moves, as does dragging with Shift.
+  `+` and `−` zoom around the chosen peak, or the middle. **Show all**, or `0`, goes back.
 - **Peaks (IR).** Click a band to label it. Click a label to choose it: the arrow keys then move it
-  (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, **Pick
+  (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, or none, **Pick
   again** starts over, and **Picker settings** has the limits for what counts as a peak.
-- **Title and range.** Type them on the right, or drag the red handles on the axes. **Reset** goes back
-  to the automatic range.
+- **Title and range.** Type them on the right, or drag the red handles on the axes. A number also
+  changes when you drag it up or down, or click it and scroll or press ↑ ↓. **Reset** goes back to the
+  automatic range.
 - **Undo and redo.** With the arrows at the top or Ctrl/Cmd+Z, for as long as `irspec gui` runs. They end
   when another program changes `manifest.json`, so that its change is not lost.
 - **Add files.** Drop them anywhere on the page. They are copied into the folder, never over another file.
