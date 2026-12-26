@@ -21,7 +21,7 @@ const state = {folder: null, spectra: new Map(), file: null, round: 0, stale: tr
                move: null,        // {file, from, to, timer} of a peak on its way
                slide: null};      // {input, value, step, timer, save} of a number on its way
 const plot = new Plot($("plot"), {
-  view: whole => { $("whole").hidden = whole; },
+  view: showWaysBack,
   place: placeBubble, pointer: showReading,
   choose: i => choosePeak(i === plot.chosen ? null : i),
   add: x => change([state.file, "peak", "add", x.toFixed(1)], x),
@@ -275,7 +275,7 @@ function drawPanel(spectrum) {
     fill($(id), own === undefined ? plain(pair[end], Math.abs(pair[1] - pair[0])) : String(own).replace("-", "−"));
   }
   $("pair").classList.toggle("wide", ENDS.some(([id]) => $(id).value.length > 5));
-  $("range-reset").hidden = !Object.keys(spectrum.own_range).length;
+  showWaysBack(plot.isWhole());
   drawCleanup(spectrum);
   $("again").hidden = $("settings-toggle").hidden = !ir;
   $("peak-count").hidden = ir;
@@ -294,6 +294,13 @@ function drawPanel(spectrum) {
     : ir ? (picker.automatic ? "" : "These are not the automatic picks.")
     : spectrum.peaks_from === "manifest.json" ? "" : spectrum.kind === "uvvis" ? "As stored in the file." : "Picked automatically.";
   drawChips(spectrum);
+}
+
+// Reset stands for whatever is not as it was at first: the zoom, the figure's range, or both.
+function showWaysBack(whole) {
+  $("whole").hidden = whole;
+  $("range-reset").hidden = whole && !Object.keys(plot.spectrum?.own_range || {}).length;
+  if (!plot.hovered) showReading(null);
 }
 
 function drawCleanup(spectrum) {
@@ -440,7 +447,7 @@ async function removePeak() {
 function showReading(at) {
   const {spectrum} = plot, line = $("reading");
   if (!spectrum || !at) {
-    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
+    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : !plot.isWhole() ? "Right-click, or click with two fingers, to zoom back out." : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
     return;
   }
   const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
@@ -570,7 +577,11 @@ for (const key of ["threshold", "prominence", "distance"]) {
     step: () => PICKER_STEP[key], put: (value, step) => Math.max(0, round(value, step)),
   });
 }
-$("range-reset").addEventListener("click", () => change([state.file, "unset", ...Object.keys(plot.spectrum.own_range)]));
+$("range-reset").addEventListener("click", () => {
+  const own = Object.keys(plot.spectrum.own_range);
+  plot.reset();
+  if (own.length) change([state.file, "unset", ...own]);
+});
 $("again").addEventListener("click", () => change([state.file, "peak", "auto"]));
 $("defaults").addEventListener("click", () => change([state.file, "peak", "auto",
   ...["threshold", "prominence", "distance"].flatMap(key => [`--${key}`, "default"])]));
@@ -624,9 +635,12 @@ $("many").addEventListener("change", () => {
 });
 
 // ---- buttons and keys --------------------------------------------------------------------------------
-$("in").addEventListener("click", () => plot.spectrum && plot.zoomBy(ZOOM_PER_CLICK));
-$("out").addEventListener("click", () => plot.spectrum && plot.zoomBy(1 / ZOOM_PER_CLICK));
-$("whole").addEventListener("click", () => plot.spectrum && plot.reset());
+for (const [id, zoom] of [["in", () => plot.zoomBy(ZOOM_PER_CLICK)], ["out", () => plot.zoomBy(1 / ZOOM_PER_CLICK)], ["whole", () => plot.reset()]]) {
+  $(id).addEventListener("click", event => {
+    if (plot.spectrum) zoom();
+    if (event.detail) $("plot").focus({preventScroll: true});      // clicked, not pressed: the next key is for the plot
+  });
+}
 $("undo").addEventListener("click", () => history("undo"));
 $("redo").addEventListener("click", () => history("redo"));
 $("notice-close").addEventListener("click", () => notice());

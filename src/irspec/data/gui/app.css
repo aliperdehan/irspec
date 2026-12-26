@@ -8,7 +8,7 @@
   --line: #e9e5e2;      --text: #1d1a19;       --soft: #6f6967;      --grid: #f0ecea;
   --accent: #d9502e;    --accent-text: #bf4021; --on-accent: #ffffff;
   --trace: #b03a24;     --original: #cdbfba;   --thumb: #a0928d;
-  --fill-top: #d9502e29; --fill-end: #d9502e00;
+  --fill-top: #d9502e29; --fill-end: #d9502e00; --tint: #d9502e1c;
   --note: #fdf3df;      --note-text: #74500e;
   --shadow: 0 1px 2px #3a1c1014, 0 6px 18px #3a1c101f;
   --veil: #ffffffb8;     --track: #e6e0dd;     --knob: #ffffff;
@@ -21,7 +21,7 @@
     --line: #302b29;    --text: #f2edea;       --soft: #a59c98;      --grid: #26211f;
     --accent: #e8643f;  --accent-text: #f28763; --on-accent: #1a0c07;
     --trace: #f07a57;   --original: #5d524e;   --thumb: #85786f;
-    --fill-top: #e8643f33; --fill-end: #e8643f00;
+    --fill-top: #e8643f33; --fill-end: #e8643f00; --tint: #e8643f2e;
     --note: #3a2d14;    --note-text: #f2d08c;
     --shadow: 0 1px 2px #00000066, 0 6px 18px #00000059;
     --veil: #141211b8;   --track: #423a37;     --knob: #f2edea;
@@ -73,10 +73,12 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 #bar { display: flex; align-items: center; gap: 18px; padding: 0 22px 0 28px; }
 #reading { flex: 1; min-width: 0; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #zoom, #history { display: flex; align-items: center; gap: 2px; }
-#bar button:not(.link) { padding: 6px; border-radius: 9px; }
-#bar button:not(.link):not(:disabled):hover { background: var(--field); }
+#bar button:not(.pill) { padding: 6px; border-radius: 9px; }
+#bar button:not(.pill):not(:disabled):hover { background: var(--field); }
 #bar button:disabled { opacity: .28; }
-#whole { margin-right: 10px; }
+.pill { padding: 6px 15px; border-radius: 17px; font-weight: 600; white-space: nowrap; }
+#whole { margin-right: 10px; background: var(--tint); color: var(--accent-text); }
+#whole:hover { background: var(--accent); color: var(--on-accent); }
 #stage { position: relative; min-height: 0; }
 #plot { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 #plot.moving { cursor: grabbing; }

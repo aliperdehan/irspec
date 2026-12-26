@@ -5,6 +5,7 @@
 
 const ZOOM_PER_PIXEL = 0.011;     // of a pinch, or of scrolling with Ctrl
 export const ZOOM_PER_CLICK = 1.5;       // a button or a key
+const ONE_ZOOM = 400;             // ms without a step until the next pinch counts as another zoom
 const MOVE_PER_KEY = 0.1;         // of the view, an arrow key
 const LEAST_SAMPLES = 12;         // the closest zoom still shows this many samples
 const LEAST_PART = 0.002;         // and this part of the whole height
@@ -120,6 +121,7 @@ export class Plot {
     this.original = true;           // whether the trace before the corrections is drawn too
     this.placing = false;           // whether clicks place points of the baseline
     this.pulled = null;             // the point on its way, {rest: [x, ...], x, held}
+    this.past = [];                 // the views from before each zoom, null for the whole; the newest last
     this.box = null;                // the part to zoom to, {x: [left, right], y: [top, bottom]} in the frame's pixels
     this.guide = make("g", {class: "guide"});
     this.listen();
@@ -146,7 +148,7 @@ export class Plot {
     const stay = keep && this.view && !this.isWhole();
     const [bottom, top] = spectrum.ylim, was = this.whole?.y;
     this.whole = {x: [...spectrum.xlim], y: trying ? [Math.min(bottom, was[0]), Math.max(top, was[1])] : [bottom, top]};
-    if (!stay) this.view = {x: [...this.whole.x], y: [...this.whole.y]};     // a copy: the view moves
+    if (!stay) { this.view = {x: [...this.whole.x], y: [...this.whole.y]}; this.past = []; }     // a copy: the view moves
     if (!keep || this.chosen >= spectrum.peaks.length) this.chosen = null;
     this.draw();
   }
@@ -199,11 +201,29 @@ export class Plot {
   }
 
   isWhole() {
+    if (!this.view) return true;
     const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= Math.abs(b[1] - b[0]) * 1e-6);
     return same(this.view.x, this.whole.x) && same(this.view.y, this.whole.y);
   }
 
   reset() { this.view = {x: [...this.whole.x], y: [...this.whole.y]}; this.draw(); }
+
+  // Called before a zoom, so that `back` can return here. A pinch is many small steps and one zoom.
+  leave(step = false) {
+    const now = performance.now(), same = step && now - this.stepped < ONE_ZOOM;
+    this.stepped = step ? now : -Infinity;
+    if (!same) this.past.push(this.isWhole() ? null : {x: [...this.view.x], y: [...this.view.y]});
+  }
+
+  // Back to before the last zoom in, and in the end to the whole: it never zooms in.
+  back() {
+    const wider = (was, axis, least) => Math.abs(was[axis][1] - was[axis][0]) >= Math.abs(this.view[axis][1] - this.view[axis][0]) * least;
+    let was = this.past.pop();
+    while (was && !(wider(was, "x", 1 - 1e-6) && wider(was, "y", 1 - 1e-6) && (wider(was, "x", 1 + 1e-6) || wider(was, "y", 1 + 1e-6)))) was = this.past.pop();
+    if (!was) { this.reset(); return; }
+    this.view = was;
+    this.draw();
+  }
 
   // A pair moved back inside the world, keeping its length and direction.
   held([a, b], [low, high]) {
@@ -228,6 +248,7 @@ export class Plot {
 
   // Both axes grow around the pointer; over the numbers of an axis only that one does.
   zoomAt(event, factor) {
+    this.leave(true);
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size, part = v => Math.min(1, Math.max(0, v));
     const px = event.clientX - box.left - EDGE.left, py = event.clientY - box.top - EDGE.top;
     if (px >= 0) this.zoom("x", factor, part(px / w));
@@ -239,6 +260,7 @@ export class Plot {
   // The buttons and the keys have no pointer: they zoom around the chosen peak, or the middle, at the
   // height of the trace there, so the curve does not leave the view.
   zoomBy(factor) {
+    this.leave();
     const {x, raw, corrected} = this.spectrum.trace, [a, b] = this.view.x, [low, high] = this.view.y;
     const chosen = this.chosen === null ? null : (this.places()[this.chosen] - a) / (b - a);
     const at = chosen >= 0 && chosen <= 1 && chosen !== null ? chosen : 0.5;
@@ -348,6 +370,7 @@ export class Plot {
         if (clicked) this.pulled = null;
         this.on.points(clicked ? pulled.rest : this.anchors(), false);
       } else if (box) {
+        this.leave();
         this.zoomTo(box);
         this.draw();
       } else if (clicked && this.spectrum) {
@@ -366,6 +389,12 @@ export class Plot {
     };
     svg.addEventListener("pointercancel", letGo);
     svg.addEventListener("pointerleave", () => this.point(null));
+    // A right click, or a click with two fingers, goes back. With Ctrl a Mac sends it in the middle of a click.
+    svg.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      if (last) letGo();
+      if (this.spectrum && !this.isWhole()) this.back();
+    });
     svg.addEventListener("dblclick", event => this.spectrum && !this.at(event) && this.reset());
     svg.addEventListener("keydown", event => {
       if (!this.spectrum || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -379,6 +408,7 @@ export class Plot {
       const act = {
         "+": () => this.zoomBy(ZOOM_PER_CLICK), "=": () => this.zoomBy(ZOOM_PER_CLICK),
         "-": () => this.zoomBy(1 / ZOOM_PER_CLICK), "0": () => this.reset(),
+        Backspace: this.chosen === null && (() => this.back()),
         ArrowLeft: () => this.move("x", -MOVE_PER_KEY), ArrowRight: () => this.move("x", MOVE_PER_KEY),
         ArrowUp: () => this.move("y", MOVE_PER_KEY), ArrowDown: () => this.move("y", -MOVE_PER_KEY),
       }[event.key];
@@ -436,6 +466,7 @@ export class Plot {
   point(event) {
     const at = event && !event.target.closest?.(".handle, .peak, .anchor") && this.at(event);
     this.guide.replaceChildren();
+    this.hovered = Boolean(at);
     if (!at) { this.on.pointer(null); return; }
     const {x, raw, corrected} = this.spectrum.trace, value = nearest(x, corrected || raw, at.x);
     const px = EDGE.left + (at.x - this.view.x[0]) / (this.view.x[1] - this.view.x[0]) * this.size.w;
@@ -451,6 +482,7 @@ export class Plot {
     const w = width - EDGE.left - EDGE.right, h = height - EDGE.top - EDGE.bottom;
     if (w < 40 || h < 40) return;
     this.size = {w, h};
+    if (this.isWhole()) this.past = [];
     const s = this.spectrum, {view} = this;
     const toX = v => EDGE.left + (v - view.x[0]) / (view.x[1] - view.x[0]) * w;
     const toY = v => EDGE.top + (view.y[1] - v) / (view.y[1] - view.y[0]) * h;

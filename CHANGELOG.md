@@ -2,6 +2,19 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.5 — 2026-12-27
+
+Pre-edit state: commit `11732554`.
+
+- In the window, a right click on the plot (two fingers on a trackpad) or Backspace goes back to
+  before the last zoom, and in the end to the whole spectrum. A pinch counts as one zoom. With a
+  peak chosen, Backspace still removes that peak.
+- **Reset** beside Range also takes back the zoom. It used to leave the plot zoomed in, and it was
+  not there at all when only the zoom had changed.
+- **Show all** is a button that stands out, and the line above the plot says how to go back.
+- Fixed: in Edge and Chrome the keys of the plot did nothing after a click on `+`, `−` or
+  **Show all**.
+
 ## v0.8.4 — 2026-12-27
 
 Pre-edit state: commit `7f362a4f`.

@@ -596,7 +596,8 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
 - **Zoom and move.** Drag a box over the part you want to see, and it fills the plot. A flat box, or
   one begun over the numbers of an axis, changes that axis only. Pinch on a trackpad to zoom, or
   scroll with Ctrl (Cmd on a Mac) held. Scrolling with two fingers moves, as does dragging with Shift.
-  `+` and `−` zoom around the chosen peak, or the middle. **Show all**, or `0`, goes back.
+  `+` and `−` zoom around the chosen peak, or the middle. A right click (two fingers on a trackpad) or
+  Backspace goes back one zoom. **Show all**, or `0`, shows the whole spectrum again.
 - **Peaks (IR).** Click a band to label it. Click a label to choose it: the arrow keys then move it
   (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, or none, **Pick
   again** starts over, and **Picker settings** has the limits for what counts as a peak.
@@ -608,7 +609,7 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   every correction out again.
 - **Title and range.** Type them on the right, or drag the red handles on the axes. A number also
   changes when you drag it up or down, or click it and scroll or press ↑ ↓. **Reset** goes back to the
-  automatic range.
+  automatic range and shows all of it.
 - **Undo and redo.** With the arrows at the top or Ctrl/Cmd+Z, for as long as `irspec gui` runs. They end
   when another program changes `manifest.json`, so that its change is not lost.
 - **Add files.** Drop them anywhere on the page. They are copied into the folder, never over another file.

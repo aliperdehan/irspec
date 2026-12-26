@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.4 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.5 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -16,6 +16,9 @@ True as of irspec 0.8.4 (2026-12-27). How to use it: README.md, "In a window".
 - Dragging draws a box and zooms to exactly that part, as Spectragryph does (the author's wish, 2026-12-26). So moving went to
   scrolling with two fingers, and to dragging with Shift; a pinch zooms both axes around the pointer. Safari has its own events
   for a pinch, the others send scrolling with Ctrl. The buttons keep the trace at its height, so it does not leave the view.
+- A right click goes back one zoom, not to the whole at once as in Spectragryph: after one wrong box that is the same, and after
+  a few zooms only the wrong one is lost. It never zooms in. **Show all** goes to the whole, and Reset takes back the zoom and
+  the range, because people call both a crop (the author, 2026-12-27). Undo is for what is saved, so it leaves the zoom alone.
 - A number can be dragged up or down, or scrolled once it is clicked; without the click the panel scrolls, so that no value
   changes by accident.
 - The arrow keys move a peak freely: `peak move` does not snap, `peak add` does. "How many" keeps the N most prominent peaks
@@ -65,7 +68,7 @@ True as of irspec 0.8.4 (2026-12-27). How to use it: README.md, "In a window".
   nothing but its own files, and text from a file is only ever set as text.
 - The page asks one thing at a time, so an answer from before a change cannot land after it. A peak moved with the arrows is
   saved as one change, 0.7 s after the last key or as soon as something else is done.
-- Constants of the page, not settings: the zoom speed, the closest zoom, the label spacing, 4 pixels between a click and a
+- Constants of the page, not settings: the zoom speed, the 0.4 s without a step that end a pinch, the closest zoom, the label spacing, 4 pixels between a click and a
   drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
   listed before "more", the steps of a sliding number with the pixels for one step, and the ends of the sliders: stiffness 10² to
   10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`).
