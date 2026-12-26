@@ -62,8 +62,29 @@
     </div>
   </section>
   <section id="cleanup" hidden>
-    <h2>Clean up</h2>
-    <p id="correction"></p>
+    <h2>Clean up <button id="cleanup-off" type="button" class="link">Turn off</button></h2>
+    <p id="baseline-name">Baseline</p>
+    <div id="baseline" class="choice" role="radiogroup" aria-labelledby="baseline-name">
+      <label title="No baseline is taken away"><input type="radio" name="baseline" value=""><span>Off</span></label>
+      <label title="One level, measured where nothing absorbs"><input type="radio" name="baseline" value="offset"><span>Flat</span></label>
+      <label title="A smooth curve through points that you place"><input type="radio" name="baseline" value="anchors"><span>Points</span></label>
+      <label title="A smooth curve that follows the background by itself"><input type="radio" name="baseline" value="asls"><span>Auto</span></label>
+    </div>
+    <div id="flat">
+      <label for="windows">Measured at <small>cm⁻¹, where nothing absorbs</small></label>
+      <input id="windows" type="text" class="value" autocomplete="off">
+    </div>
+    <div id="points">
+      <div class="row"><span id="points-count"></span><button id="place" type="button" class="link" aria-pressed="false">Place them</button></div>
+    </div>
+    <div id="stiff">
+      <label class="row" for="stiffness">Stiffness <output id="stiffness-value" for="stiffness"></output></label>
+      <input id="stiffness" type="range" step="1">
+    </div>
+    <label class="row" for="smoothing">Smoothing <output id="smoothing-value" for="smoothing"></output></label>
+    <input id="smoothing" type="range" min="0" step="1">
+    <label class="row switch">Remove spikes <input id="spikes" type="checkbox" role="switch"></label>
+    <label id="original-row" class="row switch">Show the original <input id="original" type="checkbox" role="switch" checked></label>
     <ul id="warnings"></ul>
   </section>
   <section>

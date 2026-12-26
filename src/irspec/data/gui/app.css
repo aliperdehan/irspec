@@ -116,6 +116,10 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 #plot .end { stop-color: var(--fill-end); stop-opacity: 1; }
 #plot .outside rect { fill: var(--veil); }
 #plot .guide, #plot .box { pointer-events: none; }
+#plot .anchor { fill: var(--page); stroke: var(--soft); stroke-width: 1.6; pointer-events: none; }
+#plot.placing .anchor { stroke: var(--accent); stroke-width: 2; pointer-events: all; cursor: grab; }
+#plot.placing .anchor:hover, #plot.placing .anchor.held { fill: var(--accent); }
+#plot.placing .peak { opacity: .25; pointer-events: none; }
 #plot .box { fill: var(--fill-top); stroke: var(--accent); }
 #plot .guide line { stroke: var(--soft); stroke-opacity: .45; stroke-dasharray: 2 4; }
 #plot .guide circle { fill: var(--page); stroke: var(--trace); stroke-width: 1.6; }
@@ -152,15 +156,30 @@ main { display: grid; grid-template-rows: 64px minmax(0, 1fr) auto; min-width: 0
 .pair .value { gap: 4px; padding: 9px 10px; font-variant-numeric: tabular-nums; }
 .pair input { flex: 1; width: 0; padding: 0; text-align: center; }
 .pair span { color: var(--soft); }
-#correction, #peak-source { color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
-#warnings { list-style: none; padding: 0; }
-#warnings li { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--note); color: var(--note-text); font-size: 13px; overflow-wrap: anywhere; }
+#peak-source { color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+.choice { display: grid; grid-template-columns: repeat(4, 1fr); margin: 6px 0 12px; padding: 3px; border-radius: 10px; background: var(--field); }
+.choice label { position: relative; text-align: center; color: var(--soft); cursor: pointer; }
+.choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.choice span { display: block; padding: 5px 0; border-radius: 8px; }
+.choice :checked + span { background: var(--card); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.choice :focus-visible + span { outline: 2px solid var(--accent); }
+#flat, #points { margin-bottom: 12px; }
+#flat small { color: var(--soft); font-size: 12px; }
+#flat input { margin-top: 5px; font-size: 13px; }
+.switch { padding: 5px 0; cursor: pointer; }
+.switch input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 21px; border-radius: 11px; background: var(--track); cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: var(--knob); box-shadow: var(--shadow); transition: left .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { left: 17px; }
+#warnings { list-style: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--note); color: var(--note-text); font-size: 13px; overflow-wrap: anywhere; }
+#warnings:empty { display: none; }
+#warnings li + li { margin-top: 7px; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .row output { color: var(--soft); font-variant-numeric: tabular-nums; }
-#many { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 22px; margin: 4px 0 10px; cursor: pointer; outline-offset: 0; border-radius: 11px;
+input[type=range] { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 22px; margin: 4px 0 10px; cursor: pointer; outline-offset: 0; border-radius: 11px;
   background: linear-gradient(var(--accent), var(--accent)) left center / var(--part, 100%) 4px no-repeat, linear-gradient(var(--track), var(--track)) center / 100% 4px no-repeat; }
-#many::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); border: 1px solid var(--line); box-shadow: var(--shadow); }
-#many::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: var(--knob); border: 1px solid var(--line); box-shadow: var(--shadow); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); border: 1px solid var(--line); box-shadow: var(--shadow); }
+input[type=range]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 50%; background: var(--knob); border: 1px solid var(--line); box-shadow: var(--shadow); }
 #peaks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 10px 0 8px; }
 #peaks button { background: var(--field); border-radius: 8px; padding: 5px 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #peaks button:hover { background: var(--line); }

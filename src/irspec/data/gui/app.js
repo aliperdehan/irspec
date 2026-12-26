@@ -9,6 +9,8 @@ const CHIPS = 15;                 // peaks listed before "16 more"
 const MOVE_PAUSE = 700;           // ms without a key or scrolling until a moved peak or number is saved, as one change
 const STEPS = 1000;               // a number of the range slides in about this many steps over the whole range
 const PICKER_STEP = {threshold: 0.1, prominence: 0.1, distance: 0.5};
+const STIFFNESS = [2, 9];          // the slider's ends, as powers of ten
+const SMOOTHING = 31;             // its widest window in points, unless a wider one is stored
 const PER_STEP = {drag: 2, scroll: 12};         // pixels for one step of a number
 
 const ENDS = [["x0", "x", 0], ["x1", "x", 1], ["y0", "y", 0], ["y1", "y", 1]];   // the fields of the range
@@ -25,6 +27,7 @@ const plot = new Plot($("plot"), {
   add: x => change([state.file, "peak", "add", x.toFixed(1)], x),
   nudge: peakNudged,
   range: (key, value) => change([state.file, "set", `${key}=${value}`]),
+  points: placePoints,
 });
 
 // ---- asking the server ------------------------------------------------------------------------------
@@ -79,6 +82,30 @@ async function sendEdit(words) {
     body.file_first = true;
   }
   return post("/api/edit", body);
+}
+
+// While a slider moves the plot shows what letting go would save. Only the newest wish is asked for.
+let wish = null, asking = false;
+async function tryOut(words) {
+  wish = {file: state.file, words};
+  if (asking) return;
+  asking = true;
+  await turn(async () => {
+    while (wish) {
+      const {file, words: now} = wish;
+      wish = null;
+      try {
+        const {spectrum} = await post("/api/try", {words: [file, ...now], revision: state.folder.revision});
+        if (file === state.file) { plot.show(spectrum, true, true); drawWarnings(spectrum); }
+      } catch { /* saving it says what is wrong */ }
+    }
+  });
+  asking = false;
+}
+
+function keep(words) {
+  wish = null;
+  return change([state.file, ...words]);
 }
 
 async function history(which) {
@@ -199,6 +226,7 @@ async function choose(file) {
   await settled();
   state.file = file;
   state.allChips = false;
+  if (plot.placing) setPlacing(false);
   notice();
   for (const b of $("list").querySelectorAll("button")) {
     if (b.dataset.file === file) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
@@ -248,13 +276,7 @@ function drawPanel(spectrum) {
   }
   $("pair").classList.toggle("wide", ENDS.some(([id]) => $(id).value.length > 5));
   $("range-reset").hidden = !Object.keys(spectrum.own_range).length;
-  $("cleanup").hidden = !spectrum.correction;
-  $("correction").textContent = spectrum.correction || "";
-  $("warnings").replaceChildren(...(spectrum.process?.warnings || []).map(w => {
-    const li = document.createElement("li");
-    li.textContent = w.text;
-    return li;
-  }));
+  drawCleanup(spectrum);
   $("again").hidden = $("settings-toggle").hidden = !ir;
   $("peak-count").hidden = ir;
   $("peak-count").textContent = spectrum.peaks.length;
@@ -272,6 +294,75 @@ function drawPanel(spectrum) {
     : ir ? (picker.automatic ? "" : "These are not the automatic picks.")
     : spectrum.peaks_from === "manifest.json" ? "" : spectrum.kind === "uvvis" ? "As stored in the file." : "Picked automatically.";
   drawChips(spectrum);
+}
+
+function drawCleanup(spectrum) {
+  $("cleanup").hidden = !spectrum.cleanup;
+  if (!spectrum.cleanup) return;
+  const {baseline, smooth, despike} = spectrum.cleanup.steps, method = baseline?.method || "";
+  for (const input of $("baseline").querySelectorAll("input")) input.checked = input.value === method;
+  $("flat").hidden = method !== "offset";
+  $("points").hidden = method !== "anchors";
+  $("stiff").hidden = method !== "asls";
+  if (method === "offset") fill($("windows"), baseline.flat_windows.map(w => w.join("–")).join(", "));
+  if (method === "anchors") $("points-count").textContent = `${baseline.anchors.length} points`;
+  else if (plot.placing) setPlacing(false);
+  if (method === "asls") {
+    const [least, most] = STIFFNESS, at = Math.round(2 * Math.log10(baseline.lam));
+    $("stiffness").min = Math.min(2 * least, at);
+    $("stiffness").max = Math.max(2 * most, at);
+    $("stiffness").value = at;
+    showStiffness(baseline.lam);
+  }
+  const at = smooth ? (smooth.window - 3) / 2 : 0;
+  $("smoothing").max = Math.max((SMOOTHING - 3) / 2, at);
+  $("smoothing").value = at;
+  showSmoothing(smooth?.window);
+  $("spikes").checked = Boolean(despike);
+  $("cleanup-off").hidden = $("original-row").hidden = !(baseline || smooth || despike);
+  drawWarnings(spectrum);
+}
+
+function drawWarnings(spectrum) {
+  $("warnings").replaceChildren(...spectrum.cleanup.said.map(text => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+}
+
+const part = input => input.style.setProperty("--part", `${(input.value - input.min) / (input.max - input.min) * 100}%`);
+
+// 1000000 as 10⁶, 300000 as 3×10⁵.
+function showStiffness(lam) {
+  const power = Math.floor(Math.log10(lam) + 1e-9), first = Number((lam / 10 ** power).toFixed(2));
+  $("stiffness-value").textContent = `${first === 1 ? "" : `${first}×`}10${String(power).replace(/./g, c => c === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[c])}`;
+  part($("stiffness"));
+}
+
+function showSmoothing(points) {
+  $("smoothing-value").textContent = points ? `${points} points` : "Off";
+  part($("smoothing"));
+}
+
+function setPlacing(on) {
+  if (on) choosePeak(null);
+  plot.placing = on;
+  $("place").textContent = on ? "Done" : "Place them";
+  $("place").setAttribute("aria-pressed", String(on));
+  if (plot.spectrum) plot.draw();
+  showReading(null);
+}
+
+// The points of the baseline as the plot has them now; `moving`: one is still being dragged.
+function placePoints(list, moving) {
+  const points = [...new Set(list)].sort((a, b) => a - b), words = ["set", `process.baseline.anchors=${points.join(",")}`];
+  if (points.length < 2) {
+    if (moving) return;
+    showChosen(true);
+    notice("A baseline needs at least two points.");
+  } else if (moving) tryOut(words);
+  else keep(words);
 }
 
 function drawChips(spectrum) {
@@ -349,7 +440,7 @@ async function removePeak() {
 function showReading(at) {
   const {spectrum} = plot, line = $("reading");
   if (!spectrum || !at) {
-    line.textContent = !spectrum ? "" : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
+    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
     return;
   }
   const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
@@ -490,6 +581,32 @@ $("settings-toggle").addEventListener("click", () => {
 });
 $("more").addEventListener("click", () => { state.allChips = !state.allChips; drawChips(plot.spectrum); });
 
+for (const input of $("baseline").querySelectorAll("input")) input.addEventListener("change", async () => {
+  const points = plot.spectrum.cleanup.points;
+  if (input.value === "anchors" && points.length < 2) {
+    showChosen(true);
+    notice("This spectrum is too short for a baseline through points.");
+    return;
+  }
+  await keep(!input.value ? ["unset", "process.baseline"] : input.value !== "anchors" ? ["set", `process.baseline=${input.value}`]
+    : ["set", "process.baseline=anchors", `process.baseline.anchors=${points.join(",")}`]);
+  if (input.value === "anchors" && plot.spectrum?.cleanup?.steps.baseline?.method === "anchors") setPlacing(true);
+});
+field("windows", text => text ? ["set", `process.baseline.flat_windows=${text.replace(/[–−]/g, "-").replace(/\s/g, "")}`]
+                              : ["unset", "process.baseline.flat_windows"]);
+$("place").addEventListener("click", () => setPlacing(!plot.placing));
+const stiffness = () => { const at = Number($("stiffness").value); return Number(`${at % 2 ? 3 : 1}e${Math.floor(at / 2)}`); };
+const smoothing = () => { const at = Number($("smoothing").value); return at && 2 * at + 3; };
+const smoothed = () => smoothing() ? ["set", `process.smooth=${smoothing()}`] : ["unset", "process.smooth"];
+const stiffened = () => ["set", `process.baseline.lam=${stiffness().toExponential().replace("+", "")}`];
+$("stiffness").addEventListener("input", () => { showStiffness(stiffness()); tryOut(stiffened()); });
+$("stiffness").addEventListener("change", () => keep(stiffened()));
+$("smoothing").addEventListener("input", () => { showSmoothing(smoothing()); tryOut(smoothed()); });
+$("smoothing").addEventListener("change", () => keep(smoothed()));
+$("spikes").addEventListener("change", () => keep($("spikes").checked ? ["set", "process.despike=on"] : ["unset", "process.despike"]));
+$("original").addEventListener("change", () => { plot.original = $("original").checked; plot.draw(); });
+$("cleanup-off").addEventListener("click", () => keep(["unset", "process"]));
+
 function showMany(count) {
   const many = $("many"), most = Number(many.max);
   $("many-value").textContent = count >= most ? String(count) : `${count} of ${most}`;
@@ -522,6 +639,7 @@ $("plot").addEventListener("keydown", event => {
   if (event.key === "Escape") choosePeak(null);
   if ((event.key === "Delete" || event.key === "Backspace") && plot.chosen !== null) { event.preventDefault(); removePeak(); }
 });
+document.addEventListener("keydown", event => { if (event.key === "Escape" && plot.placing) setPlacing(false); });
 // Safari leaves the keyboard with nobody after a click on a button: such a key is meant for the plot.
 document.addEventListener("keydown", event => {
   if (event.target !== document.body || event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;

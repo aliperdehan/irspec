@@ -11,6 +11,7 @@ folder has changed since, nothing is written.
 """
 import collections
 import contextlib
+import copy
 import hashlib
 import os
 import secrets
@@ -63,7 +64,7 @@ class Api:
         self._cached = None                       # (revision, plan)
         self.calls = {"/api/folder": self.list, "/api/spectrum": self.spectrum,
                       "/api/revision": lambda query: {"revision": self.revision()}}
-        self.changes = {"/api/edit": self.edit, "/api/undo": self.undo, "/api/redo": self.redo}
+        self.changes = {"/api/edit": self.edit, "/api/try": self.attempt, "/api/undo": self.undo, "/api/redo": self.redo}
 
     def handle(self, path, query):
         """(status, answer) of GET `path`."""
@@ -222,9 +223,7 @@ class Api:
         with self._writing:
             moves, _, listed, entries = self._fresh(asked)
             file = words[0]
-            entry = next((e for e in entries if e["file"] == file), None)
-            if entry is None:
-                raise ApiError(404, f"{file or 'no file'}: not in this folder's list")
+            self._entry(entries, file)
             args = self._parse(words)
             before = self._text()
             if file not in listed:
@@ -246,6 +245,19 @@ class Api:
                 self._undo.append(Step(file, words, before, self._text()))
                 self._redo.clear()
             return {**answer, "folder": self.list({}), "changes": changes, "command": self._command(words)}
+
+    def attempt(self, asked):
+        """The spectrum as `irspec edit DIR WORDS...` would leave it, with nothing written: what the
+        plot shows while a slider of the corrections moves. Only `set` and `unset` of `process`."""
+        words = asked.get("words")
+        if not (isinstance(words, list) and len(words) > 2 and all(isinstance(w, str) for w in words)
+                and words[1] in ("set", "unset") and all(edit.is_process(w.partition("=")[0]) for w in words[2:])):
+            raise ApiError(400, "words must be FILE, set or unset, and parts of process")
+        _, planned, _, entries = self._fresh(asked)
+        entry = copy.deepcopy(self._entry(entries, words[0]))
+        plan, _ = edit.parse_change(words[1], words[2:])
+        edit.change_entry(self.folder, entry, words[1], words[2:], plan)
+        return {"spectrum": self._spectrum(asked["revision"], planned, entry)}
 
     def _parse(self, words):
         """The words as `irspec edit` reads them, with only the options that belong to a change."""
@@ -361,11 +373,18 @@ class Api:
     # ---- one spectrum -----------------------------------------------------------------------------
     def spectrum(self, query):
         """The object of `irspec preview FILE --json --points`, and what the page needs to draw it."""
-        name = query.get("file", "")
         revision, (_, planned, _, entries) = self.plan()
+        return self._spectrum(revision, planned, self._entry(entries, query.get("file", "")))
+
+    @staticmethod
+    def _entry(entries, name):
         entry = next((e for e in entries if e["file"] == name), None)
         if entry is None:
             raise ApiError(404, f"{name or 'no file'}: not in this folder's list")
+        return entry
+
+    def _spectrum(self, revision, planned, entry):
+        name = entry["file"]
         note = self._item(entry)["note"]
         if note:
             raise ApiError(422, note)
@@ -376,20 +395,34 @@ class Api:
         except preview.PreviewError as err:
             raise ApiError(422, self._short(err)) from err
         kind = info["_kind"]
-        record = info.get("process")
+        picker = self._picker(info, entry) if kind is kinds.IR else None
         now = os.path.relpath(here, self.folder)
         return {
             **preview.public(info), "file": name, "revision": revision, "title": entry["title"],
             "x_label": kind.x_label, "labels": kind.labels,
             "limits": list(layout.unpadded(info["ylim"], kind)),
-            "correction": processing.caption_note(record["operations"]) if record else None,
+            "cleanup": self._cleanup(info, entry, picker) if picker else None,
             "own_range": {k: entry[k] for k in ("xmin", "xmax", "ymin", "ymax") if entry.get(k) is not None},
-            "picker": self._picker(info, entry) if kind is kinds.IR else None,
+            "picker": picker,
             # a picture has no preview of its own, so no command shows the same
             "command": None if self._picture(entry) else command_line(
                 ["irspec", "preview", os.path.normpath(os.path.join(self.given, now))]),
             "trace": preview.trace(info),
         }
+
+    @staticmethod
+    def _cleanup(info, entry, picker):
+        """The corrections of an IR entry: `steps` as the manifest has them, with every default ({}
+        for none), the warnings in plain words, and where a baseline through points would begin."""
+        record, said = info.get("process"), []
+        if record:
+            known = {**record, "warnings": [w for w in record["warnings"] if w["id"] != "IR_STORED_PEAKS"]}
+            said = processing.plain_words(known)
+            if len(known["warnings"]) < len(record["warnings"]):
+                many = len(picker["found"][:picker["count"]])
+                said.append(f"Your peaks stayed at their places. Pick again would now give {many}.")
+        return {"steps": processing.entry_settings(entry) or {}, "said": said,
+                "points": processing.suggested_anchors(info["_raw"][0])}
 
     @staticmethod
     def _picker(info, entry):

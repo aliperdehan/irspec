@@ -839,8 +839,19 @@ def edit(folder, name, verb, items, picker=(), notes=None, to=None):
     needed. `picker`: (key, value) pairs of PICKER_KEYS that `peak auto` stores and then uses (None
     takes the key out). `to`: where `peak move` puts the peak.
     `notes`, a list, gets the sentence about stored peaks after a change of "process"."""
+    plan, to = parse_change(verb, items, picker, to)  # checked before the manifest is even read
+    entries, text = read_manifest(folder)
+    entry = entries[find_entry(entries, name)]
+    changes = change_entry(folder, entry, verb, items, plan, picker, notes, to)
+    if changes:
+        save(folder, entries, text)
+    return entry_file(entry), changes
+
+
+def parse_change(verb, items, picker=(), to=None):
+    """The words after the verb, checked: (plan for change_entry, to)."""
     if verb == "set":
-        plan = parse_assignments(items)  # checked before the manifest is even read
+        plan = parse_assignments(items)
     elif verb == "unset":
         plan = parse_unset_keys(items)
     elif verb == "peak":
@@ -854,9 +865,12 @@ def edit(folder, name, verb, items, picker=(), notes=None, to=None):
     else:
         raise EditError(f"unknown action {verb!r}; use set, unset, peak, move or remove "
                         f"(or: irspec edit DIR show)")
-    entries, text = read_manifest(folder)
-    i = find_entry(entries, name)
-    entry = entries[i]
+    return plan, to
+
+
+def change_entry(folder, entry, verb, items, plan, picker=(), notes=None, to=None):
+    """Make the change (`plan` is parse_change's, of `items`) in the dict `entry` and return the list of changes. Writes nothing, so a caller
+    can also try a change on a copy (the window does, while a slider moves)."""
     if picker and (verb != "peak" or entry.get("kind", KIND) != KIND):
         raise EditError(f"{PICKER_FLAGS} go with peak auto on an IR entry")
     if to is not None and entry.get("kind", KIND) != KIND:
@@ -891,9 +905,7 @@ def edit(folder, name, verb, items, picker=(), notes=None, to=None):
                 changes += corrected + labels
                 if note and notes is not None:
                     notes.append(note)
-    if changes:
-        save(folder, entries, text)
-    return entry_file(entry), changes
+    return changes
 
 
 def parse_position(text):

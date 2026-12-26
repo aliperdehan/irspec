@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.3 (2026-12-26). How to use it: README.md, "In a window".
+True as of irspec 0.8.4 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -27,6 +27,13 @@ True as of irspec 0.8.3 (2026-12-26). How to use it: README.md, "In a window".
   `.irspec-sorted.json` in the folder, before the first file moves, and `session --unsort` goes by it. In the folder, because
   it then travels with it and outlives the window; not in `manifest.json`, which is a plain list of spectra. In the window
   sorting is an undo step of its own.
+- While a slider of Clean up moves, the page asks for the spectrum as the command would leave it (`/api/try`), and only for the
+  newest place of the slider; letting go saves. That takes about 90 ms on the author's phenacetin (2026-12-26). The axes may
+  grow meanwhile but do not jump.
+- A baseline through points begins at the middles of the flat windows of `irspec process`. That is a place to start, not a fit,
+  so placing is turned on at once. Points and peaks are both made by a click, hence the switch between them.
+- The warnings are said in plain words by `processing.plain_words`; the commands keep the exact ones. The AsLS weight `p`, the
+  order of the smoothing and the spike threshold are left to `irspec edit`, which the page then shows and keeps.
 - No change is lost. The page sends the revision it has seen, and when the folder has changed since, nothing is written. `edit`
   itself compares the manifest once more just before it writes. Undo ends where another program changed the manifest.
 - A change that leaves a spectrum impossible to draw is taken back at once and the reason shown.
@@ -47,6 +54,7 @@ True as of irspec 0.8.3 (2026-12-26). How to use it: README.md, "In a window".
 | `GET /api/folder` | the list, from `session.plan_folder`, which `session --preview` uses too |
 | `GET /api/spectrum?file=` | the object of `irspec preview --json --points`, with title, axis names, limits and the command |
 | `POST /api/edit` | the `words` after `irspec edit DIR` (only `set`, `unset` and `peak`), the `revision`, and `file_first` when sorting the loose files was agreed; answers with the changes, the command, the list and the spectrum |
+| `POST /api/try` | the same `words`, only `set` and `unset` of `process`: the spectrum they would give, nothing written |
 | `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change, and the files when that change sorted them; kept in memory while the command runs. `notice` says what could not be put back |
 | `POST /api/add?name=` | the body is a dropped file. It goes into its kind's folder when there is a manifest, else it lies loose like the others |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |
@@ -59,18 +67,14 @@ True as of irspec 0.8.3 (2026-12-26). How to use it: README.md, "In a window".
   saved as one change, 0.7 s after the last key or as soon as something else is done.
 - Constants of the page, not settings: the zoom speed, the closest zoom, the label spacing, 4 pixels between a click and a
   drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
-  listed before "more", and the steps of a sliding number with the pixels for one step (`app.js`).
+  listed before "more", the steps of a sliding number with the pixels for one step, and the ends of the sliders: stiffness 10² to
+  10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`).
 - `file` is looked up in the list and never used as a path, so only listed files are opened.
 - `tests/test_gui.py` compares the answers with what the commands print. The page itself is looked at in a real browser.
 
 ## Steps
 
 One version for each, and the author tries it before the next.
-
-### Step 3: clean up with a live preview
-Not built. A slider asks for the corrected trace without saving; letting go saves it with `edit ... set process.…`. An AsLS
-baseline with smoothing takes about 30 ms on the author's phenacetin (2026-12-26). The warnings get plain words; until
-then the page shows the command's own text.
 
 ### Step 4: the Figure tab and Export
 Not built. The real figure, and every export irspec has: the TeX call, a standalone page, Markdown or TeX source, and the

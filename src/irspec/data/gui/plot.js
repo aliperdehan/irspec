@@ -108,7 +108,7 @@ export const isIR = spectrum => spectrum?.kind === "ir";
 
 export class Plot {
   // `on` has the page's answers: view(isWhole), place(box of the chosen peak or null), choose(i),
-  // add(x), nudge(to), range({xmin: ...}) and pointer([x, y] or null).
+  // add(x), nudge(to), range({xmin: ...}), points([x, ...], moving) and pointer([x, y] or null).
   constructor(svg, on) {
     this.svg = svg;
     this.on = on;
@@ -117,14 +117,19 @@ export class Plot {
     this.shift = null;              // where the chosen peak stands while it is being moved
     this.trial = null;              // wavenumbers shown in place of the peaks, while a slider moves
     this.drag = null;               // the end of the range that is being dragged
+    this.original = true;           // whether the trace before the corrections is drawn too
+    this.placing = false;           // whether clicks place points of the baseline
+    this.pulled = null;             // the point on its way, {rest: [x, ...], x, held}
     this.box = null;                // the part to zoom to, {x: [left, right], y: [top, bottom]} in the frame's pixels
     this.guide = make("g", {class: "guide"});
     this.listen();
     new ResizeObserver(() => this.draw()).observe(svg);
   }
 
-  // `keep`: the same spectrum again after a change on disk, so the view stays where it is.
-  show(spectrum, keep = false) {
+  // `keep`: the same spectrum again after a change on disk, so the view stays where it is. `trying`: a
+  // slider is moving, so the axes may grow but do not jump with each step.
+  show(spectrum, keep = false, trying = false) {
+    if (!this.pulled?.held) this.pulled = null;
     this.spectrum = spectrum;
     this.shift = this.trial = this.drag = this.box = null;
     this.point(null);
@@ -139,7 +144,8 @@ export class Plot {
     this.world = {x: [Math.min(...ends), Math.max(...ends)], y: [low, high]};
     this.step = Math.abs(x[x.length - 1] - x[0]) / (x.length - 1);
     const stay = keep && this.view && !this.isWhole();
-    this.whole = {x: [...spectrum.xlim], y: [...spectrum.ylim]};
+    const [bottom, top] = spectrum.ylim, was = this.whole?.y;
+    this.whole = {x: [...spectrum.xlim], y: trying ? [Math.min(bottom, was[0]), Math.max(top, was[1])] : [bottom, top]};
     if (!stay) this.view = {x: [...this.whole.x], y: [...this.whole.y]};     // a copy: the view moves
     if (!keep || this.chosen >= spectrum.peaks.length) this.chosen = null;
     this.draw();
@@ -158,6 +164,19 @@ export class Plot {
   }
 
   tryPeaks(list) { this.trial = list; this.draw(); }
+
+  // The points of a baseline through points, as they are drawn now.
+  anchors() {
+    if (this.pulled) return [...this.pulled.rest, this.pulled.x];
+    return this.spectrum.cleanup?.steps.baseline?.anchors || [];
+  }
+
+  // A place of the pointer as a point: a whole wavenumber inside the data.
+  anchorAt(event) {
+    const {x} = this.spectrum.trace, at = this.at(event);
+    const ends = [x[0], x[x.length - 1]];
+    return at && Math.min(Math.floor(Math.max(...ends)), Math.max(Math.ceil(Math.min(...ends)), Math.round(at.x)));
+  }
 
   // Move the chosen peak on the screen: `steps` samples, or pixels where the samples are closer.
   nudge(steps) {
@@ -285,7 +304,7 @@ export class Plot {
     let first = null, last = null, start = null, peak = null;
     svg.addEventListener("pointerdown", event => {
       if (!this.spectrum || event.button !== 0) return;
-      const handle = event.target.closest(".handle");
+      const handle = event.target.closest(".handle"), anchor = event.target.closest(".anchor");
       peak = event.target.closest(".peak");
       first = last = start = event;
       svg.setPointerCapture(event.pointerId);
@@ -293,6 +312,9 @@ export class Plot {
       if (handle) {
         const axis = handle.dataset.axis, end = Number(handle.dataset.end);
         this.drag = {axis, end, value: this.range()[axis][end], moved: false};
+      } else if (anchor && this.placing) {
+        const all = this.anchors(), x = all[Number(anchor.dataset.i)];
+        this.pulled = {rest: all.filter(a => a !== x), x, held: true};
       }
     });
     svg.addEventListener("pointermove", event => {
@@ -301,6 +323,10 @@ export class Plot {
       if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < CLICK) return;
       start = null;
       if (this.drag) this.pull(event);
+      else if (this.pulled) {
+        this.pulled.x = this.anchorAt(event) ?? this.pulled.x;
+        this.on.points(this.anchors(), true);
+      }
       else if (!first.shiftKey) this.box = this.boxed(first, event);
       else {
         svg.classList.add("moving");
@@ -311,24 +337,30 @@ export class Plot {
       this.draw();
     });
     svg.addEventListener("pointerup", event => {
-      const {drag, box} = this, clicked = start;
+      const {drag, box, pulled} = this, clicked = start;
       last = start = this.box = null;
       svg.classList.remove("moving");
       if (drag) {
         if (drag.moved) this.on.range(this.keyOf(drag), drag.value);     // drawn so until the answer is here
         else this.drag = null;
+      } else if (pulled?.held) {
+        pulled.held = false;                                               // drawn so until the answer is here
+        if (clicked) this.pulled = null;
+        this.on.points(clicked ? pulled.rest : this.anchors(), false);
       } else if (box) {
         this.zoomTo(box);
         this.draw();
       } else if (clicked && this.spectrum) {
         const at = this.at(event);
-        if (peak) this.on.choose(Number(peak.dataset.i));
+        if (this.placing) {
+          if (at) this.on.points([...this.anchors(), this.anchorAt(event)], false);
+        } else if (peak) this.on.choose(Number(peak.dataset.i));
         else if (at && isIR(this.spectrum)) this.on.add(at.x);
         else this.on.choose(null);
       }
     });
     const letGo = () => {
-      last = start = this.drag = this.box = null;
+      last = start = this.drag = this.box = this.pulled = null;
       svg.classList.remove("moving");
       this.draw();
     };
@@ -402,7 +434,7 @@ export class Plot {
 
   // The line and the numbers under the pointer.
   point(event) {
-    const at = event && !event.target.closest?.(".handle, .peak") && this.at(event);
+    const at = event && !event.target.closest?.(".handle, .peak, .anchor") && this.at(event);
     this.guide.replaceChildren();
     if (!at) { this.on.pointer(null); return; }
     const {x, raw, corrected} = this.spectrum.trace, value = nearest(x, corrected || raw, at.x);
@@ -446,7 +478,7 @@ export class Plot {
     while (to > from && outside(to - 1)) to--;
     from = Math.max(0, from - 1); to = Math.min(x.length, to + 1);
     const curves = make("g", {"clip-path": "url(#inside)"});
-    if (corrected) {
+    if (corrected && (this.original || this.placing)) {
       const runs = path(x, raw, toX, toY, from, to);
       curves.append(make("path", {class: "original", d: runs.map(line).join("")}));
       if (runs.length) {
@@ -460,11 +492,20 @@ export class Plot {
       make("path", {fill: "url(#shade)", d: runs.map(r => `${line(r)}L${r[r.length - 1].x},${base}L${r[0].x},${base}Z`).join("")}),
       make("path", {class: "trace", d: runs.map(line).join("")}));
 
+    const points = make("g");
+    this.anchors().forEach((at, i) => {
+      const cx = toX(at), cy = toY(nearest(x, raw, at));
+      if (cx < EDGE.left - 1 || cx > right + 1 || cy < EDGE.top - 1 || cy > base + 1) return;
+      points.append(make("rect", {class: this.pulled?.held && at === this.pulled.x ? "anchor held" : "anchor", "data-i": i,
+                                  x: cx - 5.5, y: cy - 5.5, width: 11, height: 11, rx: 2.5}));
+    });
+    this.svg.classList.toggle("placing", this.placing);
+
     this.svg.replaceChildren(make("defs", {},
       make("clipPath", {id: "inside"}, make("rect", {x: EDGE.left, y: EDGE.top, width: w, height: h})),
       make("linearGradient", {id: "shade", x1: 0, x2: 0, y1: EDGE.top, y2: base, gradientUnits: "userSpaceOnUse"},
         make("stop", {class: "top", offset: 0}), make("stop", {class: "end", offset: 1}))),
-      frame, curves, this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), this.handles(toX, toY, base));
+      frame, curves, this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), points, this.handles(toX, toY, base));
     if (this.box) this.svg.append(make("rect", {class: "box", x: EDGE.left + this.box.x[0], y: EDGE.top + this.box.y[0],
       width: this.box.x[1] - this.box.x[0], height: this.box.y[1] - this.box.y[0]}));
     this.svg.setAttribute("aria-label", `${s.title}: ${s.axis} against ${s.x_label}, ${s.peaks.length} peaks`);

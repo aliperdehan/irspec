@@ -2,6 +2,19 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.4 — 2026-12-27
+
+Pre-edit state: commit `7f362a4f`.
+
+- The window has **Clean up** for IR: a baseline (off, flat, through points, automatic with its
+  stiffness), smoothing, removing spikes, and the original in grey. The plot changes while a
+  slider moves; letting go saves it as `irspec edit ... set process.…`.
+- The points of a baseline are placed in the plot: click to add one, drag to move it, click it to
+  remove it.
+- The window says the warnings of a correction in plain words, for example "2 new dips came up.
+  Check them against the original." The commands keep the exact texts.
+- With `--json`, the warning `IR_WINDOW_BAND` also has `window`, the two ends of the interval.
+
 ## v0.8.3 — 2026-12-26
 
 Pre-edit state: commit `0f70fda2`.

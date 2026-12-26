@@ -146,6 +146,15 @@ class Count(Session):
         self.assertEqual(self.peaks(), every)
         self.assertFalse({"threshold", "distance", "prominence"} & set(self.manifest()[0]))
 
+    def test_a_change_to_the_same_does_not_touch_the_file(self):
+        path = self.dir / "manifest.json"
+        self.ok("edit", self.dir, SPA, "set", "title=Mine")
+        self.ok("edit", self.dir, SPA, "peak", "auto")
+        before = path.stat().st_mtime_ns
+        for words in (("set", "title=Mine"), ("unset", "ymax"), ("peak", "auto")):
+            self.assertIn("no change", self.ok("edit", self.dir, SPA, *words))
+            self.assertEqual(path.stat().st_mtime_ns, before, words)
+
     def test_refusals(self):
         for count in ("0", "-2", "1.5", "many"):
             with self.subTest(count=count):

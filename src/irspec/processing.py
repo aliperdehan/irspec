@@ -156,7 +156,7 @@ def check_bands(raw, corrected, x, windows=(), depth_warn=DEFAULT_DEPTH_WARN):
     warnings = []
     for a, b in windows:
         if np.any((min(a, b) <= x[before]) & (x[before] <= max(a, b))):
-            warnings.append({"id": "IR_WINDOW_BAND",
+            warnings.append({"id": "IR_WINDOW_BAND", "window": [float(a), float(b)],
                              "text": f"Flat window {a:g}-{b:g} cm^-1 contains a band."})
 
     after, props = find_peaks(corrected, prominence=tolerance)
@@ -302,6 +302,44 @@ def process_settings(spec):
     if not (np.isfinite(warn) and warn >= 0):
         raise ValueError("depth_warn must be zero or a positive number")
     out["depth_warn"] = warn
+    return out
+
+
+def suggested_anchors(x):
+    """Where to begin with a baseline through points: the middles of the flat windows that lie in
+    the spectrum. They are places to start from, not a fit."""
+    middles = [(a + b) / 2 for a, b in DEFAULT_WINDOWS]
+    return [m for m in middles if min(x) <= m <= max(x)]
+
+
+def plain_words(record):
+    """The warnings of a correction for someone who does not know the terms: one or two short
+    sentences each. A warning unknown here keeps its own text."""
+    out = []
+    for w in record["warnings"]:
+        if w["id"] == "IR_NEW_MINIMA":
+            n = record["new_minima"]
+            out.append("1 new dip came up. Check it against the original." if n == 1 else
+                       f"{n} new dips came up. Check them against the original.")
+        elif w["id"] == "IR_BAND_DEPTH_CHANGE":
+            bands = w["bands"]
+            if len(bands) == 1:
+                how = "shallower" if bands[0]["change"] < 0 else "deeper"
+                out.append(f"The band at {bands[0]['wavenumber']:.0f} became {how}. Compare it with the original.")
+            else:
+                at = [f"{b['wavenumber']:.0f}" for b in bands[:3]]
+                out.append(f"{len(bands)} bands became deeper or shallower"
+                           + (", most of all " if len(bands) > 3 else ": ")
+                           + ", ".join(at[:-1]) + f" and {at[-1]}. Compare them with the original.")
+        elif w["id"] == "IR_WORSE_OVERSHOOT":
+            out.append(f"The trace now goes up to {record['corrected_max']:.0f} %T. Above 100 means that too "
+                       "much was taken away there.")
+        elif w["id"] == "IR_WINDOW_BAND":
+            a, b = w["window"]
+            out.append(f"There is a band between {a:g} and {b:g}, so the trace is not flat there. "
+                       "Choose another stretch.")
+        else:
+            out.append(w["text"])
     return out
 
 

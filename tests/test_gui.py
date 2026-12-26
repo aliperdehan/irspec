@@ -22,7 +22,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from irspec import cli, edit, gui, gui_api, gui_server, layout, kinds, session  # noqa: E402
+from irspec import cli, edit, gui, gui_api, gui_server, layout, kinds, processing, session  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 PAGE = ROOT / "src" / "irspec" / "data" / "gui"
@@ -190,7 +190,10 @@ class Spectrum(Folder):
                 self.assertEqual((told["file"], told["title"]), (item["file"], item["title"]))
                 json.dumps(told, allow_nan=False)
         corrected = self.ask(api, "/api/spectrum", file=f"SPA/{SPA}")
-        self.assertIn("least squares", corrected["correction"])
+        self.assertEqual(corrected["cleanup"]["steps"], {
+            "baseline": {"method": "asls", "lam": 1e6, "p": 0.01}, "smooth": {"window": 9, "order": 3}, "depth_warn": 0.02})
+        self.assertTrue(corrected["cleanup"]["said"])
+        self.assertIsNone(self.ask(api, "/api/spectrum", file="uv/uvvis.vspd")["cleanup"])
         self.assertNotEqual(corrected["trace"]["raw"], corrected["trace"]["corrected"])
 
     def test_the_command_shows_the_same_when_typed(self):
@@ -271,8 +274,8 @@ class Spectrum(Folder):
         self.assertIn("KeyError", err.getvalue())
 
 
-class Changing(Folder):
-    """A change made in the window is the one the command makes, and nothing else is ever lost."""
+class Lab(Folder):
+    """A sorted folder with an open window."""
 
     def setUp(self):
         super().setUp()
@@ -291,6 +294,10 @@ class Changing(Folder):
         status, answer = self.post("/api/edit", words=[self.file, *words], **asked)
         self.assertEqual(status, 200, answer)
         return answer
+
+
+class Changing(Lab):
+    """A change made in the window is the one the command makes, and nothing else is ever lost."""
 
     def test_it_writes_what_the_command_writes(self):
         import shlex
@@ -421,6 +428,15 @@ class Changing(Folder):
             self.post("/api/redo", api)
         self.post("/api/redo", api)
         self.assertEqual([found[:2] for found in tree(loose)], done)
+        for _ in range(2):
+            self.post("/api/undo", api)
+        shutil.copy(DATA / "uvvis.vspd", loose / "uvvis.vspd")            # sorted by the redo, so put back with the rest
+        before = [found[:2] for found in tree(loose)]
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.post("/api/redo", api)
+        self.assertTrue((loose / "uv" / "uvvis.vspd").exists())
+        self.post("/api/undo", api)
+        self.assertEqual([found[:2] for found in tree(loose)], before)
 
     def test_undo_puts_back_only_what_this_window_sorted(self):
         loose = Path(self.tmp) / "loose"
@@ -476,6 +492,80 @@ class Changing(Folder):
             gone = str(told["peaks"][0][0])
             self.assertFalse(self.made("peak", "remove", gone)["spectrum"]["picker"]["automatic"])
         self.assertIsNone(self.ask(self.api, "/api/spectrum", file="uv/uvvis.vspd")["picker"])
+
+
+class CleaningUp(Lab):
+    TRIES = (("set", "process.baseline=asls"), ("set", "process.baseline=asls", "process.baseline.lam=3e7"),
+             ("set", "process.smooth=9"), ("set", "process.despike=on"), ("set", "process.baseline=offset"),
+             ("set", "process.baseline=anchors", "process.baseline.anchors=3800,2600,1825"), ("unset", "process"))
+
+    def test_a_try_shows_what_saving_gives_and_writes_nothing(self):
+        for start in ((), ("peak", "auto"), ("set", "process.smooth=15")):       # picked, stored and corrected already
+            if start:
+                self.made(*start)
+            for words in self.TRIES:
+                with self.subTest(start=start, words=words):
+                    before, was = tree(self.folder), self.ask(self.api, "/api/spectrum", file=self.file)
+                    status, tried = self.post("/api/try", words=[self.file, *words])
+                    self.assertEqual(self.ask(self.api, "/api/spectrum", file=self.file), was)
+                    self.assertEqual((status, tree(self.folder)), (200, before), tried)
+                    saved = self.made(*words)["spectrum"]
+                    self.assertEqual({k: v for k, v in tried["spectrum"].items() if k != "revision"},
+                                     {k: v for k, v in saved.items() if k != "revision"})
+                    self.post("/api/undo")
+
+    def test_a_loose_file_can_be_tried_before_it_is_sorted(self):
+        loose = Path(self.tmp) / "loose"
+        loose.mkdir()
+        shutil.copy(DATA / SPA, loose / SPA)
+        before = tree(loose)
+        status, tried = self.post("/api/try", gui_api.Api(loose), words=[self.file, "set", "process.baseline=asls"])
+        self.assertEqual((status, tree(loose)), (200, before))
+        self.assertIsNotNone(tried["spectrum"]["trace"]["corrected"])
+
+    def test_only_corrections_can_be_tried(self):
+        for words in (None, [self.file], [self.file, "set"], [self.file, "set", "title=x"], [self.file, "peak", "clear"],
+                      [self.file, "set", "process.smooth=9", "ymin=3"], [self.file, "set", "process.smooth=8"],
+                      [self.file, "set", "process.none=1"], ["../x", "set", "process.smooth=9"],
+                      ["uv/uvvis.vspd", "set", "process.smooth=9"], [self.file, "set", "process.baseline=anchors"]):
+            with self.subTest(words=words):
+                self.assertIn(self.post("/api/try", words=words)[0], (400, 404, 422))
+        status, _ = self.api.change("/api/try", {"words": [self.file, "set", "process.smooth=9"], "revision": "old"})
+        self.assertEqual(status, 409)
+
+    def test_the_points_to_begin_with_make_a_baseline(self):
+        for file in (self.file, "jdx/62-44-2-IR.jdx"):
+            points = self.ask(self.api, "/api/spectrum", file=file)["cleanup"]["points"]
+            self.assertEqual(points, [3800, 2600, 1825])
+        self.assertEqual(processing.suggested_anchors([650, 2700]), [2600, 1825])
+
+    def test_warnings_in_plain_words(self):
+        band = {"wavenumber": 3253.3, "raw_depth": .06, "processed_depth": .01, "change": -.05}
+        def said(record=(), **warning):
+            return processing.plain_words({"new_minima": 2, "corrected_max": 103.96, **dict(record), "warnings": [{"text": "T", **warning}]})[0]
+        self.assertEqual(said(id="IR_NEW_MINIMA"), "2 new dips came up. Check them against the original.")
+        self.assertEqual(said({"new_minima": 1}, id="IR_NEW_MINIMA"), "1 new dip came up. Check it against the original.")
+        self.assertIn("The band at 3253 became shallower.", said(id="IR_BAND_DEPTH_CHANGE", bands=[band]))
+        self.assertIn("became deeper.", said(id="IR_BAND_DEPTH_CHANGE", bands=[{**band, "change": .05}]))
+        self.assertIn("2 bands became deeper or shallower: 3253 and 3253.", said(id="IR_BAND_DEPTH_CHANGE", bands=[band] * 2))
+        self.assertIn("4 bands became deeper or shallower, most of all 3253, 3253 and 3253.",
+                      said(id="IR_BAND_DEPTH_CHANGE", bands=[band] * 4))
+        self.assertIn("up to 104 %T", said(id="IR_WORSE_OVERSHOOT"))
+        self.assertIn("between 3900 and 3700", said(id="IR_WINDOW_BAND", window=[3900., 3700.]))
+        self.assertEqual(said(id="IR_SOMETHING_NEW"), "T")
+        source = (ROOT / "src" / "irspec" / "processing.py").read_text(encoding="utf-8")
+        for name in set(re.findall(r'"id": "(IR_\w+)"', source)):          # a new warning needs its plain words
+            self.assertIn(f'w["id"] == "{name}"', source)
+
+    def test_stored_peaks_that_stayed_are_told_with_a_number(self):
+        self.made("peak", "auto")
+        self.assertFalse(any("Pick again" in s for s in self.made("set", "title=x")["spectrum"]["cleanup"]["said"]))
+        told = self.made("set", "process.smooth=31")["spectrum"]
+        found = len(told["picker"]["found"])
+        self.assertIn(f"Pick again would now give {found}.", told["cleanup"]["said"][-1])
+        again = self.made("peak", "auto")["spectrum"]
+        self.assertEqual(len(again["peaks"]), found)
+        self.assertFalse(any("Pick again" in s for s in again["cleanup"]["said"]))
 
 
 class Dropping(Folder):

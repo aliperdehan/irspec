@@ -600,6 +600,12 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
 - **Peaks (IR).** Click a band to label it. Click a label to choose it: the arrow keys then move it
   (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, or none, **Pick
   again** starts over, and **Picker settings** has the limits for what counts as a peak.
+- **Clean up (IR).** Take a baseline away, smooth, or remove spikes, as [`process`](docs/process.md) does.
+  **Flat** takes away one level, measured where nothing absorbs. **Points** draws a smooth curve through
+  points that you place in the plot. **Auto** follows the background by itself, and its **Stiffness** says
+  how closely. The plot changes while a slider moves, and letting go saves. The original stays visible in
+  grey unless you turn it off. A yellow note says in plain words what to check, and **Turn off** takes
+  every correction out again.
 - **Title and range.** Type them on the right, or drag the red handles on the axes. A number also
   changes when you drag it up or down, or click it and scroll or press ↑ ↓. **Reset** goes back to the
   automatic range.
@@ -612,7 +618,7 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   asks before it does. Undo puts them back, and so does `irspec session DIR --unsort` at any later time.
   The spectra themselves are never changed.
 - **The figures come from `irspec session`.** Run it after editing to make the CSVs and the PDF.
-  Corrections, export and peaks of UV-Vis and GC come later ([plan](docs/design/gui.md)).
+  Export and peaks of UV-Vis and GC come later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that
   is new each time. Close it with Ctrl-C in the terminal.
 
