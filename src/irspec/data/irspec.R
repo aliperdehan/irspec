@@ -145,7 +145,7 @@ read_figures <- function(path) {
       matrix(numeric(0), ncol = 2)
     list(csv = file.path(folder, e$csv), title = if (is.null(e$title)) "" else e$title,
          axis = if (is.null(e$axis)) KINDS[[kind]]$y_label else e$axis,
-         peaks = peaks, ymin = e$ymin, ymax = e$ymax, xmin = e$xmin, xmax = e$xmax, stem = sub("_plain$", "", tools::file_path_sans_ext(basename(e$csv))),
+         peaks = peaks, ymin = e$ymin, ymax = e$ymax, xmin = e$xmin, xmax = e$xmax, stem = sub(if (isTRUE(e$corrected)) "_corrected$" else "_plain$", "", tools::file_path_sans_ext(basename(e$csv))),
          kind = kind, apex = as.numeric(unlist(e$apex)), names = as.character(unlist(e$names)),
          restrict_y = isTRUE(e$restrict_y))
   })

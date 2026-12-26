@@ -1,9 +1,11 @@
 """The manifest's "process" key: session, edit and preview draw the corrected trace, by the one
 implementation `irspec process` has, and leave everything raw as it was."""
 import contextlib
+import importlib.util
 import io
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +13,10 @@ from unittest import mock
 
 import numpy as np
 
-from irspec import cli, processing, session
+from irspec import cli, export, figure, processing, session
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_backends import r_ready  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data"
 STEM = "PHENACETIN_CRUDE_LR1-2"
@@ -186,6 +191,43 @@ class Session(Base):
         s = self.session()
         paths = [v[k] for v in s.values() for k in ("plain", "corrected") if k in v]
         self.assertEqual(len(set(paths)), 5 - 1, paths)
+
+
+class Pictures(Base):
+    def names(self, *backend):
+        out = self.dir.parent / "_".join(("out", *backend)).replace("-", "")
+        code, _, err = run("plot", self.dir, "--formats", "svg", "--out", out, *backend)
+        self.assertEqual(code, 0, err)
+        return sorted(p.name for p in out.iterdir())
+
+    def corrected_session(self):
+        # beside it, a spectrum whose own name ends in _corrected
+        shutil.copy(DATA / "phenacetin_T.jdx", self.dir / "jdx" / "OTHER_corrected.jdx")
+        self.session()
+        self.raw = figure.read_figures(self.dir / "figures.json")[0]
+        self.patch(SPA, process=ASLS)
+        self.patch(JDX, process=ASLS)
+        self.session()
+        return figure.read_figures(self.dir / "figures.json")[0]
+
+    def test_a_picture_keeps_its_name(self):
+        figs = self.corrected_session()
+        self.assertEqual(export.stems_of(figs), export.stems_of(self.raw))
+        self.assertEqual(set(export.stems_of(figs)), {STEM, "50-00-0-IR", "OTHER_corrected"})
+        stored = {f["csv"]: f.get("corrected") for f in self.read("figures.json")}
+        self.assertEqual(stored, {f"plain/{STEM}_corrected.csv": True, "plain/OTHER_corrected.csv": None,
+                                  "plain/50-00-0-IR_corrected.csv": True})
+
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "needs matplotlib")
+    def test_matplotlib(self):
+        self.corrected_session()
+        self.assertEqual(self.names(), ["50-00-0-IR.svg", "OTHER_corrected.svg", f"{STEM}.svg"])
+
+    @unittest.skipUnless(r_ready(), "needs R with the packages of irspec.R")
+    def test_r(self):
+        self.corrected_session()
+        self.assertEqual(self.names("--backend", "r"),
+                         ["50-00-0-IR.svg", "OTHER_corrected.svg", f"{STEM}.svg"])
 
 
 class Edit(Base):

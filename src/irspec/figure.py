@@ -47,6 +47,7 @@ class Figure:
 
     names: Optional[List[str]] = None  # named peaks, same order as peaks/apex (GC)
     restrict_y: Optional[bool] = None  # clamp data above ymax (GC)
+    corrected: Optional[bool] = None   # csv is session's plain/NAME_corrected.csv ("process")
 
     def peaklist(self) -> str:
         """The TeX peak argument. Labels hanging below the band (IR, `trough`): wavenumber/label_y
@@ -71,7 +72,7 @@ class Figure:
             raise ValueError("manifest entry has no 'csv' (the plain CSV to plot)")
         peaks = [(float(p[0]), float(p[1])) for p in entry.get("peaks", [])]
         kw = {k: entry[k] for k in ("axis", "ymin", "ymax", "xmin", "xmax", "width", "height",
-                                                  "names", "restrict_y")
+                                                  "names", "restrict_y", "corrected")
               if k in entry}
         apex = [float(a) for a in entry.get("apex", [])]
         return cls(csv=csv, title=entry.get("title", ""), peaks=peaks, kind=kind, apex=apex, **kw)
@@ -88,7 +89,7 @@ class Figure:
             d["height"] = self.height
         if self.kind != KIND:
             d["kind"] = self.kind
-        for key in ("names", "restrict_y"):
+        for key in ("names", "restrict_y", "corrected"):
             if getattr(self, key) is not None:
                 d[key] = getattr(self, key)
         if self.apex:
@@ -109,7 +110,8 @@ class Figure:
         return cls(csv=Path(os.path.relpath(r["plain_path"], folder)).as_posix(), title=r["title"],
                    axis=r["axis_md"], peaks=r.get("peaks", peaks), ymin=r["ymin"], ymax=r.get("ymax"),
                    xmin=r.get("xmin"), xmax=r.get("xmax"), kind=kind, apex=list(r.get("apex", [])),
-                   names=r.get("names"), restrict_y=r.get("restrict_y"))
+                   names=r.get("names"), restrict_y=r.get("restrict_y"),
+                   corrected=True if r.get("process") else None)
 
 
 def write_figures(figures, path) -> str:

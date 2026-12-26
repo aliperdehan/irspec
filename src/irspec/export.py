@@ -125,11 +125,13 @@ def export_pdf(pdf, formats, outdir, names=None, dpi=300, sources=None):
 
 
 def stems_of(figures):
-    """Stable file stems, qualified only where source paths would collide."""
+    """Stable file stems, qualified only where source paths would collide. A corrected trace
+    keeps the spectrum's own name, so a report's link to the picture shows the figure as it is."""
     from .naming import allocate
     paths = [f.csv for f in figures]
     stems = [os.path.splitext(os.path.basename(p))[0] for p in paths]
-    names = [s[:-len("_plain")] if s.endswith("_plain") else s for s in stems]
+    suffixes = ["_corrected" if f.corrected else "_plain" for f in figures]
+    names = [s[:-len(end)] if s.endswith(end) else s for s, end in zip(stems, suffixes)]
     try:
         return allocate(paths, names)
     except ValueError as err:

@@ -2,6 +2,16 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.7.20 — 2026-12-26
+
+Pre-edit state: commit `550ce601`.
+
+- Fix: a picture of a corrected spectrum was written as `NAME_corrected.png`, so a report that
+  links `NAME.png` kept showing the raw trace without an error. `session --formats` and
+  `irspec plot` (matplotlib and R) now keep the name `NAME.png`; exporting again replaces the
+  old picture. `figures.json` says `corrected: true` for such a figure. The CSV is still
+  `plain/NAME_corrected.csv`, and a spectrum whose own name ends in `_corrected` keeps it.
+
 ## v0.7.19 — 2026-12-26
 
 Pre-edit state: commit `d22ff063`.

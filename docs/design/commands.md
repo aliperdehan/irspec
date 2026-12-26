@@ -1,6 +1,6 @@
 # Commands: editing, JSON, preview, processing
 
-True as of irspec 0.7.19 (2026-12-26). How to use them: README.md, `docs/process.md`; every key: `docs/schema.md`.
+True as of irspec 0.7.20 (2026-12-26). How to use them: README.md, `docs/process.md`; every key: `docs/schema.md`.
 
 ## Principles, for every command
 
@@ -27,7 +27,8 @@ True as of irspec 0.7.19 (2026-12-26). How to use them: README.md, `docs/process
 - The manifest's `process` key puts a correction into the figure. `session`, `preview` and `edit` correct the plain trace
   (650 cm⁻¹ and up, since the noise of an `.SPA` below that spoils a fit) with `processing.py`, as `irspec process` does.
   The result is a separate `plain/NAME_corrected.csv`: `edit` reads a reference spectrum from `plain/`, so overwriting
-  that file would correct it twice.
+  that file would correct it twice. Pictures are not raw data: they keep the name `NAME.png`, so a report's link never goes
+  stale (the author, 2026-12-26), and `corrected` in `figures.json` tells the backends to drop the suffix.
 - Stored peaks win over a correction: nothing records which were picked and which were placed by hand. Changing `process`
   keeps their wavenumbers and works out their label heights again (the author, 2026-12-26); a note says when automatic
   picking would differ, and `peak auto` is the way to pick again.

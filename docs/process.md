@@ -52,8 +52,10 @@ irspec edit DIR sample unset process
   the CSV. Run on the `.SPA` itself, `irspec process` also fits the noise below 650 cm⁻¹, so an
   AsLS baseline and the diagnostics differ.
 - **Raw files stay raw.** The corrected trace is a file of its own, `plain/NAME_corrected.csv`.
-  The figure reads it, and a picture made with `--formats` is named after it. After `unset` the
-  file stays on disk, unused.
+  The figure reads it. After `unset` the file stays on disk, unused.
+- **Pictures keep their name.** `session --formats` and `irspec plot` write `NAME.png` with or
+  without a correction, so a report that links it shows the figure as it is now. The new picture
+  replaces the old one: copy the raw one first if you want both.
 - **The caption says so.** It ends with a sentence naming the corrections. `title` in the
   manifest is not touched.
 - **Stored peaks keep their wavenumbers.** The first session stores its automatic peaks, so
