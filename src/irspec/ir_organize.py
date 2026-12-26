@@ -218,15 +218,24 @@ def resolve_peaks(x, y, e, axis, absorbance, auto_kwargs, gap):
     return peaks_xyl
 
 
+def trace_height(x, y):
+    """The y span of the drawn part, from CLIP_CM up."""
+    drawn = y[x >= spa_tool.CLIP_CM]
+    return float(drawn.max() - drawn.min()) or 1.0
+
+
+def picker_settings(e, rng, absorbance=False):
+    """The settings automatic picking uses for the entry `e`, as find_peaks_auto takes them. `rng`
+    is the height of the trace."""
+    return dict(threshold_pct=e.get("threshold", 5.0),
+                prominence=e.get("prominence", 0.03 * rng if absorbance else 3.0),
+                distance_cm=e.get("distance", 8.0), count=e.get("count"))
+
+
 def _finish(e, stem, x, y, axis, absorbance, archival, plain):
-    mask = x >= spa_tool.CLIP_CM
-    rng = float(y[mask].max() - y[mask].min()) or 1.0
+    rng = trace_height(x, y)
     gap = 0.05 * rng if absorbance else 5.0
-    auto = dict(
-        threshold_pct=e.get("threshold", 5.0),
-        prominence=e.get("prominence", 0.03 * rng if absorbance else 3.0),
-        distance_cm=e.get("distance", 8.0))
-    peaks_xyl = resolve_peaks(x, y, e, axis, absorbance, auto, gap)
+    peaks_xyl = resolve_peaks(x, y, e, axis, absorbance, picker_settings(e, rng, absorbance), gap)
     ymin = e.get("ymin")
     if ymin is None and not absorbance:
         ymin = spa_tool.suggest_bounds(x, y, peaks_xyl).get("ymin", 0)

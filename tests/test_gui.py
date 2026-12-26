@@ -22,7 +22,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from irspec import cli, gui, gui_api, gui_server, layout, kinds, session  # noqa: E402
+from irspec import cli, edit, gui, gui_api, gui_server, layout, kinds, session  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 PAGE = ROOT / "src" / "irspec" / "data" / "gui"
@@ -271,6 +271,209 @@ class Spectrum(Folder):
         self.assertIn("KeyError", err.getvalue())
 
 
+class Changing(Folder):
+    """A change made in the window is the one the command makes, and nothing else is ever lost."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = organized(self.tmp, SPA, "phenacetin_T.jdx", "uvvis.vspd")
+        self.api, self.file = gui_api.Api(self.folder), f"SPA/{SPA}"
+
+    @property
+    def text(self):
+        return (self.folder / "manifest.json").read_bytes()
+
+    def post(self, path, api=None, **asked):
+        api = api or self.api
+        return api.change(path, {"revision": api.revision(), **asked})
+
+    def made(self, *words, **asked):
+        status, answer = self.post("/api/edit", words=[self.file, *words], **asked)
+        self.assertEqual(status, 200, answer)
+        return answer
+
+    def test_it_writes_what_the_command_writes(self):
+        import shlex
+        other = Path(self.tmp) / "other"
+        for words in (("set", "title=Crude, 50% <b>"), ("set", "xmin=700", "xmax=3900.5"), ("unset", "xmin"),
+                      ("peak", "add", "1720"), ("peak", "move", "1656.6", "--to", "1650"),
+                      ("peak", "remove", "3253"), ("peak", "auto", "--count", "12", "--prominence", "4"),
+                      ("peak", "auto", "--count", "default"), ("peak", "clear")):
+            with self.subTest(words=words):
+                shutil.copytree(self.folder, other)
+                answer = self.made(*words)
+                told = json.loads(run("edit", other, self.file, *words, "--json"))
+                self.assertEqual(self.text, (other / "manifest.json").read_bytes())
+                self.assertEqual(answer["changes"], told["changes"])
+                self.assertTrue(told["changes"])
+                self.assertEqual(answer["spectrum"], self.ask(self.api, "/api/spectrum", file=self.file))
+                self.assertEqual(answer["folder"], self.ask(self.api, "/api/folder"))
+                shutil.rmtree(other)
+                if os.name != "nt":
+                    self.assertEqual(shlex.split(answer["command"]), ["irspec", "edit", str(self.folder), self.file, *words])
+
+    def test_undo_and_redo_give_the_file_back_byte_for_byte(self):
+        texts = [self.text]
+        for words in (("set", "title=One"), ("peak", "remove", "3253"), ("set", "ymin=20")):
+            self.made(*words)
+            texts.append(self.text)
+        self.made("set", "title=One")                                 # changes nothing: no step
+        for wanted in texts[-2::-1]:
+            status, answer = self.post("/api/undo")
+            self.assertEqual((status, answer["file"], self.text), (200, self.file, wanted))
+        self.assertEqual(self.post("/api/undo")[0], 409)
+        self.assertIsNone(answer["folder"]["undo"])
+        for wanted in texts[1:]:
+            status, answer = self.post("/api/redo")
+            self.assertEqual((status, self.text), (200, wanted))
+        self.assertIn("ymin=20", answer["folder"]["undo"])
+        self.post("/api/undo")
+        self.made("set", "title=Two")                                 # a new change ends what could be redone
+        self.assertIsNotNone(self.ask(self.api, "/api/folder")["undo"])
+        self.assertEqual(self.post("/api/redo")[0], 409)
+        self.assertEqual((self.post("/api/undo")[0], self.text), (200, texts[-2]))
+
+    def test_a_change_from_outside_is_never_written_over(self):
+        self.made("set", "title=Mine")
+        seen = self.api.revision()
+        run("edit", self.folder, SPA, "set", "ymax=110")
+        theirs = self.text
+        for path, asked in (("/api/edit", {"words": [self.file, "set", "title=Again"]}), ("/api/undo", {}),
+                            ("/api/redo", {})):
+            with self.subTest(path=path):
+                status, answer = self.api.change(path, {"revision": seen, **asked})
+                self.assertEqual((status, self.text), (409, theirs))
+                self.assertIn("another program", answer["error"])
+        self.assertEqual(self.api.change("/api/edit", {"words": [self.file, "set", "title=x"]})[0], 409)   # none given
+        self.assertIsNone(self.ask(self.api, "/api/folder")["undo"])  # undo would take their change back too
+        self.assertEqual((self.post("/api/undo")[0], self.text), (409, theirs))
+        self.made("set", "title=Again")
+        self.assertIn(b'"ymax": 110', self.text)
+
+    def test_a_change_in_the_last_moment_is_kept_too(self):
+        read, theirs = edit.read_manifest, self.text.replace(b"PHENACETIN_CRUDE_LR1-2\",", b"Theirs\",")
+        calls = []
+
+        def reading(folder):
+            calls.append(folder)
+            if len(calls) == 3:                                       # after the edit has read it, before it writes
+                (self.folder / "manifest.json").write_bytes(theirs)
+            return read(folder)
+        with mock.patch.object(edit, "read_manifest", reading):
+            status, answer = self.post("/api/edit", words=[self.file, "set", "title=Mine"])
+        self.assertEqual((status, self.text), (422, theirs), answer)
+
+    def test_what_cannot_be_drawn_is_taken_back(self):
+        before, uv = self.text, "uv/uvvis.vspd"
+        status, answer = self.post("/api/edit", words=[uv, "set", "xmin=5000"])
+        self.assertEqual((status, self.text), (422, before))
+        self.assertIn("Nothing was changed", answer["error"])
+        self.assertIsNone(self.ask(self.api, "/api/folder")["undo"])
+
+    def test_only_the_changes_of_the_page(self):
+        before = tree(self.folder)
+        for words in (None, [], [self.file], "SPA set x=1", [self.file, "remove"], [self.file, "move", "--to", "1"],
+                      [self.file, "set", 5], ["show", self.file], [self.file, "set", "title=x", "--build", "none"],
+                      [self.file, "set", "title=x", "--bui", "none"], [self.file, "peak", "add", "--json", "1720"],
+                      [self.file, "set", "title=x", "--help"], [self.file, "set", "title=x", "--to", "3"],
+                      [self.file, "peak", "auto", "--none"], [self.file, "set", "file=x"], [self.file, "peak", "add", "nine"],
+                      ["../x.SPA", "set", "title=x"], [SPA, "set", "title=x"], ["", "set", "title=x"]):
+            with self.subTest(words=words), contextlib.redirect_stderr(io.StringIO()):
+                status, answer = self.post("/api/edit", words=words)
+                self.assertIn(status, (400, 404, 422), answer)
+                self.assertTrue(answer["error"])
+        self.assertEqual(tree(self.folder), before)
+        self.assertEqual(self.post("/api/remove")[0], 404)
+
+    def test_loose_files_are_sorted_only_when_that_was_agreed(self):
+        loose = Path(self.tmp) / "loose"
+        loose.mkdir()
+        for name in (SPA, "phenacetin_quantir.jdx", "gc_lab4.RAW"):      # the second cannot be drawn: no peak_a
+            shutil.copy(DATA / name, loose / name)
+        (loose / "notes.txt").write_text("mine", encoding="utf-8")
+        api, before = gui_api.Api(loose), tree(loose)
+        told = self.ask(api, "/api/folder")
+        self.assertEqual(told["setup"]["moves"], [("SPA", 1), ("gc", 1), ("jdx", 1), ("other", 1)])
+        self.assertTrue(told["setup"]["command"].endswith("--setup"))
+        self.assertEqual({s["listed"] for s in told["spectra"]}, {False})
+        words = [self.file, "set", "title=Mine"]
+        for given in ({}, {"file_first": "yes"}):
+            self.assertEqual((self.post("/api/edit", api, words=words, **given)[0], tree(loose)), (409, before))
+        with contextlib.redirect_stderr(io.StringIO()):
+            status, answer = self.post("/api/edit", api, words=words, file_first=True)
+        self.assertEqual((status, answer["spectrum"]["title"]), (200, "Mine"))
+        self.assertEqual({s["listed"] for s in answer["folder"]["spectra"]}, {True})
+        self.assertEqual(sorted(p.name for p in loose.iterdir()), ["SPA", "gc", "jdx", "manifest.json", "other"])
+        self.assertEqual((loose / "SPA" / SPA).read_bytes(), (DATA / SPA).read_bytes())
+        self.post("/api/undo", api)
+        self.assertEqual(self.ask(api, "/api/spectrum", file=self.file)["title"], "PHENACETIN_CRUDE_LR1-2")
+
+    def test_a_new_file_in_its_folder_needs_no_question(self):
+        shutil.copy(DATA / "gc_lab4.RAW", self.folder / "gc_lab4.RAW")
+        (self.folder / "gc").mkdir()
+        (self.folder / "gc_lab4.RAW").rename(self.folder / "gc" / "gc_lab4.RAW")
+        old = self.text
+        with contextlib.redirect_stderr(io.StringIO()):
+            status, answer = self.post("/api/edit", words=["gc/gc_lab4.RAW", "set", "title=Run 1"])
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(json.loads(self.text)[-1]["title"], "Run 1")
+        self.post("/api/undo")
+        self.assertEqual(self.text, old)
+
+    def test_a_reference_is_edited_before_any_session_has_run(self):
+        loose = Path(self.tmp) / "loose"
+        loose.mkdir()
+        shutil.copy(DATA / "phenacetin_T.jdx", loose / "62-44-2-IR.jdx")
+        run("session", loose, "--setup")
+        answer = self.post("/api/edit", gui_api.Api(loose), words=["jdx/62-44-2-IR.jdx", "peak", "remove", "3253"])[1]
+        self.assertEqual(len(answer["spectrum"]["peaks"]), 30)
+        self.assertEqual(sorted(p.name for p in loose.iterdir()), ["jdx", "manifest.json"])
+
+    def test_the_picker_says_what_it_would_find(self):
+        run("edit", self.folder, SPA, "set", "process.baseline=asls")
+        run("edit", self.folder, SPA, "peak", "auto")
+        for file in (self.file, "jdx/62-44-2-IR.jdx"):
+            self.file = file
+            picker = self.ask(self.api, "/api/spectrum", file=file)["picker"]
+            self.assertEqual((picker["automatic"], picker["own"], picker["count"]), (True, [], None))
+            for count in (1, 7, len(picker["found"])):                # what the slider shows is what it saves
+                told = self.made("peak", "auto", "--count", str(count))["spectrum"]
+                self.assertEqual([x for x, _ in told["peaks"]], sorted(picker["found"][:count]))
+                self.assertEqual((told["picker"]["found"], told["picker"]["automatic"]), (picker["found"], True))
+            gone = str(told["peaks"][0][0])
+            self.assertFalse(self.made("peak", "remove", gone)["spectrum"]["picker"]["automatic"])
+        self.assertIsNone(self.ask(self.api, "/api/spectrum", file="uv/uvvis.vspd")["picker"])
+
+
+class Dropping(Folder):
+    def add(self, api, name, data, length=None):
+        return api.add(name, io.BytesIO(data), len(data) if length is None else length)
+
+    def test_a_file_is_copied_where_it_belongs_and_never_over_another(self):
+        data = (DATA / "phenacetin_T.jdx").read_bytes()
+        for folder, place in ((organized(self.tmp, SPA), "jdx/new é.jdx"), (Path(self.tmp) / "loose", "new é.jdx")):
+            with self.subTest(place=place):
+                folder.mkdir(exist_ok=True)
+                api = gui_api.Api(folder)
+                self.assertEqual(self.add(api, "new é.jdx", data), (200, {"added": place, "name": "new é.jdx"}))
+                self.assertEqual((folder / place).read_bytes(), data)
+                self.assertIn("jdx/new é.jdx", [s["file"] for s in self.ask(api, "/api/folder")["spectra"]])
+                before = tree(folder)
+                self.assertEqual(self.add(api, "new é.jdx", data)[1]["added"], None)
+                self.assertEqual(self.add(api, "new é.jdx", data + b" ")[0], 409)
+                self.assertEqual(tree(folder), before)
+
+    def test_what_is_not_taken_leaves_nothing_behind(self):
+        folder = organized(self.tmp, SPA)
+        api, before = gui_api.Api(folder), tree(folder)
+        for name in ("", ".", "..", "../x.SPA", "a/b.SPA", "a\\b.SPA", "C:x.SPA", "/x.SPA", "x\0.SPA", ".x.SPA", "x.txt",
+                     "x.png", "manifest.json", "x"):
+            with self.subTest(name=name):
+                self.assertIn(self.add(api, name, b"data")[0], (415, 422))
+        self.assertEqual(self.add(api, "short.SPA", b"data", 100)[0], 400)
+        self.assertEqual(tree(folder), before)
+
+
 class Asking(unittest.TestCase):
     """The checks of the server, over a real connection."""
 
@@ -334,10 +537,55 @@ class Asking(unittest.TestCase):
             with self.subTest(good=good):
                 self.assertEqual(self.ask("/api/folder", {**self.key, **good})[0].status, 200)
 
-    def test_it_only_reads(self):
-        for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+    def test_only_get_and_post(self):
+        for method in ("PUT", "PATCH", "DELETE", "OPTIONS"):
             with self.subTest(method=method):
-                self.assertEqual(self.ask("/api/folder", self.key, method)[0].status, 405)
+                self.assertEqual(self.ask("/api/edit", self.key, method)[0].status, 405)
+        self.assertEqual(self.ask("/api/folder", self.key, "POST")[0].status, 405)
+        self.assertEqual(self.ask("/api/edit", self.key)[0].status, 404)
+
+    def test_a_change_comes_only_from_the_page(self):
+        own, kind = f"http://127.0.0.1:{self.port}", {"Content-Type": "application/json"}
+        cookie = {"Cookie": f"{self.server.cookie}={self.server.token}"}
+        for path in ("/api/edit", "/api/undo", "/api/redo", "/api/add?name=x.SPA"):
+            for headers in (kind, {**cookie, **kind}, {**cookie, **kind, "Origin": "http://evil.example"},
+                            {**cookie, **kind, "Origin": "null"}, {**kind, "Origin": own}):
+                with self.subTest(path=path, headers=headers):
+                    response, _ = self.ask(path, headers, "POST", b"{}")
+                    self.assertEqual((response.status, response.headers["Connection"]), (403, "close"))
+        self.assertEqual(self.ask("/api/undo", {**cookie, **kind, "Origin": own}, "POST", b"{}")[0].status, 409)
+
+    def test_the_body_of_a_change(self):
+        kind = {**self.key, "Content-Type": "application/json"}
+        for wanted, headers, body in ((415, self.key, b"{}"), (415, {**kind, "Content-Type": "text/plain"}, b"{}"),
+                                      (400, kind, b"{"), (400, kind, b"[]"), (400, kind, b"\xff"), (400, kind, b""),
+                                      (411, {**kind, "Transfer-Encoding": "chunked"}, None),
+                                      (411, {**kind, "Content-Length": "-1"}, None),
+                                      (413, {**kind, "Content-Length": str(10 ** 12)}, None)):
+            with self.subTest(wanted=wanted, body=body):
+                response, answer = self.ask("/api/undo", headers, "POST", body)
+                self.assertEqual((response.status, response.headers["Connection"]), (wanted, "close"), answer)
+
+    def test_a_file_and_a_change_over_one_connection(self):
+        folder = Path(self.tmp.name) / "dropped here"
+        folder.mkdir()
+        with mock.patch.object(self.server, "api", gui_api.Api(folder)), contextlib.redirect_stderr(io.StringIO()):
+            connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+            self.addCleanup(connection.close)
+
+            def post(path, kind, body):
+                connection.request("POST", path, body, {**self.key, "Content-Type": kind})
+                response = connection.getresponse()
+                self.assertNotIn("Connection", response.headers)
+                return response.status, json.loads(response.read())
+            self.assertEqual(post("/api/add?name=a%20b.vspd", "application/octet-stream", (DATA / "uvvis.vspd").read_bytes()),
+                             (200, {"added": "a b.vspd", "name": "a b.vspd"}))
+            connection.request("GET", "/api/revision", headers=self.key)
+            revision = json.loads(connection.getresponse().read())["revision"]
+            status, answer = post("/api/edit", "application/json", json.dumps(
+                {"words": ["uv/a b.vspd", "set", "title=Ünder 1 µM"], "revision": revision, "file_first": True}))
+        self.assertEqual((status, answer["spectrum"]["title"]), (200, "Ünder 1 µM"))
+        self.assertEqual((folder / "uv" / "a b.vspd").read_bytes(), (DATA / "uvvis.vspd").read_bytes())
 
     def test_a_body_is_not_read_and_ends_the_connection(self):
         for headers, body in ((self.key, b"x" * 100), ({**self.key, "Transfer-Encoding": "chunked"}, None)):
@@ -438,12 +686,17 @@ class Command(unittest.TestCase):
     def test_refusals(self):
         with tempfile.TemporaryDirectory() as d:
             for argv in ((Path(d) / "none",), (d, "--check-every", "-1"), (d, "--check-every", "nan"),
-                         (d, "--check-every", "often")):
+                         (d, "--check-every", "often"), (d, "--max-file-size", "0"), (d, "--max-file-size", "inf")):
                 with self.subTest(argv=argv[1:]):
                     code, out, err, opened = self.main(*argv)
                     self.assertEqual((code, out), (2, ""))
                     self.assertTrue(err)
                     opened.assert_not_called()
+
+    def test_max_file_size_reaches_the_page(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(gui_api.Api(d, 1, 0.5).list({})["max_bytes"], 500000)
+            self.assertEqual(gui_api.MAX_FILE, gui.build_parser().parse_args([]).max_file_size)
 
     def test_check_every_reaches_the_page(self):
         with tempfile.TemporaryDirectory() as d:

@@ -5,8 +5,12 @@ The token travels once, in the URL that irspec opens (`?t=...`); the server answ
 HttpOnly, SameSite=Strict cookie and a redirect, so the page never handles it and it does not stay in
 the address bar. A script may send `Authorization: Bearer TOKEN` instead. Every request is checked
 before anything is done: Host (another site's name that points at this computer is refused), Origin
-when there is one, then the token. No CORS header is sent. Requests only read, so a request with
-a body is refused unread and its connection closed.
+when there is one, then the token. No CORS header is sent.
+
+A GET only reads, and one with a body is refused unread. A change is a POST: it needs the Origin of
+this page when it comes with the cookie, a stated length within the limit and its own content type,
+which no form of another site can send. A request refused before its body was read ends the
+connection, so that the rest of it cannot be taken for another request.
 """
 import hmac
 import json
@@ -25,6 +29,9 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
 # The page's own files and nothing else: a title in a manifest can never run as a script.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+JSON_TYPE, FILE_TYPE = "application/json", "application/octet-stream"
+DROP = "/api/add"               # its body is a file, every other one's is JSON
 
 FOLDERS = ("gui", "fonts")      # the parts of irspec/data/ that are served, as /gui/... and /fonts/...
 
@@ -108,6 +115,36 @@ class Handler(BaseHTTPRequestHandler):
         return origin is None or origin in {f"http://{host}" for host in self.server.hosts}
 
     # ---- requests -------------------------------------------------------------------------------
+    def change(self, path, query):
+        """A POST, its body unread so far; every refusal here ends the connection."""
+        self.close_connection = True
+        api = self.server.api
+        if path != DROP and path not in api.changes:
+            return self.refuse(405, "nothing can be changed here")
+        if "Origin" not in self.headers and "Authorization" not in self.headers:
+            return self.refuse(403, "a change has to come from the page itself")
+        wanted = FILE_TYPE if path == DROP else JSON_TYPE
+        if self.headers.get_content_type() != wanted:
+            return self.refuse(415, f"the body must be {wanted}")
+        length = self.headers.get("Content-Length", "")
+        if self.headers.get("Transfer-Encoding") or not (length.isascii() and length.isdigit()):
+            return self.refuse(411, "the length of the body is missing")
+        length = int(length)
+        if length > api.max_bytes:
+            return self.refuse(413, f"larger than {api.max_bytes / 1e6:g} MB (irspec gui --max-file-size)")
+        if path == DROP:
+            answer = api.add(query.get("name", ""), self.rfile, length)
+            self.close_connection = answer[0] != 200
+            return self.send_json(*answer)
+        try:
+            asked = json.loads(self.rfile.read(length))
+        except ValueError:
+            asked = None
+        if not isinstance(asked, dict):
+            return self.refuse(400, "the body must be a JSON object")
+        self.close_connection = False
+        self.send_json(*api.change(path, asked))
+
     def answer(self):
         body = self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length", "0") != "0"
         if body:                      # never read, so the connection cannot carry another request
@@ -124,10 +161,12 @@ class Handler(BaseHTTPRequestHandler):
         exchange = "t" in query and parts.path == "/"
         if not (self.same(query["t"]) if exchange else self.authorised()):
             return self.refuse(403, "Open the address that `irspec gui` printed: it carries the key.")
+        if self.command == "POST":
+            return self.change(parts.path, query)
         if self.command not in ("GET", "HEAD"):
-            return self.refuse(405, "this server only shows, it changes nothing")
+            return self.refuse(405, "this server takes GET and POST")
         if body:
-            return self.refuse(413, "this server takes no request body")
+            return self.refuse(413, "a GET takes no body")
         if exchange:                  # the printed address: trade the token for the cookie
             rest = urlencode([(k, v) for k, v in query.items() if k != "t"])
             return self.send(302, b"", MIME[".txt"], [

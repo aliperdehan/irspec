@@ -330,6 +330,10 @@ class Arguments(Base):
         self.assertEqual((ref / "manifest.json").read_bytes(), fresh)
         self.assertEqual(run(ref, "62-44-2-IR", "peak", "add", "1720")[0], 0)
         os.unlink(ref / "plain" / f"{name}.csv")
+        code, out, err = run(ref, "62-44-2-IR", "peak", "auto")      # then from the .jdx, to the same peaks
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual((ref / "manifest.json").read_bytes(), fresh)
+        os.unlink(ref / "jdx" / "62-44-2-IR.jdx")
         code, out, err = run(ref, "62-44-2-IR", "peak", "clear")
         self.assertEqual((code, out), (2, ""))
         self.assertIn(f"{name}.csv", err)

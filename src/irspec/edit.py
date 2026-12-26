@@ -5,7 +5,8 @@
     irspec edit DIR FILE peak add X [X ...]
     irspec edit DIR FILE peak remove X [X ...]
     irspec edit DIR FILE peak clear
-    irspec edit DIR FILE peak auto [--threshold N] [--prominence N] [--distance N]
+    irspec edit DIR FILE peak move X --to Y
+    irspec edit DIR FILE peak auto [--count N] [--threshold N] [--prominence N] [--distance N]
     irspec edit DIR FILE move --to POSITION
     irspec edit DIR FILE remove
     irspec edit DIR show [FILE] [--json]
@@ -20,6 +21,7 @@ Keys that `set` and `unset` accept:
     title, axis, name                   text
     ymin, ymax, xmin, xmax              numbers (the axis limits)
     threshold, prominence, distance     numbers (peak-picking sensitivity)
+    count                               a whole number (automatic picking keeps this many)
     process.*                           IR corrections made before the peaks (docs/process.md)
 
 `process` (IR) goes by its parts: process.despike=on (.window, .threshold), process.baseline=
@@ -41,15 +43,19 @@ default (650 and 4000) (exit 2, nothing written).
 Peaks (IR). `peak add X` snaps each X (a wavenumber) to the nearest local band of the file's own
 spectrum with `find_peaks_manual`, and puts it in the entry's "peaks" with the label height
 `irspec session` gives a band that is only named by its wavenumber. `peak remove X` takes out
-the stored peak nearest X, if one is within PEAK_TOLERANCE cm-1. `peak clear` leaves the entry
-with no peaks. `peak auto` picks again with the entry's threshold, prominence and distance (given
-as --threshold, --prominence, --distance they are stored in the entry first)
+the stored peak nearest X, if one is within PEAK_TOLERANCE cm-1. `peak move X --to Y` puts that
+same peak at Y exactly (one decimal), without looking for a band there, and its label keeps its
+distance from the trace. `peak clear` leaves the entry
+with no peaks. `peak auto` picks again with the entry's threshold, prominence, distance and count
+(given as --threshold, --prominence, --distance, --count they are stored in the entry first;
+`default` takes one out again). --count N keeps the N most prominent of the bands the other three
+let through, so there can be fewer
 (`find_peaks_auto`, `assign_label_y`) and replaces whatever is stored, hand edits included.
 Each of them writes an explicit "peaks" list, which `session` always keeps (an empty list
 means no peaks). They are worked out from what `session` would draw now: an entry with no
 "peaks" yet starts from the automatic list. The spectrum is read as `session` reads it: an own
 .SPA entry from the .SPA (else from the CSV copies in plain/ or csv/), a reference spectrum
-from its plain/ CSV; with none of them, exit 2. A peak already
+from its plain/ CSV (a .jdx without one from the .jdx); with none of them, exit 2. A peak already
 there, or none near an X to remove, changes nothing and is not an error.
 
 UV-Vis: add an exact wavelength (nm), labelled above the interpolated trace by 6% of the
@@ -115,19 +121,20 @@ import tempfile
 from . import kinds, processing
 from .figure import KIND
 
-NUMERIC_KEYS = ("ymin", "ymax", "xmin", "xmax", "threshold", "prominence", "distance")
+NUMERIC_KEYS = ("ymin", "ymax", "xmin", "xmax", "threshold", "prominence", "distance", "count")
 TEXT_KEYS = ("title", "axis", "name")
 ALLOWED_KEYS = ("title", "axis", "ymin", "ymax", "xmin", "xmax",
-                "threshold", "prominence", "distance", "name")
+                "threshold", "prominence", "distance", "count", "name")
 
-PICKER_KEYS = ("threshold", "prominence", "distance")
+PICKER_KEYS = ("threshold", "prominence", "distance", "count")
+PICKER_FLAGS = "--threshold, --prominence, --distance and --count"
 # "process" and its parts, as set and unset name them: PROCESS_LEAVES[step] are step's settings
 PROCESS_LEAVES = {"despike": ("window", "threshold"),
                   "baseline": ("flat_windows", "anchors", "lam", "p"),
                   "smooth": ("window", "order"), "depth_warn": ()}
 PROCESS_WHOLE = ("window", "order")   # whole numbers
 
-PEAK_ACTIONS = ("add", "remove", "clear", "auto")
+PEAK_ACTIONS = ("add", "remove", "move", "clear", "auto")
 REMOVED_DIR = "removed"  # where `remove` puts the spectrum; session never scans it
 PEAK_TOLERANCE = 15.0  # cm-1: the window find_peaks_manual snaps within, and `remove` matches within
 
@@ -204,6 +211,8 @@ def parse_value(key, text):
     if key in TEXT_KEYS:
         return text
     s = text.strip()
+    if key == "count" and not (_INT.match(s) and int(s) > 0):
+        raise EditError(f"count needs a whole number above 0, got {text!r} (no peaks: peak clear)")
     if not _NUMBER.match(s):
         raise EditError(f"{key} needs a number, got {text!r}")
     value = int(s) if _INT.match(s) else float(s)
@@ -312,6 +321,14 @@ def serialize(entries, original):
             indent = "\t" if m.group(1).startswith("\t") else len(m.group(1))
         out = json.dumps(entries, indent=indent, ensure_ascii=ascii_only) + nl
     return out.replace("\n", eol)
+
+
+def save(folder, entries, text):
+    """Write `entries` over the manifest that was read as `text`. EditError when it says something
+    else by now: another program's change is never written over."""
+    if read_manifest(folder)[1] != text:
+        raise EditError("manifest.json was changed by another program meanwhile; nothing was written", 1)
+    write_atomic(manifest_path(folder), serialize(entries, text))
 
 
 def write_atomic(path, text):
@@ -474,7 +491,9 @@ def parse_peak_args(items, named=False):
     action, rest = items[0], items[1:]
     if action not in PEAK_ACTIONS:
         raise EditError(f"unknown peak action {action!r}; use {', '.join(PEAK_ACTIONS)}")
-    if action in ("add", "remove"):
+    if action in ("add", "remove", "move"):
+        if action == "move" and len(rest) != 1:
+            raise EditError("peak move takes one wavenumber and --to, for example: peak move 1656.6 --to 1655")
         if not rest:
             raise EditError(f"peak {action} needs at least one wavenumber")
         xs = []
@@ -562,6 +581,13 @@ def load_raw_ir(folder, entry):
             y = 100.0 * 10.0 ** -y
         return x, y, session.TRANSMITTANCE, False
     plain = os.path.join(folder, "plain", f"{session.reference_name(folder, entry)}.csv")
+    source = os.path.join(folder, f)
+    if not os.path.exists(plain) and f.lower().endswith(_io.JDX_EXT) and os.path.exists(source):
+        from . import preview   # no session has run yet: its numbers, straight from the .jdx
+        try:
+            return preview.read_spectrum(source, entry)[:4]
+        except preview.PreviewError as err:
+            raise EditError(str(err).replace(folder + os.sep, "")) from err
     if not os.path.exists(plain):
         raise EditError(f"no spectrum for {f}: {os.path.relpath(plain, folder)} does not exist "
                         f"(run `irspec session` on the folder first)")
@@ -591,6 +617,31 @@ def _peak_changes(old, new):
     changes = [{"key": "peak", "old": p, "new": None} for p in old if not any(near(p, q) for q in new)]
     changes += [{"key": "peak", "old": None, "new": q} for q in new if not any(near(p, q) for p in old)]
     return sorted(changes, key=lambda c: (c["old"] or c["new"])[0])
+
+
+def move_peak(entry, folder, x, to):
+    """Put the IR peak nearest `x` at `to`, without snapping; the label keeps its distance from the
+    trace. Returns the changes."""
+    import numpy as np
+    spectrum = load_spectrum(folder, entry)
+    current = resolve_peaks(entry, spectrum)
+    near = min(current, key=lambda p: abs(p[0] - x), default=None)
+    if near is None or abs(near[0] - x) > PEAK_TOLERANCE:
+        raise EditError(f"no stored peak within {PEAK_TOLERANCE:g} cm-1 of {x:g}")
+    xs, ys = spectrum[0], spectrum[1]
+    to = round(to, 1)
+    if not xs.min() <= to <= xs.max():
+        raise EditError(f"{to:g} is outside the spectrum ({xs.min():g} to {xs.max():g})")
+    others = [p for p in current if p is not near]
+    if any(abs(p[0] - to) < 0.05 for p in others):
+        raise EditError(f"there is a peak at {to:g} already")
+    if abs(near[0] - to) < 0.05:
+        return []
+    order = np.argsort(xs)
+    was, now = np.interp([near[0], to], xs[order], ys[order])
+    moved = [to, round(near[1] + float(now - was), 1)]
+    entry["peaks"] = sorted([*others, moved])
+    return [{"key": "peak", "old": near, "new": moved}]
 
 
 def apply_uvvis_peaks(entry, folder, action, xs):
@@ -740,7 +791,8 @@ def format_changes(file, changes):
     if not changes:
         return f"{file}: no change"
     lines = [file]
-    moved = [c for c in changes if c["key"] == "peak" and c["old"] and c["new"]]
+    moved = [c for c in changes if c["key"] == "peak" and c["old"] and c["new"]
+             and c["old"][0] == c["new"][0]]
     for c in changes:
         if c in moved:
             continue
@@ -782,9 +834,10 @@ def check_limits(entry):
             raise EditError(f"{lo} ({said[lo]}) must be below {hi} ({said[hi]})")
 
 
-def edit(folder, name, verb, items, picker=(), notes=None):
+def edit(folder, name, verb, items, picker=(), notes=None, to=None):
     """Run `set`, `unset` or `peak` on the entry `name`. Returns (file, changes); writes only if
-    needed. `picker`: (key, value) pairs of PICKER_KEYS that `peak auto` stores and then uses.
+    needed. `picker`: (key, value) pairs of PICKER_KEYS that `peak auto` stores and then uses (None
+    takes the key out). `to`: where `peak move` puts the peak.
     `notes`, a list, gets the sentence about stored peaks after a change of "process"."""
     if verb == "set":
         plan = parse_assignments(items)  # checked before the manifest is even read
@@ -793,7 +846,11 @@ def edit(folder, name, verb, items, picker=(), notes=None):
     elif verb == "peak":
         plan = parse_peak_args(items, named=True)
         if picker and plan[0] != "auto":
-            raise EditError("--threshold, --prominence and --distance go with peak auto")
+            raise EditError(f"{PICKER_FLAGS} go with peak auto")
+        if (plan[0] == "move") != (to is not None):
+            raise EditError("peak move needs --to" if to is None else "--to goes with peak move only")
+        if to is not None:
+            to = _process_number("--to", to)
     else:
         raise EditError(f"unknown action {verb!r}; use set, unset, peak, move or remove "
                         f"(or: irspec edit DIR show)")
@@ -801,15 +858,20 @@ def edit(folder, name, verb, items, picker=(), notes=None):
     i = find_entry(entries, name)
     entry = entries[i]
     if picker and (verb != "peak" or entry.get("kind", KIND) != KIND):
-        raise EditError("--threshold, --prominence and --distance go with peak auto on an IR entry")
+        raise EditError(f"{PICKER_FLAGS} go with peak auto on an IR entry")
+    if to is not None and entry.get("kind", KIND) != KIND:
+        raise EditError("peak move is for IR peaks; elsewhere remove the peak and add it at its new place")
     if verb == "peak":
         kind = kinds.of(entry) if entry.get("kind", kinds.DEFAULT.name) in kinds.REGISTRY else None
         if kind is kinds.GC:
             changes = apply_gc_peaks(entry, *plan)
         elif kind is kinds.UVVIS:
             changes = apply_uvvis_peaks(entry, folder, *parse_peak_args(items))
+        elif to is not None:
+            changes = move_peak(entry, folder, plan[1][0], to)
         else:
-            changes = apply_set(entry, picker)
+            changes = apply_set(entry, [p for p in picker if p[1] is not None])
+            changes += apply_unset(entry, [k for k, value in picker if value is None])
             changes += apply_peaks(entry, folder, *parse_peak_args(items))
     else:
         if verb == "set":
@@ -830,7 +892,7 @@ def edit(folder, name, verb, items, picker=(), notes=None):
                 if note and notes is not None:
                     notes.append(note)
     if changes:
-        write_atomic(manifest_path(folder), serialize(entries, text))
+        save(folder, entries, text)
     return entry_file(entry), changes
 
 
@@ -859,7 +921,7 @@ def move_entry(folder, name, to):
     if new - 1 != i:
         entries.insert(new - 1, entries.pop(i))
         changes.append({"key": "position", "old": i + 1, "new": new})
-        write_atomic(manifest_path(folder), serialize(entries, text))
+        save(folder, entries, text)
     return entry_file(entries[new - 1]), changes, new
 
 
@@ -891,7 +953,7 @@ def remove_entry(folder, name):
             raise EditError(f"{REMOVED_DIR}/{os.path.basename(src)} already exists; nothing was "
                             f"changed (move or rename it first)")
     del entries[i]
-    write_atomic(manifest_path(folder), serialize(entries, text))
+    save(folder, entries, text)
     if src is None:
         return f, entry, None
     try:
@@ -937,6 +999,7 @@ def build_parser():
         usage="irspec edit DIR FILE set KEY=VALUE [KEY=VALUE ...]\n"
               "       irspec edit DIR FILE unset KEY [KEY ...]\n"
               "       irspec edit DIR FILE peak add|remove X [X ...]\n"
+              "       irspec edit DIR FILE peak move X --to Y\n"
               "       irspec edit DIR FILE peak clear|auto\n"
               "       irspec edit DIR FILE move --to POSITION\n"
               "       irspec edit DIR FILE remove\n"
@@ -944,7 +1007,7 @@ def build_parser():
               "       (any edit:) [--build auto|pdfmd|latex|none]",
         description="Change or show a session's manifest.json. Keys: " + ", ".join(ALLOWED_KEYS)
                     + ". FILE is an entry's \"file\" value, or its file name or stem if that is "
-                      "unambiguous. `peak` snaps, removes, clears or re-picks the entry's peaks (`peak auto` "
+                      "unambiguous. `peak` snaps, removes, moves, clears or re-picks the entry's peaks (`peak auto` "
                       "replaces hand edits). `move --to POSITION` reorders the entry (1 is first, or 'last'); "
                       "`remove` takes it out of the manifest and moves its file to DIR/removed/. "
                       "Changes manifest.json only (and that one file); run `irspec session DIR` to redraw, "
@@ -954,13 +1017,16 @@ def build_parser():
     p.add_argument("dir", metavar="DIR", help="the session folder (holds manifest.json)")
     p.add_argument("rest", nargs="*", metavar="FILE ACTION ...",
                    help="FILE set KEY=VALUE ... | FILE unset KEY ... | "
-                        "FILE peak add|remove X ... | FILE peak clear|auto | FILE move --to POSITION | "
+                        "FILE peak add|remove X ... | FILE peak move X | FILE peak clear|auto | FILE move --to POSITION | "
                         "FILE remove | show [FILE]")
     p.add_argument("--to", metavar="POSITION", default=None,
-                   help="move: the new position of the entry (1 is first, or 'last')")
+                   help="move: the new position of the entry (1 is first, or 'last'); "
+                        "peak move: the peak's new wavenumber")
     for key in PICKER_KEYS:
         p.add_argument(f"--{key}", metavar="N", default=None,
-                       help=f"peak auto (IR): store this {key} in the entry and pick with it")
+                       help=f"peak auto (IR): store this {key} in the entry and pick with it"
+                            + (" (the most prominent peaks, this many)" if key == "count" else "")
+                            + "; default takes it out")
     p.add_argument("--json", action="store_true",
                    help="print one JSON object (set/unset/peak/move/remove) or the entries (show) on stdout")
     p.add_argument("--build", choices=BUILD_MODES, default=None,
@@ -993,10 +1059,10 @@ def run_verb(args, rest):
                 + "\n  csv/ and plain/ files made for it are left in place; "
                   "run `irspec session` to redraw")
         return {"kind": kind, "file": file, "removed": entry, "moved_to": moved_to}, text
-    picker = [(k, parse_value(k, getattr(args, k))) for k in PICKER_KEYS
-              if getattr(args, k) is not None]
+    picker = [(k, None if getattr(args, k).strip() == "default" else parse_value(k, getattr(args, k)))
+              for k in PICKER_KEYS if getattr(args, k) is not None]
     notes = []
-    file, changes = edit(folder, file_arg, verb, rest[2:], picker, notes)
+    file, changes = edit(folder, file_arg, verb, rest[2:], picker, notes, args.to)
     text = "\n".join([format_changes(file, changes), *(f"note: {n}" for n in notes)])
     if verb == "peak" and rest[2:3] == ["auto"] and kind == kinds.IR.name:
         dropped = [str(c["old"][0]) for c in changes if c["key"] == "peak" and c["new"] is None]
@@ -1006,6 +1072,16 @@ def run_verb(args, rest):
     if notes:
         payload["notes"] = notes
     return payload, text
+
+
+def check_options(args, rest):
+    """The options that go with some actions only (EditError)."""
+    if args.to is not None and rest[1] != "move" and rest[1:3] != ["peak", "move"]:
+        raise EditError("--to goes with move and peak move only")
+    if any(getattr(args, k) is not None for k in PICKER_KEYS) and rest[1:3] != ["peak", "auto"]:
+        raise EditError(f"{PICKER_FLAGS} go with peak auto")
+    if (args.md_name or args.pdfmd) and not args.build:
+        raise EditError("--md-name and --pdfmd go with --build")
 
 
 def stored_kind(folder, name):
@@ -1049,12 +1125,7 @@ def main(argv=None):
         if len(rest) < 2:
             raise EditError("expected: irspec edit DIR FILE set|unset|peak|move|remove ...  "
                             "or  irspec edit DIR show [FILE]")
-        if args.to is not None and rest[1] != "move":
-            raise EditError("--to goes with move only")
-        if any(getattr(args, k) is not None for k in PICKER_KEYS) and rest[1:3] != ["peak", "auto"]:
-            raise EditError("--threshold, --prominence and --distance go with peak auto")
-        if (args.md_name or args.pdfmd) and not args.build:
-            raise EditError("--md-name and --pdfmd go with --build")
+        check_options(args, rest)
         payload, lines = run_verb(args, rest)
         failure = None
         if not args.json:

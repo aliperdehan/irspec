@@ -1,18 +1,37 @@
-// The page of `irspec gui`: asks for the folder's list and its spectra, and fills the three columns.
+// The page of `irspec gui`: asks for the folder's list and its spectra, fills the three columns and
+// sends each change as the words of one `irspec edit` command.
 // Titles and names come from files, so they are only ever set as text, never as HTML.
-import {Plot, ZOOM_PER_CLICK, make, number, peakText, thumbnail} from "/gui/plot.js";
+import {FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, thumbnail} from "/gui/plot.js";
 
 const GROUPS = {ir: "IR", uvvis: "UV-Vis", gc: "GC", calibration: "Calibration"};
 const THUMB = [54, 36];
+const CHIPS = 15;                 // peaks listed before "16 more"
+const MOVE_PAUSE = 700;           // ms without an arrow key until a moved peak is saved, as one change
+
+const ENDS = [["x0", "x", 0], ["x1", "x", 1], ["y0", "y", 0], ["y1", "y", 1]];   // the fields of the range
 
 const $ = id => document.getElementById(id);
-const state = {folder: null, spectra: new Map(), file: null, round: 0};
-const plot = new Plot($("plot"), whole => { $("whole").disabled = whole; });
+const state = {folder: null, spectra: new Map(), file: null, round: 0, stale: true, allChips: false,
+               last: null,        // {file, command} of the newest change
+               move: null};       // {file, from, to, timer} of a peak on its way
+const plot = new Plot($("plot"), {
+  view: whole => { $("whole").hidden = whole; },
+  place: placeBubble, pointer: showReading,
+  choose: i => choosePeak(i === plot.chosen ? null : i),
+  add: x => change([state.file, "peak", "add", x.toFixed(1)], x),
+  nudge: peakNudged,
+  range: (key, value) => change([state.file, "set", `${key}=${value}`]),
+});
 
-async function ask(path) {
+// ---- asking the server ------------------------------------------------------------------------------
+let queue = Promise.resolve();
+// One question at a time, so an answer from before a change can never land after it.
+const turn = ask => queue = queue.catch(() => {}).then(ask);
+
+async function ask(path, options) {
   let response;
   try {
-    response = await fetch(path);
+    response = await fetch(path, options);
   } catch {
     const gone = new Error("irspec has stopped. Start it again in the terminal, then open the address it prints.");
     gone.stopped = true;
@@ -23,18 +42,109 @@ async function ask(path) {
   return answer;
 }
 
+const post = (path, body) => ask(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+
 function say(text) {
   $("message").textContent = text || "";
   $("message").hidden = !text;
 }
 
+function notice(text) {
+  $("notice-text").textContent = text || "";
+  $("notice").hidden = !text;
+}
+
+// ---- changes ----------------------------------------------------------------------------------------
+// `words` are what follows `irspec edit DIR`. `pick`: choose the peak that this adds or moves, or the
+// one nearest to this place when there was one already.
+async function change(words, pick = null) {
+  await peakSettled();
+  await save(() => sendEdit(words), pick);
+}
+
+async function sendEdit(words) {
+  const {folder} = state, body = {words, revision: folder.revision};
+  if (!folder.spectra.find(s => s.file === words[0])?.listed && folder.setup.moves.length) {
+    if (!await askToSort(folder.setup)) return null;
+    body.file_first = true;
+  }
+  return post("/api/edit", body);
+}
+
+async function history(which) {
+  await peakSettled();
+  if (state.folder?.[which]) await save(() => post(`/api/${which}`, {revision: state.folder.revision}), null);
+}
+
+async function save(send, pick) {
+  let failed = null;
+  await turn(async () => {
+    try {
+      const answer = await send();
+      if (answer) take(answer, pick);
+      else showChosen(true);                       // "Not now": back to what is saved
+      notice();
+    } catch (error) {
+      failed = error;
+    }
+  });
+  if (!failed) return;
+  if (failed.stopped) { say(failed.message); return; }
+  await load().catch(() => { state.stale = true; });       // the folder may have changed: show it as it is
+  showChosen(true);
+  notice(failed.message);
+}
+
+function take({folder, spectrum, error, command, changes, file}, pick) {
+  setFolder(folder);
+  if (file && file !== state.file && folder.spectra.some(s => s.file === file)) state.file = file;
+  if (spectrum) state.spectra.set(spectrum.file, spectrum);
+  else if (file) state.spectra.set(file, {failed: error});
+  state.last = command ? {file: state.file, command} : null;
+  drawList();
+  for (const s of folder.spectra) drawThumb(s.file);
+  showChosen(true);
+  if (pick === null || !spectrum) return;
+  const i = nearestPeak(spectrum, changes.find(c => c.key === "peak" && c.new)?.new[0] ?? pick);
+  if (i !== null) choosePeak(i);
+}
+
+function nearestPeak({peaks}, x) {
+  if (!peaks.length) return null;
+  return peaks.reduce((best, p, i) => Math.abs(p[0] - x) < Math.abs(peaks[best][0] - x) ? i : best, 0);
+}
+
+function askToSort({moves, command}) {
+  $("ask-moves").replaceChildren(...moves.map(([into, count]) => {
+    const li = document.createElement("li");
+    li.textContent = `${count === 1 ? "1 file" : `${count} files`} into ${into}/`;
+    return li;
+  }));
+  $("ask-command").textContent = command;
+  $("ask").returnValue = "no";
+  $("ask").showModal();
+  return new Promise(done => $("ask").addEventListener("close", () => done($("ask").returnValue === "yes"), {once: true}));
+}
+
 // ---- the list ------------------------------------------------------------------------------------
+function setFolder(folder) {
+  const order = Object.keys(GROUPS);             // as listed: by kind, then in the manifest's order
+  folder.spectra.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  state.folder = folder;
+  for (const which of ["undo", "redo"]) {
+    const button = $(which), name = which === "undo" ? "Undo" : "Redo";
+    button.disabled = !folder[which];
+    button.title = folder[which] ? `${name}: ${folder[which]}` : name;
+  }
+}
+
 function drawList() {
   const {folder} = state, list = $("list"), groups = new Map();
   const count = folder.spectra.filter(s => s.kind !== "calibration").length;
   document.title = `${folder.name} – irspec`;
-  $("folder").textContent = folder.name;
+  $("folder").textContent = $("drop-folder").textContent = folder.name;
   $("count").textContent = count === 1 ? "1 spectrum" : `${count} spectra`;
+  $("files").accept = folder.takes.join(",");
   for (const item of folder.spectra) groups.set(item.kind, [...(groups.get(item.kind) || []), item]);
   const focused = document.activeElement?.dataset?.file;
   list.replaceChildren();
@@ -55,7 +165,8 @@ function listItem(item) {
   node.title = item.file;
   if (item.file === state.file) node.setAttribute("aria-current", "true");
   text.textContent = item.title;
-  node.append(make("svg", {viewBox: `0 0 ${THUMB.join(" ")}`, "aria-hidden": "true"}, make("path")), text);
+  node.append(make("svg", {viewBox: `0 0 ${THUMB.join(" ")}`, "aria-hidden": "true"},
+                   make("path", {class: "area"}), make("path", {class: "line"})), text);
   node.addEventListener("click", () => choose(item.file));
   return node;
 }
@@ -63,13 +174,20 @@ function listItem(item) {
 const button = file => [...$("list").querySelectorAll("button")].find(b => b.dataset.file === file);
 
 function drawThumb(file) {
-  const spectrum = state.spectra.get(file);
-  if (spectrum && !spectrum.failed) button(file)?.querySelector("path").setAttribute("d", thumbnail(spectrum, ...THUMB));
+  const spectrum = state.spectra.get(file), node = button(file);
+  if (!spectrum || spectrum.failed || !node) return;
+  const line = thumbnail(spectrum, ...THUMB);
+  node.querySelector(".line").setAttribute("d", line);
+  node.querySelector(".area").setAttribute("d", line && `${line}V${THUMB[1]}H${line.match(/^M(-?[\d.]+)/)[1]}Z`);
 }
 
 // ---- one spectrum --------------------------------------------------------------------------------
-function choose(file) {
+async function choose(file) {
+  if (file === state.file) return;
+  await peakSettled();
   state.file = file;
+  state.allChips = false;
+  notice();
   for (const b of $("list").querySelectorAll("button")) {
     if (b.dataset.file === file) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   }
@@ -82,25 +200,42 @@ function showChosen(keep = false) {
     plot.show(null);
     $("panel").hidden = true;
     $("command").textContent = state.folder.command;
-    say("No spectra here yet. Put .SPA, .jdx, .vspd or .RAW files in the folder and they appear.");
+    say(`No spectra here yet. Drop ${state.folder.takes.join(", ")} files on this page.`);
     return;
   }
   const trouble = item.note || spectrum?.failed;
   if (!spectrum && !trouble) return;            // on its way; what is on the screen stays until then
   say(trouble);
+  const chosen = keep && plot.chosen !== null ? plot.spectrum.peaks[plot.chosen][0] : null;
   plot.show(trouble ? null : spectrum, keep);
+  if (!trouble && chosen !== null) {              // the same peak, although its place in the list may be another
+    const i = spectrum.peaks.findIndex(p => p[0] === chosen);
+    plot.choose(i < 0 ? null : i);
+  }
   $("panel").hidden = Boolean(trouble);
-  $("command").textContent = (!trouble && spectrum.command) || state.folder.command;
+  const last = state.last?.file === state.file ? state.last.command : null;
+  $("command").textContent = last || (!trouble && spectrum.command) || state.folder.command;
   if (!trouble) drawPanel(spectrum);
 }
 
-const plain = (value, span) => number(value, Math.max(0, 2 - Math.floor(Math.log10(span)))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
-const range = ([a, b]) => `${plain(a, Math.abs(b - a))} to ${plain(b, Math.abs(b - a))}`;
+const plain = (value, span) => number(value, Math.max(0, 2 - Math.floor(Math.log10(span)))).replace(/\u2009/g, "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+
+// A field shows what is saved, except while someone is typing in it.
+function fill(input, text) {
+  const typing = input === document.activeElement && input.value !== input.dataset.saved;
+  input.dataset.saved = text;
+  if (!typing) input.value = text;
+}
 
 function drawPanel(spectrum) {
-  $("title").textContent = spectrum.title;
-  $("range-x").textContent = range(spectrum.xlim);
-  $("range-y").textContent = range(spectrum.limits);
+  const ir = isIR(spectrum), {picker} = spectrum;
+  fill($("title"), spectrum.title);
+  for (const [id, axis, end] of ENDS) {          // a limit that was set as it was set, the others rounded
+    const own = spectrum.own_range[plot.keyOf({axis, end})], pair = axis === "x" ? spectrum.xlim : spectrum.limits;
+    fill($(id), own === undefined ? plain(pair[end], Math.abs(pair[1] - pair[0])) : String(own).replace("-", "−"));
+  }
+  $("pair").classList.toggle("wide", ENDS.some(([id]) => $(id).value.length > 5));
+  $("range-reset").hidden = !Object.keys(spectrum.own_range).length;
   $("cleanup").hidden = !spectrum.correction;
   $("correction").textContent = spectrum.correction || "";
   $("warnings").replaceChildren(...(spectrum.process?.warnings || []).map(w => {
@@ -108,31 +243,246 @@ function drawPanel(spectrum) {
     li.textContent = w.text;
     return li;
   }));
+  $("again").hidden = $("settings-toggle").hidden = !ir;
+  $("peak-count").hidden = ir;
   $("peak-count").textContent = spectrum.peaks.length;
-  $("peak-source").textContent = !spectrum.peaks.length ? "No peaks are labelled."
+  $("picker").hidden = !ir || !picker.found.length;
+  $("settings").hidden = !ir || $("settings-toggle").getAttribute("aria-expanded") !== "true";
+  if (ir) {
+    const many = $("many");
+    many.max = picker.found.length;
+    many.value = spectrum.peaks.length;
+    showMany(spectrum.peaks.length);
+    for (const key of ["threshold", "prominence", "distance"]) fill($(key), String(Number(picker[key].toPrecision(6))));
+    $("defaults").hidden = !["threshold", "prominence", "distance"].some(k => picker.own.includes(k));
+  }
+  $("peak-source").textContent = !spectrum.peaks.length ? (ir ? "No peaks are labelled. Click a band in the plot to add one." : "No peaks are labelled.")
+    : ir ? (picker.automatic ? "" : "These are not the automatic picks.")
     : spectrum.peaks_from === "manifest.json" ? "" : spectrum.kind === "uvvis" ? "As stored in the file." : "Picked automatically.";
+  drawChips(spectrum);
+}
+
+function drawChips(spectrum) {
   const chips = spectrum.peaks.map((peak, i) => {
     const chip = document.createElement("button"), {value, name} = peakText(spectrum, i);
     chip.type = "button";
     chip.textContent = value;
     if (name) chip.append(document.createElement("br"), name);
+    chip.dataset.i = i;
     chip.setAttribute("aria-pressed", String(plot.chosen === i));
-    chip.addEventListener("click", () => {
-      plot.choose(plot.chosen === i ? null : i);
-      chips.forEach((c, n) => c.setAttribute("aria-pressed", String(plot.chosen === n)));
-    });
+    chip.addEventListener("click", () => choosePeak(plot.chosen === i ? null : i));
     return chip;
   });
-  const leftToRight = spectrum.xlim[0] > spectrum.xlim[1] ? [...chips].reverse() : chips;
-  $("peaks").replaceChildren(...leftToRight);
+  if (spectrum.xlim[0] > spectrum.xlim[1]) chips.reverse();
+  const hidden = chips.length - CHIPS, more = $("more");
+  $("peaks").replaceChildren(...(hidden > 0 && !state.allChips ? chips.slice(0, CHIPS) : chips));
+  more.hidden = hidden <= 0;
+  more.textContent = state.allChips ? "Show fewer" : `${hidden} more`;
+}
+
+// ---- the chosen peak ---------------------------------------------------------------------------------
+async function choosePeak(i) {
+  if (state.move) {                              // saving a move redraws the peaks: find this one again
+    const x = i === null ? null : plot.spectrum.peaks[i][0], same = i === plot.chosen;
+    await peakSettled();
+    if (same) return;
+    i = x === null ? null : nearestPeak(plot.spectrum, x);
+  }
+  plot.choose(i);
+  if (i !== null && plot.spectrum && !$("peaks").querySelector(`[data-i="${i}"]`)) state.allChips = true;
+  if (plot.spectrum) drawChips(plot.spectrum);
+  if (i !== null) $("plot").focus({preventScroll: true});       // so the arrow keys move it
+}
+
+const unit = {ir: ["", " %T"], uvvis: [" nm", ""], gc: [" min", ""]};
+
+function placeBubble(box) {
+  const bubble = $("bubble"), {spectrum} = plot;
+  bubble.hidden = !box;
+  if (!box) return;
+  const [ofX, ofY] = unit[spectrum.kind], ir = isIR(spectrum);
+  $("bubble-x").textContent = (ir ? box.at.toFixed(1) : peakText(spectrum, plot.chosen).value) + ofX;
+  $("bubble-y").textContent = number(box.value, Math.abs(box.value) >= 10 ? 0 : 2) + ofY;
+  $("bubble-move").hidden = $("remove").hidden = !ir;
+  const stage = $("stage").getBoundingClientRect(), {width, height} = bubble.getBoundingClientRect();
+  const left = box.x - 24 - width;
+  bubble.style.left = `${left > 8 ? left : Math.min(box.x + 24, stage.width - width - 8)}px`;
+  bubble.style.top = `${Math.max(8, Math.min(stage.height - height - 8, box.y - height / 2))}px`;
+}
+
+function peakNudged(to) {
+  const from = state.move?.from ?? plot.spectrum.peaks[plot.chosen][0];
+  clearTimeout(state.move?.timer);
+  state.move = {file: state.file, from, to, timer: setTimeout(peakSettled, MOVE_PAUSE)};
+}
+
+// Save a peak that was moved with the arrows, now.
+async function peakSettled() {
+  const {move} = state;
+  if (!move) return;
+  clearTimeout(move.timer);
+  state.move = null;
+  if (move.to === move.from) return;
+  await save(() => sendEdit([move.file, "peak", "move", String(move.from), "--to", String(move.to)]), move.to);
+}
+
+async function removePeak() {
+  await peakSettled();
+  if (plot.chosen === null || !isIR(plot.spectrum)) return;
+  const x = plot.spectrum.peaks[plot.chosen][0];
+  choosePeak(null);
+  await change([state.file, "peak", "remove", String(x)]);
+}
+
+function showReading(at) {
+  const {spectrum} = plot, line = $("reading");
+  if (!spectrum || !at) {
+    line.textContent = !spectrum ? "" : isIR(spectrum) ? "Click a band to label it. Scroll to zoom, drag to move." : "Scroll to zoom, drag to move.";
+    return;
+  }
+  const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
+  line.textContent = `${number(at[0], digits)}${ofX || " cm⁻¹"} · ${number(at[1], Math.abs(at[1]) >= 10 ? 1 : 3)}${ofY}`;
+}
+
+// ---- the panel ------------------------------------------------------------------------------------------
+// A field is saved when it is left or Enter is pressed; Escape puts the saved text back.
+function field(id, words) {
+  const input = $(id);
+  input.addEventListener("change", () => {
+    const text = input.value.trim();
+    if (text === input.dataset.saved) { input.value = text; return; }
+    const asked = words(text);
+    input.dataset.saved = input.value;             // from here on the answer may replace it
+    if (asked) change([state.file, ...asked]);
+    else {
+      showChosen(true);
+      notice(`${text} is not a number.`);
+    }
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") input.select();
+    if (event.key !== "Escape") return;
+    input.value = input.dataset.saved;
+    input.blur();
+  });
+}
+
+function parsed(text) {
+  const value = text.replace(/[\s\u2009]/g, "").replace("−", "-").replace(",", ".");
+  return value !== "" && Number.isFinite(Number(value)) ? String(Number(value)) : null;
+}
+
+const numeric = (words, empty) => text => text === "" ? empty() : parsed(text) === null ? null : words(parsed(text));
+
+field("title", text => text ? ["set", `title=${text}`] : ["unset", "title"]);
+for (const [id, axis, end] of ENDS) {
+  const key = () => plot.keyOf({axis, end});
+  field(id, numeric(value => ["set", `${key()}=${value}`], () => ["unset", key()]));
+}
+for (const key of ["threshold", "prominence", "distance"]) {
+  field(key, numeric(value => ["peak", "auto", `--${key}`, value], () => ["peak", "auto", `--${key}`, "default"]));
+}
+$("range-reset").addEventListener("click", () => change([state.file, "unset", ...Object.keys(plot.spectrum.own_range)]));
+$("again").addEventListener("click", () => change([state.file, "peak", "auto"]));
+$("defaults").addEventListener("click", () => change([state.file, "peak", "auto",
+  ...["threshold", "prominence", "distance"].flatMap(key => [`--${key}`, "default"])]));
+$("settings-toggle").addEventListener("click", () => {
+  const open = $("settings-toggle").getAttribute("aria-expanded") !== "true";
+  $("settings-toggle").setAttribute("aria-expanded", String(open));
+  $("settings").hidden = !open;
+});
+$("more").addEventListener("click", () => { state.allChips = !state.allChips; drawChips(plot.spectrum); });
+
+function showMany(count) {
+  const many = $("many"), most = Number(many.max);
+  $("many-value").textContent = count >= most ? String(count) : `${count} of ${most}`;
+  many.style.setProperty("--part", `${most > 1 ? (Math.min(count, most) - 1) / (most - 1) * 100 : 100}%`);
+}
+// While it moves the plot shows the peaks it would leave; letting go saves it.
+$("many").addEventListener("input", () => {
+  const count = Number($("many").value);
+  showMany(count);
+  plot.tryPeaks(plot.spectrum.picker.found.slice(0, count).sort((a, b) => a - b));
+});
+$("many").addEventListener("change", () => {
+  const count = $("many").value, all = Number(count) === plot.spectrum.picker.found.length;
+  change([state.file, "peak", "auto", "--count", all ? "default" : count]);
+});
+
+// ---- buttons and keys --------------------------------------------------------------------------------
+$("in").addEventListener("click", () => plot.spectrum && plot.zoomBy(ZOOM_PER_CLICK));
+$("out").addEventListener("click", () => plot.spectrum && plot.zoomBy(1 / ZOOM_PER_CLICK));
+$("whole").addEventListener("click", () => plot.spectrum && plot.reset());
+$("undo").addEventListener("click", () => history("undo"));
+$("redo").addEventListener("click", () => history("redo"));
+$("notice-close").addEventListener("click", () => notice());
+$("remove").addEventListener("click", removePeak);
+for (const [id, step] of [["left", -1], ["right", 1]]) $(id).addEventListener("click", event => {
+  plot.nudge(step * (event.shiftKey ? FAST : 1));
+  $("plot").focus({preventScroll: true});
+});
+$("plot").addEventListener("keydown", event => {
+  if (event.key === "Escape") choosePeak(null);
+  if ((event.key === "Delete" || event.key === "Backspace") && plot.chosen !== null) { event.preventDefault(); removePeak(); }
+});
+document.addEventListener("keydown", event => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || $("ask").open) return;
+  const {target} = event, typing = target.matches?.("input[type=text]") && target.value !== target.dataset.saved;
+  const key = event.key.toLowerCase(), which = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
+  if (!which || typing) return;                  // the field's own undo
+  event.preventDefault();
+  history(which);
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) peakSettled(); });
+
+// ---- files dropped on the page --------------------------------------------------------------------------
+let over = 0;
+const hasFiles = event => event.dataTransfer?.types.includes("Files");
+addEventListener("dragenter", event => { if (hasFiles(event)) { over++; $("drop").hidden = false; } });
+addEventListener("dragleave", event => { if (hasFiles(event) && --over <= 0) { over = 0; $("drop").hidden = true; } });
+addEventListener("dragover", event => { if (hasFiles(event)) event.preventDefault(); });
+addEventListener("drop", event => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  over = 0;
+  $("drop").hidden = true;
+  const folders = [...event.dataTransfer.items].filter(i => i.webkitGetAsEntry?.()?.isDirectory).map(i => i.getAsFile()?.name);
+  addFiles([...event.dataTransfer.files], folders);
+});
+$("files").addEventListener("change", () => { addFiles([...$("files").files], []); $("files").value = ""; });
+$("add").addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("files").click(); } });
+
+async function addFiles(files, folders) {
+  const {takes, max_bytes} = state.folder, trouble = [];
+  let first = null;
+  await peakSettled();
+  for (const file of files) {
+    if (folders.includes(file.name)) { trouble.push(`${file.name} is a folder: drop the files in it.`); continue; }
+    if (!takes.some(ending => file.name.toLowerCase().endsWith(ending))) { trouble.push(`${file.name} is not one of ${takes.join(", ")}.`); continue; }
+    if (file.size > max_bytes) { trouble.push(`${file.name} is larger than ${max_bytes / 1e6} MB (irspec gui --max-file-size).`); continue; }
+    try {
+      const answer = await turn(() => ask(`/api/add?name=${encodeURIComponent(file.name)}`,
+        {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file}));
+      if (!answer.added) trouble.push(`${file.name} is in the folder already.`);
+      first ||= file.name;
+    } catch (error) {
+      if (error.stopped) { say(error.message); return; }
+      trouble.push(error.message);
+    }
+  }
+  if (first) {
+    await load().catch(() => { state.stale = true; });
+    const added = state.folder.spectra.find(s => s.file.endsWith(`/${first}`));
+    if (added) await choose(added.file);
+  }
+  notice(trouble.join(" "));
 }
 
 // ---- loading, and following the disk ---------------------------------------------------------------
 async function load() {
   const round = ++state.round, first = !state.folder;
-  state.folder = await ask("/api/folder");
-  const order = Object.keys(GROUPS);             // as listed: by kind, then in the manifest's order
-  state.folder.spectra.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+  setFolder(await turn(() => ask("/api/folder")));
+  state.stale = false;
   const {spectra} = state.folder, files = spectra.map(s => s.file);
   if (!files.includes(state.file)) state.file = (spectra.find(s => !s.note) || spectra[0])?.file ?? null;
   for (const file of [...state.spectra.keys()]) if (!files.includes(file)) state.spectra.delete(file);
@@ -141,8 +491,9 @@ async function load() {
   const wanted = state.file;
   const drawable = spectra.filter(s => !s.note).map(s => s.file);
   if (!drawable.includes(state.file)) showChosen();
-  // The chosen one first, then the rest one by one: they draw the small traces and open at once later.
-  for (const file of [...drawable].sort((a, b) => (b === wanted) - (a === wanted))) {
+  // The chosen one first, then the rest: they draw the small traces and open at once later.
+  const waiting = [...drawable].sort((a, b) => (b === wanted) - (a === wanted)).map(file => turn(async () => {
+    if (round !== state.round) return;           // a newer change is being loaded
     let answer;
     try {
       answer = await ask(`/api/spectrum?file=${encodeURIComponent(file)}`);
@@ -150,37 +501,40 @@ async function load() {
       if (error.stopped) throw error;
       answer = {failed: error.message};
     }
-    if (round !== state.round) return;           // a newer change is being loaded
     const again = state.spectra.has(file) && !state.spectra.get(file).failed;
     state.spectra.set(file, answer);
     drawThumb(file);
     if (file === state.file) showChosen(!first && again);
-  }
+  }));
+  rest = Promise.all(waiting);
+  rest.catch(() => {});                          // said by whoever waits for it
+  await waiting[0];
 }
+let rest = Promise.resolve();
 
 async function follow() {
-  let revision = null, wait = 1;
+  let wait = 1;
   for (;;) {
     try {
-      if (revision === null) {
+      if (state.stale) {
         await load();
-        revision = state.folder.revision;
+        await rest;
         wait = state.folder.check_every;
         if (!wait) return;
-      } else if (!document.hidden) {
-        const now = (await ask("/api/revision")).revision;
-        if (now !== revision) { revision = null; continue; }
+      } else if (!document.hidden && !state.move) {
+        await turn(async () => {
+          if ((await ask("/api/revision")).revision !== state.folder.revision) state.stale = true;
+        });
+        if (state.stale) { state.last = null; continue; }
       }
     } catch (error) {
       say(error.message);
       if (error.stopped) return;
-      revision = "";                              // e.g. a manifest half written: look again
+      state.stale = true;                         // e.g. a manifest half written: look again
     }
     await new Promise(done => setTimeout(done, wait * 1000));
   }
 }
 
-$("in").addEventListener("click", () => plot.spectrum && plot.zoomBy(ZOOM_PER_CLICK));
-$("out").addEventListener("click", () => plot.spectrum && plot.zoomBy(1 / ZOOM_PER_CLICK));
-$("whole").addEventListener("click", () => plot.spectrum && plot.reset());
+showReading(null);
 follow();

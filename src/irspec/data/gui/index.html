@@ -16,33 +16,50 @@
     <p id="count"></p>
   </header>
   <div id="list"></div>
+  <label id="add" tabindex="0" role="button">
+    + Drop files anywhere
+    <input id="files" type="file" multiple tabindex="-1">
+  </label>
 </nav>
 <main>
   <div id="bar">
-    <span id="hint">Scroll to zoom, drag to move</span>
+    <p id="reading"></p>
     <div id="zoom" role="group" aria-label="Zoom">
-      <button id="out" type="button" aria-label="Zoom out" title="Zoom out (−)">−</button>
-      <button id="in" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
-      <button id="whole" type="button" title="Back to the figure's range (0, or double-click the plot)">Show all</button>
+      <button id="whole" type="button" class="link" title="Back to the figure's range (0)" hidden>Show all</button>
+      <button id="out" type="button" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      <button id="in" type="button" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+    </div>
+    <div id="history" role="group" aria-label="Undo and redo">
+      <button id="undo" type="button" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l0 6l6 0M4.500 15.500C7 9 17 6.500 20 16"/></svg></button>
+      <button id="redo" type="button" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10l0 6l-6 0M19.500 15.500C17 9 7 6.500 4 16"/></svg></button>
     </div>
   </div>
   <div id="stage">
     <svg id="plot" tabindex="0" role="img"></svg>
+    <div id="bubble" role="group" aria-label="The chosen peak" hidden>
+      <strong id="bubble-x"></strong><span id="bubble-y"></span>
+      <span id="bubble-move">
+        <button id="left" type="button" aria-label="Move the peak left" title="Move left (←, with Shift faster)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6l6 6"/></svg></button>
+        <button id="right" type="button" aria-label="Move the peak right" title="Move right (→, with Shift faster)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6l-6 6"/></svg></button>
+      </span>
+      <button id="remove" type="button" title="Remove this peak (Delete)">Remove</button>
+    </div>
     <p id="message" role="status" hidden></p>
+    <div id="notice" role="alert" hidden><span id="notice-text"></span><button id="notice-close" type="button" aria-label="Close">×</button></div>
   </div>
-  <footer id="command" title="The command that shows the same"></footer>
+  <footer id="command" title="The command that does the same"></footer>
 </main>
 <aside id="panel" aria-label="The spectrum" hidden>
   <section>
-    <h2>Title</h2>
-    <p id="title" class="value"></p>
+    <h2><label for="title">Title</label></h2>
+    <input id="title" type="text" class="value" autocomplete="off">
   </section>
   <section>
-    <h2>Range</h2>
-    <dl class="pair">
-      <div class="value"><dt>x</dt><dd id="range-x"></dd></div>
-      <div class="value"><dt>y</dt><dd id="range-y"></dd></div>
-    </dl>
+    <h2>Range <button id="range-reset" type="button" class="link">Reset</button></h2>
+    <div id="pair" class="pair">
+      <div class="value" role="group" aria-label="x range"><span>x</span><input id="x0" type="text" inputmode="decimal" autocomplete="off" aria-label="x, left end"><span>to</span><input id="x1" type="text" inputmode="decimal" autocomplete="off" aria-label="x, right end"></div>
+      <div class="value" role="group" aria-label="y range"><span>y</span><input id="y0" type="text" inputmode="decimal" autocomplete="off" aria-label="y, bottom"><span>to</span><input id="y1" type="text" inputmode="decimal" autocomplete="off" aria-label="y, top"></div>
+    </div>
   </section>
   <section id="cleanup" hidden>
     <h2>Clean up</h2>
@@ -50,10 +67,34 @@
     <ul id="warnings"></ul>
   </section>
   <section>
-    <h2>Peaks <span id="peak-count"></span></h2>
+    <h2>Peaks <button id="again" type="button" class="link" title="Pick automatically; replaces changes made by hand">Pick again</button><span id="peak-count"></span></h2>
+    <div id="picker">
+      <label class="row" for="many">How many <output id="many-value" for="many"></output></label>
+      <input id="many" type="range" min="1" step="1">
+    </div>
     <p id="peak-source"></p>
     <div id="peaks"></div>
+    <div class="row">
+      <button id="more" type="button" class="link quiet" hidden></button>
+      <button id="settings-toggle" type="button" class="link" aria-expanded="false" aria-controls="settings">Picker settings</button>
+    </div>
+    <div id="settings" hidden>
+      <label class="row" for="threshold"><span>Least depth <small>% of the trace's height</small></span><input id="threshold" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row" for="prominence"><span>Least prominence <small>in %T</small></span><input id="prominence" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row" for="distance"><span>Least distance <small>in cm⁻¹</small></span><input id="distance" type="text" inputmode="decimal" autocomplete="off"></label>
+      <button id="defaults" type="button" class="link">Back to the defaults</button>
+    </div>
   </section>
 </aside>
+<dialog id="ask" aria-labelledby="ask-title">
+  <form method="dialog">
+    <h2 id="ask-title">Sort the files into folders first?</h2>
+    <p>To save a change, irspec keeps each kind of file in its own folder and writes <b>manifest.json</b>. The files are only moved, not changed.</p>
+    <ul id="ask-moves"></ul>
+    <p id="ask-command"></p>
+    <div class="buttons"><button value="no">Not now</button><button value="yes" class="main">Sort and save</button></div>
+  </form>
+</dialog>
+<div id="drop" hidden><p>Drop to add to <b id="drop-folder"></b></p></div>
 </body>
 </html>

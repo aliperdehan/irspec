@@ -1,10 +1,17 @@
 """irspec gui: the spectra of a folder in a window of the browser.
 
-    irspec gui [DIR] [--no-browser] [--check-every SECONDS]
+    irspec gui [DIR] [--no-browser] [--check-every SECONDS] [--max-file-size MB]
 
 Opens a page with the folder's spectra on the left, the chosen one in the middle and its title,
 range and peaks on the right. DIR is any folder `irspec session` takes, with or without a
-manifest.json. This version only shows: nothing in the folder is changed.
+manifest.json.
+
+Every change is one `irspec edit` could make (the page shows the command) and is saved in
+manifest.json at once; undo and redo last until the command ends. The spectra themselves are never
+changed. `irspec edit` needs a manifest.json, so the first change in a new folder does
+`irspec session DIR --setup` before it; when that would sort loose files into SPA/, jdx/ and so on,
+the page asks. A file dropped on the page is copied into the folder, never over another one.
+Figures and CSVs are made by `irspec session`, not by the window.
 
 The page is served by this command on 127.0.0.1, so no other computer can reach it, and the
 address it prints carries a key that is new each time. Close it with Ctrl-C.
@@ -26,6 +33,13 @@ def seconds(text):
     return value
 
 
+def megabytes(text):
+    value = float(text)
+    if not (math.isfinite(value) and value > 0):
+        raise argparse.ArgumentTypeError(f"needs more than 0, got {text}")
+    return value
+
+
 def build_parser():
     p = argparse.ArgumentParser(
         prog="irspec gui", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -35,6 +49,8 @@ def build_parser():
                    help="print the address and open nothing")
     p.add_argument("--check-every", type=seconds, default=1.0, metavar="SECONDS",
                    help="how often the page looks for changes on disk (default 1; 0: never)")
+    p.add_argument("--max-file-size", type=megabytes, default=200, metavar="MB",
+                   help="the largest file that can be dropped on the page (default 200)")
     return p
 
 
@@ -45,7 +61,7 @@ def main(argv=None):
         sys.exit(2)
     from .gui_api import Api
     from .gui_server import Server
-    with Server(Api(args.folder, args.check_every)) as server:
+    with Server(Api(args.folder, args.check_every, args.max_file_size)) as server:
         print(f"irspec gui: {server.url}\nClose it with Ctrl-C.", flush=True)
         if not args.no_browser:
             webbrowser.open(server.url)

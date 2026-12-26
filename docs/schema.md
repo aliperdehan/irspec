@@ -59,6 +59,7 @@ later run keeps it. All keys except `file` are optional.
 | `threshold` | number | peak picking: % of the dynamic range (default 5) |
 | `prominence` | number | peak picking: scipy prominence in y units (default 3) |
 | `distance` | number | peak picking: least gap between peaks in cm⁻¹ (default 8) |
+| `count` | integer | peak picking (IR): keep this many, the most prominent of those the three keys above let through (default: all) |
 | `name` | string | the output name (references and collision-qualified instrument names are written back); a single filename component, with no path separators or drive prefix |
 | `peak_a`, `cl` | number | QUANT-IR files only: the scale (never invented) |
 | `check` | string | pictures only: the printed peak table, `"3490:84,2977:6"` |
@@ -165,6 +166,11 @@ when not made), `pictures` (list of strings, from `--formats`). GC sessions also
 `integrate` (a list of relative table paths, one per GC figure, in figure order). Sessions
 with `.vqud` inputs include `calibrations` (a list of relative TeX snippet paths in manifest
 order). With only calibration inputs, `build.mode` is `"none"`.
+
+## `irspec session DIR --setup --json`
+
+`kind`, `folder` and `moves` as in a `session` object, `manifest` (string, `manifest.json`) and `files` (list of
+strings, the `file` of every entry, in order). With `--dry-run` it is the `--dry-run` object: nothing is moved.
 
 ## `irspec session DIR --preview --json`
 

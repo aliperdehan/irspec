@@ -2,6 +2,32 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.1 — 2026-12-26
+
+Pre-edit state: commit `33ca4320`.
+
+- `irspec gui` can change things. IR peaks: click a band to label it, choose a label to move it
+  with the arrow keys or remove it, keep the N most prominent, pick again, change the picker's
+  settings. Every kind: the title, and the range, typed or with handles on the axes. Undo and
+  redo. Each change is saved in `manifest.json` at once, and the matching `irspec edit` command
+  stands under the plot.
+- A change made by another program is never written over: the page shows it and asks for the
+  edit again. `irspec edit` itself now refuses to write when `manifest.json` changed while it
+  ran.
+- The first change in a folder without `manifest.json` sorts the loose files into `SPA/`, `jdx/`
+  and so on. The page asks first.
+- Files dropped on the page are copied into the folder, never over another file.
+  `--max-file-size MB` limits them (default 200).
+- `irspec edit ... peak move X --to Y` puts an IR peak at Y exactly, without snapping to a band.
+- `irspec edit ... peak auto --count N` keeps the N most prominent peaks. It is stored as
+  `count`, which `irspec session` follows too. `default` instead of a number takes `--count`,
+  `--threshold`, `--prominence` or `--distance` out again.
+- `irspec session DIR --setup` only sorts the files and writes `manifest.json`.
+- `irspec edit` reads a `.jdx` spectrum itself when no session has made its `plain/` CSV yet;
+  that was an error before.
+- In the window a double-click in the plot no longer shows all of it, because a click there now
+  adds a peak. **Show all**, `0` or a double-click beside the axes does.
+
 ## v0.8.0 — 2026-12-26
 
 Pre-edit state: commit `5f3ca0fc`. The 0.8 series is the window.

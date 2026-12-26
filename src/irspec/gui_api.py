@@ -2,23 +2,35 @@
 
 Nothing is worked out here that a command does not work out: the list is session's own plan
 (`session.plan_folder`, what `irspec session --preview` prints), a spectrum is the object of
-`irspec preview --json --points`. Nothing is written.
+`irspec preview --json --points`, and a change is the words of one `irspec edit` command, run by
+edit's own code. The first change in a folder does `irspec session --setup` before it.
 
 The page names a spectrum by the `file` of the list, and only a file of the list is ever opened: a
-path made up by a request finds no entry.
+path made up by a request finds no entry. A change carries the revision the page has seen; when the
+folder has changed since, nothing is written.
 """
+import collections
+import contextlib
 import hashlib
 import os
+import secrets
 import shlex
 import subprocess
 import sys
 import threading
 
-from . import __version__, kinds, layout, preview, processing, session
+from . import __version__, edit, kinds, layout, preview, processing, session, spa_peaks
 from . import ir_organize as _io
 from .figure import FIGURES_NAME
+from .filenames import filename_component
 
 CONFIG = ("manifest.json", "cas_names.json")   # their text is part of the revision
+VERBS = ("set", "unset", "peak")               # what the page may ask of `irspec edit`
+MAX_FILE = 200                                 # MB: --max-file-size
+
+# One change made here: the entry's file, the words after `irspec edit DIR`, and the manifest's text
+# before and after it.
+Step = collections.namedtuple("Step", "file words before after")
 
 
 class ApiError(Exception):
@@ -36,28 +48,41 @@ def command_line(words):
 
 class Api:
     """The calls of one open folder. `check_every`: how often the page asks for the revision, in
-    seconds (0: never). The server answers several requests at once, hence the lock."""
+    seconds (0: never). `max_file`: the largest file the page may send, in MB. The server answers
+    several requests at once, hence the locks: one for the cached plan, one around every change."""
 
-    def __init__(self, folder, check_every=1.0):
+    def __init__(self, folder, check_every=1.0, max_file=MAX_FILE):
         self.given = os.path.normpath(folder)     # as typed, for the command shown under the plot
         self.folder = os.path.abspath(folder)
         self.check_every = check_every
+        self.max_bytes = int(max_file * 1e6)
         self._lock = threading.Lock()
+        self._writing = threading.RLock()
+        self._undo, self._redo = [], []           # Steps, the newest last
         self._cached = None                       # (revision, plan)
         self.calls = {"/api/folder": self.list, "/api/spectrum": self.spectrum,
                       "/api/revision": lambda query: {"revision": self.revision()}}
+        self.changes = {"/api/edit": self.edit, "/api/undo": self.undo, "/api/redo": self.redo}
 
     def handle(self, path, query):
-        """(status, answer) of GET `path`. Every failure is an answer with an `error`, so the page
-        can say it: SystemExit is how the tools complain (session.SessionError is one)."""
-        call = self.calls.get(path)
+        """(status, answer) of GET `path`."""
+        return self._answer(self.calls, path, query)
+
+    def change(self, path, asked):
+        """(status, answer) of POST `path` with the JSON object `asked`."""
+        return self._answer(self.changes, path, asked)
+
+    def _answer(self, calls, path, *given):
+        """Every failure is an answer with an `error`, so the page can say it: SystemExit is how the
+        tools complain (session.SessionError is one)."""
+        call = calls.get(path)
         if call is None:
             return 404, {"error": f"no such call: {path}"}
         try:
-            return 200, call(query)
+            return 200, call(*given)
         except ApiError as err:
             return err.status, {"error": err.message}
-        except (OSError, ValueError, SystemExit) as err:
+        except (OSError, ValueError, SystemExit, edit.EditError) as err:
             return 422, {"error": self._short(err)}
         except Exception as err:   # a fault of irspec's: said on the terminal too, the server stays
             print(f"irspec gui: {path}: {type(err).__name__}: {self._short(err)}", file=sys.stderr)
@@ -105,11 +130,21 @@ class Api:
             return self._cached
 
     def list(self, query):
-        revision, (_, planned, _, entries) = self.plan()
+        revision, (moves, planned, listed, entries) = self.plan()
+        undo, redo = self._history()
         return {"version": __version__, "name": os.path.basename(self.folder) or self.folder,
                 "revision": revision, "check_every": self.check_every, "unfiled": len(planned),
                 "command": command_line(["irspec", "gui", self.given]),
-                "spectra": [self._item(e) for e in entries]}
+                "undo": undo, "redo": redo, "setup": self._setup(moves),
+                "takes": sorted(self._taken()), "max_bytes": self.max_bytes,
+                "spectra": [{**self._item(e), "listed": e["file"] in listed} for e in entries]}
+
+    def _setup(self, moves):
+        """What the first change would do to the loose files: how many go into which folder, and the
+        command that does the same."""
+        into = collections.Counter(os.path.relpath(os.path.dirname(dst), self.folder) for _, dst in moves)
+        return {"moves": sorted(into.items()),
+                "command": command_line(["irspec", "session", self.given, "--setup"])}
 
     def _item(self, entry):
         """One line of the list; `note` when there is nothing to draw, and why."""
@@ -132,6 +167,169 @@ class Api:
     def _digitized(self, entry):
         """Where a session writes the trace it read off a picture."""
         return os.path.join(self.folder, *session.planned_names(self.folder, entry)[2].split("/"))
+
+    # ---- changes ----------------------------------------------------------------------------------
+    def _text(self):
+        """The manifest as it is on disk, or None."""
+        try:
+            with open(edit.manifest_path(self.folder), "rb") as f:
+                return f.read().decode("utf-8")
+        except FileNotFoundError:
+            return None
+
+    def _history(self):
+        """The commands that undo and redo would take back and make again (None: nothing to). A
+        manifest that is not as the last change left it was changed elsewhere: putting an old text
+        back would lose that, so the history ends there."""
+        with self._writing:
+            if self._undo or self._redo:
+                now = self._text()
+                if (self._undo and self._undo[-1].after != now) or (self._redo and self._redo[-1].before != now):
+                    self._undo, self._redo = [], []
+            return tuple(self._command(steps[-1].words) if steps else None for steps in (self._undo, self._redo))
+
+    def _command(self, words):
+        return command_line(["irspec", "edit", self.given, *words])
+
+    def _fresh(self, asked):
+        """The plan, when the page has seen the folder as it is now."""
+        revision, plan = self.plan()
+        if asked.get("revision") != revision:
+            raise ApiError(409, "The folder was changed by another program, so nothing was written. "
+                                "This is how it is now.")
+        return plan
+
+    def edit(self, asked):
+        """Run `irspec edit DIR WORDS...`: `asked` has the `words` (the first is the `file` of the
+        list), the `revision` and, when loose files may be filed for it, `file_first`. A change that
+        leaves the spectrum impossible to draw is taken back."""
+        words = asked.get("words")
+        if not (isinstance(words, list) and len(words) > 1 and all(isinstance(w, str) for w in words)
+                and words[1] in VERBS):
+            raise ApiError(400, f"words must be FILE and one of {', '.join(VERBS)}, as for irspec edit")
+        with self._writing:
+            moves, _, listed, entries = self._fresh(asked)
+            file = words[0]
+            entry = next((e for e in entries if e["file"] == file), None)
+            if entry is None:
+                raise ApiError(404, f"{file or 'no file'}: not in this folder's list")
+            args = self._parse(words)
+            before = self._text()
+            if file not in listed:
+                if moves and asked.get("file_first") is not True:
+                    raise ApiError(409, "The loose files are not sorted into folders yet.")
+                with contextlib.redirect_stdout(sys.stderr):
+                    session.set_up(self.folder)
+                before = before or self._text()
+            changes = edit.run_verb(args, args.rest)[0]["changes"]
+            answer = self._after(file)
+            if "error" in answer:
+                edit.write_atomic(edit.manifest_path(self.folder), before)
+                raise ApiError(422, f"{answer['error']}. Nothing was changed.")
+            if changes:
+                self._undo.append(Step(file, words, before, self._text()))
+                self._redo.clear()
+            return {**answer, "folder": self.list({}), "changes": changes, "command": self._command(words)}
+
+    def _parse(self, words):
+        """The words as `irspec edit` reads them, with only the options that belong to a change."""
+        parser = edit.build_parser()
+
+        def refuse(message):
+            raise ApiError(400, message)
+        parser.error = refuse
+        if any(w in ("-h", "--help") for w in words):
+            refuse("help is on the command line")
+        args = parser.parse_intermixed_args([self.folder, *words])
+        if args.build or args.json:
+            refuse("--build and --json are for the command line")
+        edit.check_options(args, args.rest)
+        return args
+
+    def _after(self, file):
+        try:
+            return {"spectrum": self.spectrum({"file": file})}
+        except ApiError as err:
+            return {"error": err.message.rstrip(".")}
+
+    def undo(self, asked):
+        """Put back the manifest's text from before the newest change."""
+        with self._writing:
+            step = self._newest(asked, "undo")
+            edit.write_atomic(edit.manifest_path(self.folder), step.before)
+            self._redo.append(self._undo.pop())
+            return {**self._after(step.file), "file": step.file, "folder": self.list({}), "command": None}
+
+    def redo(self, asked):
+        """Put back the text from after the change that was undone last."""
+        with self._writing:
+            step = self._newest(asked, "redo")
+            edit.write_atomic(edit.manifest_path(self.folder), step.after)
+            self._undo.append(self._redo.pop())
+            return {**self._after(step.file), "file": step.file, "folder": self.list({}),
+                    "command": self._command(step.words)}
+
+    def _newest(self, asked, what):
+        self._fresh(asked)
+        self._history()                           # forgets the steps that another change has overtaken
+        steps = self._undo if what == "undo" else self._redo
+        if not steps:
+            raise ApiError(409, f"There is nothing to {what}.")
+        return steps[-1]
+
+    # ---- files dropped on the page ------------------------------------------------------------------
+    @staticmethod
+    def _taken():
+        """The endings a session files as spectra by itself; a picture first has to be digitized."""
+        return {ext for _, exts in session.kind_dirs() for ext in exts} - set(session.IMG_EXT)
+
+    def add(self, name, stream, length):
+        """(status, answer): copy a file of `length` bytes from `stream` into the folder. One that is
+        there already is never written over. In a folder with a manifest it goes where a session
+        files it, otherwise it lies loose like the others, until the first change."""
+        return self._answer({"add": self._add}, "add", name, stream, length)
+
+    def _add(self, name, stream, length):
+        filename_component(name)
+        if name.startswith(".") or os.path.splitext(name)[1].lower() not in self._taken():
+            raise ApiError(415, f"{name}: the window takes {', '.join(sorted(self._taken()))} files")
+        with self._writing:
+            if not os.path.isdir(self.folder):
+                raise ApiError(410, "The folder is gone. Was it moved or renamed?")
+            filed = os.path.join(self.folder, session.filing_folder(name), name)
+            loose = os.path.join(self.folder, name)
+            target = filed if self._text() is not None else loose
+            held = os.path.join(self.folder, f".dropped-{secrets.token_hex(8)}.tmp")
+            try:
+                digest = hashlib.sha256()
+                with open(held, "xb") as out:
+                    while length > 0:
+                        part = stream.read(min(length, 1 << 20))
+                        if not part:
+                            raise ApiError(400, f"{name}: it did not arrive whole")
+                        out.write(part)
+                        digest.update(part)
+                        length -= len(part)
+                for there in (filed, loose):
+                    if os.path.lexists(there):
+                        same = os.path.isfile(there) and self._digest(there) == digest.digest()
+                        if not same:
+                            raise ApiError(409, f"{name}: another file with this name is in the folder already")
+                        return {"added": None, "name": name}
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                os.rename(held, target)
+            finally:
+                if os.path.exists(held):
+                    os.unlink(held)
+            return {"added": os.path.relpath(target, self.folder).replace(os.sep, "/"), "name": name}
+
+    @staticmethod
+    def _digest(path):
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for part in iter(lambda: f.read(1 << 20), b""):
+                digest.update(part)
+        return digest.digest()
 
     # ---- one spectrum -----------------------------------------------------------------------------
     def spectrum(self, query):
@@ -158,8 +356,25 @@ class Api:
             "x_label": kind.x_label, "labels": kind.labels,
             "limits": list(layout.unpadded(info["ylim"], kind)),
             "correction": processing.caption_note(record["operations"]) if record else None,
+            "own_range": {k: entry[k] for k in ("xmin", "xmax", "ymin", "ymax") if entry.get(k) is not None},
+            "picker": self._picker(info, entry) if kind is kinds.IR else None,
             # a picture has no preview of its own, so no command shows the same
             "command": None if self._picture(entry) else command_line(
                 ["irspec", "preview", os.path.normpath(os.path.join(self.given, now))]),
             "trace": preview.trace(info),
         }
+
+    @staticmethod
+    def _picker(info, entry):
+        """How automatic picking stands to the peaks that are shown: its settings, which of them the
+        entry has itself, every wavenumber it finds, the most prominent first, and whether the
+        shown peaks are what it would pick."""
+        (x, y), absorbance = info["_picked"], info["_absorbance"]
+        settings = _io.picker_settings(entry, _io.trace_height(x, y), absorbance)
+        count = settings.pop("count")
+        found = [round(px, 1) for px, _ in spa_peaks.rank_peaks(x, y, absorbance=absorbance, **settings)]
+        shown = [px for px, _ in info["peaks"]]
+        return {"threshold": settings["threshold_pct"], "prominence": settings["prominence"],
+                "distance": settings["distance_cm"], "count": count,
+                "own": [k for k in edit.PICKER_KEYS if k in entry], "found": found,
+                "automatic": sorted(found[:count]) == sorted(shown)}

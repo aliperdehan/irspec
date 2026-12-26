@@ -259,7 +259,7 @@ def load_spectrum(path, axis_override=None):
 
 
 def find_peaks_auto(x, y, threshold_pct=5.0, prominence=3.0, distance_cm=8.0,
-                     window=650, absorbance=False):
+                     window=650, absorbance=False, count=None):
     """Local-extremum search over the plotted window (x >= window). For
     Transmittance data (absorbance=False, the default -- every OMNIC file
     and most WebBook .jdx files), bands are TROUGHS: inverts y and searches
@@ -280,7 +280,14 @@ def find_peaks_auto(x, y, threshold_pct=5.0, prominence=3.0, distance_cm=8.0,
       - threshold_pct: the band's OWN depth/height (distance from a full,
         unabsorbed baseline) must be at least this fraction of the
         spectrum's dynamic range over the plotted window.
+    `count` keeps the most prominent ones of those that pass, this many at most.
     """
+    ranked = rank_peaks(x, y, threshold_pct, prominence, distance_cm, window, absorbance)
+    return sorted(ranked if count is None else ranked[:count])
+
+
+def rank_peaks(x, y, threshold_pct=5.0, prominence=3.0, distance_cm=8.0, window=650, absorbance=False):
+    """What find_peaks_auto finds, the most prominent first."""
     from scipy.signal import find_peaks
 
     mask = x >= window
@@ -300,13 +307,12 @@ def find_peaks_auto(x, y, threshold_pct=5.0, prominence=3.0, distance_cm=8.0,
 
     idx, props = find_peaks(sig, prominence=prominence, distance=distance_idx)
     peaks = []
-    for i in idx:
+    for i, height in zip(idx, props["prominences"]):
         depth = (yw[i] - yw.min()) if absorbance else (yw.max() - yw[i])
         if depth < min_depth:
             continue
-        peaks.append((float(xw[i]), float(yw[i])))
-    peaks.sort(key=lambda p: p[0])
-    return peaks
+        peaks.append((-float(height), float(xw[i]), float(yw[i])))
+    return [(px, py) for _, px, py in sorted(peaks)]
 
 
 def assign_label_y(peaks, gap=5.0, collision_cm=45.0, step=5.0, absorbance=False):

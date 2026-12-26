@@ -3,6 +3,7 @@
     irspec session DIR [--build auto|pdfmd|latex|none] [--sort time|name]
                        [--title STEM=TITLE ...] [--md-name NAME] [--dry-run]
                        [--preview [--width N] [--height N] [--ascii]] [--json]
+                       [--setup]
                        [--formats png,tiff,svg,svg-text] [--dpi 300]
 
 It does for NIST WebBook files and SDBS pictures what ir_organize.py already
@@ -19,6 +20,8 @@ did for the instrument's own .SPA files, in the same folder layout:
 
 Loose .SPA/.jdx/other files in DIR are filed first (images are NOT: put them in
 img/ yourself, an OMNIC screenshot and an SDBS plot are both "an image").
+--setup stops after that and writes manifest.json, which `irspec edit` needs: no CSV, no peak
+list, no figure. A later run goes on from there and makes the same as if it had been the first.
 
 Naming. An own .SPA spectrum keeps its file's stem: csv/STEM.csv and
 plain/STEM_plain.csv. A reference spectrum (jdx/ or img/) gets a name,
@@ -563,6 +566,19 @@ def plan_folder(folder, titles=None, sort="time"):
     return moves, planned, listed, entries
 
 
+def set_up(folder, titles=None, sort="time"):
+    """The first step of a run on its own (--setup): file the loose inputs and write manifest.json,
+    process nothing. Returns (moves, entries). A manifest that cannot be used is found before any
+    file is moved; one that already says the same is left alone."""
+    entries = plan_folder(folder, titles, sort)[3]
+    if not entries:
+        raise SessionError("no spectra found (SPA/, jdx/ or img/)")
+    moves = organize(folder)
+    if _io.load_manifest(folder) != entries:
+        _io.save_manifest(folder, entries)
+    return moves, entries
+
+
 def preview_folder(folder, titles, sort, width, height, braille, as_json):
     """The planned moves (as --dry-run prints them), then for every spectrum the preview of
     `irspec preview`, headed by where it will be filed. Writes nothing. Returns the exit status:
@@ -752,6 +768,26 @@ def run(folder, build="auto", sort="time", titles=None, md_name=None, dry_run=Fa
     return figures
 
 
+def setup_command(folder, titles, sort, as_json):
+    folder = os.path.abspath(folder)
+    if not os.path.isdir(folder):
+        raise SessionError(f"not a directory: {folder}")
+    try:
+        moves, entries = set_up(folder, titles, sort)
+    except ValueError as err:
+        raise SessionError(str(err))
+    if as_json:
+        print(json.dumps({"kind": folder_kind(e["file"] for e in entries), "folder": folder,
+                          "moves": [{"from": _rel(folder, a), "to": _rel(folder, b)} for a, b in moves],
+                          "manifest": "manifest.json", "files": [e["file"] for e in entries]},
+                         ensure_ascii=False))
+        return 0
+    for src, dst in moves:
+        print(move_line(folder, src, dst, False))
+    print(f"wrote {os.path.join(folder, 'manifest.json')} ({len(entries)} entries)")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="irspec session", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -765,6 +801,9 @@ def main(argv=None):
     ap.add_argument("--title", action="append", default=[], metavar="STEM=TITLE")
     ap.add_argument("--md-name", default=None, help="output basename (default KIND_<dd-mm>: ir_, uvvis_, gc_, figures_ for several kinds)")
     ap.add_argument("--dry-run", action="store_true", help="print the planned file moves, stop")
+    ap.add_argument("--setup", action="store_true",
+                    help="only file the loose spectra and write manifest.json, ready for "
+                         "`irspec edit`; make nothing else")
     ap.add_argument("--preview", action="store_true",
                     help="--dry-run, and then each spectrum drawn as text as `irspec preview` "
                          "does, headed by the name and folder it will get; writes nothing "
@@ -777,7 +816,8 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true",
                     help="one JSON object on stdout (docs/schema.md) and the usual progress "
                          "lines on stderr. With --preview: {moves, spectra, images} and no plot; "
-                         "with --dry-run: the moves only; otherwise what the run made")
+                         "with --dry-run: the moves only; with --setup: the moves and the "
+                         "entries; otherwise what the run made")
     ap.add_argument("--pdfmd", default=None)
     ap.add_argument("--formats", default="", metavar="LIST",
                     help="also write one picture per spectrum into DIR/figures/, from the PDF: "
@@ -800,6 +840,8 @@ def main(argv=None):
     for flag in ("width", "height", "ascii"):
         if getattr(a, flag) not in (None, False):
             ap.error(f"--{flag} goes with --preview")
+    if a.setup and not a.dry_run:
+        sys.exit(setup_command(a.folder, titles, a.sort, a.json))
     report = {} if a.json else None
     progress = contextlib.redirect_stdout(sys.stderr) if a.json else contextlib.nullcontext()
     try:

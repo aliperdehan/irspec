@@ -179,6 +179,7 @@ folder that holds several kinds.
 | Option | Meaning |
 |---|---|
 | `--dry-run` | print the file moves and stop |
+| `--setup` | only sort the loose files into their folders and write `manifest.json`, ready for `irspec edit`; no CSVs, no figures. A later run goes on from there |
 | `--preview` | `--dry-run`, and then every spectrum drawn as text with its peaks and the names it will get; writes nothing, see [Preview a whole folder](#preview-a-whole-folder-before-filing) (takes `--width`, `--height`, `--ascii`, `--json` as `irspec preview` does) |
 | `--json` | one JSON object on stdout instead of the report (the moves, every spectrum with its peaks and ymin, the files written, how the build went); the usual progress lines go to stderr. Keys: [`docs/schema.md`](docs/schema.md) |
 | `--build auto\|pdfmd\|latex\|none` | how the PDF is made (`--no-pdf` is `none`); the run says which build it used, see [How the PDF is made](#how-the-pdf-is-made) |
@@ -383,6 +384,7 @@ re-run: your edits stay, new files are appended, vanished files are dropped.
 | `ymin` | bottom of the y axis; the tool's suggestion is kept as it is, and may be negative for a strong band |
 | `ymax` | top of the y axis, default the data's own maximum |
 | `xmin`, `xmax` | crop the x axis (cm⁻¹; `xmax` is the left edge), default 650 and 4000; the y axis still scales to all the data unless `ymin`/`ymax` are set |
+| `count` | automatic picking keeps this many peaks, the most prominent ones |
 | `threshold`, `prominence`, `distance` | peak-picking sensitivity overrides, for a band at the plot edge or noise taken for bands |
 | `name` | the reference name above (written back by the first run); one filename component, with no path separators or drive prefix, including names in `cas_names.json` |
 | `peak_a`, `cl` | QUANT-IR files only, see above |
@@ -404,9 +406,11 @@ irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 set title="Phenacetin (crude)"
 irspec edit my_lab_folder/ SPA/PHENACETIN_CRUDE_LR1-2.SPA unset ymin
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak add 1720 3000    # snapped to the nearest band
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak remove 3253
+irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak move 1656.6 --to 1655   # exactly there, not snapped
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak clear            # no peaks at all
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak auto             # pick again, drop hand edits
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak auto --threshold 8   # ...with this setting, which is stored
+irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 peak auto --count 18  # ...the 18 most prominent ones
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 set process.baseline=asls # correct the trace in the figure
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 move --to 1           # first figure in the report
 irspec edit my_lab_folder/ PHENACETIN_CRUDE_LR1-2 move --to last
@@ -427,7 +431,7 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
   gets a `"build"` key: `{"mode": ..., "ok": true}`, or `"ok": false` with an `"error"`; the
   session's progress lines go to stderr. `show` takes no `--build`.
 - **Which keys.** `set` and `unset` take `title`, `axis`, `name` (text) and `ymin`, `ymax`,
-  `xmin`, `xmax`, `threshold`, `prominence`, `distance` (numbers, stored as JSON numbers; a
+  `xmin`, `xmax`, `threshold`, `prominence`, `distance`, `count` (numbers, stored as JSON numbers; a
   value that is not a number is refused). For IR they also take the parts of `process`, the
   corrections made before the peaks are picked and the figure is drawn (`process.baseline=asls`,
   `process.smooth=9`; [all of them](docs/process.md#put-the-correction-in-the-figure)). Any other
@@ -438,9 +442,12 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
 - **Peaks.** `peak add X ...` snaps each wavenumber to the nearest local band of that
   spectrum (within 15 cm⁻¹) and adds it with the label height `session` gives a band named by
   its wavenumber alone. `peak remove X ...` takes out the stored peak nearest X, if one is
-  within 15 cm⁻¹. `peak clear` leaves the figure with no peaks (`"peaks": []`). `peak auto`
-  picks again with the entry's `threshold`, `prominence` and `distance` (`--threshold N`,
-  `--prominence N` and `--distance N` store them first), **replaces everything
+  within 15 cm⁻¹. `peak move X --to Y` puts that same peak at Y exactly, without looking for a band
+  there; its label keeps its distance from the trace. `peak clear` leaves the figure with no peaks
+  (`"peaks": []`). `peak auto` picks again with the entry's `threshold`, `prominence`, `distance` and
+  `count` (`--threshold N`, `--prominence N`, `--distance N` and `--count N` store them first, and
+  `default` instead of a number takes one out). `count` keeps the N most prominent of the bands the
+  other three let through. It **replaces everything
   stored, hand edits included**, and lists what it dropped. Each writes an explicit `peaks`
   list, which `irspec session` keeps, so the redraw shows exactly these peaks. They start from
   what the figure shows now (an entry with no `peaks` yet starts from the automatic list), a
@@ -448,7 +455,7 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
   0), and the changes print as `peak: old -> new` (`--json`: `{"key": "peak", "old": null,
   "new": [1732.7, 93.6]}` for an added peak, the other way round for a removed one). The
   spectrum is read as `session` reads it (an own `.SPA` from the file, a reference spectrum
-  from `plain/NAME.csv`); with no spectrum to read, exit 2.
+  from `plain/NAME.csv`, or from the `.jdx` before the first session); with no spectrum to read, exit 2.
 - **UV-Vis peaks.** `peak add 275.5` adds that exact wavelength in nm, without snapping.
   The label is the interpolated trace height plus 6% of the visible data's y span, rounded to
   four decimals. `remove X` removes the nearest pick within 5 nm; `clear` stores `peaks: []`;
@@ -586,11 +593,21 @@ is in the middle, and its title, range, corrections and peaks are on the right. 
 and GC. A picture shows once `irspec session` has read it, and a calibration is listed without a plot.
 
 - **Zoom and move.** Scroll over the plot to zoom, or over the y numbers to zoom in height. Drag to
-  move. Double-click, or press `0`, to see all of it again. `+`, `−` and the arrow keys work too.
-- **Find a peak.** Click its number on the right to mark it in the plot.
-- **It only shows, for now.** Nothing in the folder is changed, and it needs no `manifest.json`. Change
-  a title or a peak with [`irspec edit`](#editing-the-manifest-irspec-edit) and the page follows. Editing
-  in the window comes next ([plan](docs/design/gui.md)).
+  move. **Show all**, or `0`, goes back. `+`, `−` and the arrow keys work too.
+- **Peaks (IR).** Click a band to label it. Click a label to choose it: the arrow keys then move it
+  (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, **Pick
+  again** starts over, and **Picker settings** has the limits for what counts as a peak.
+- **Title and range.** Type them on the right, or drag the red handles on the axes. **Reset** goes back
+  to the automatic range.
+- **Undo and redo.** With the arrows at the top or Ctrl/Cmd+Z, for as long as `irspec gui` runs. They end
+  when another program changes `manifest.json`, so that its change is not lost.
+- **Add files.** Drop them anywhere on the page. They are copied into the folder, never over another file.
+- **Every change is saved at once** in `manifest.json`, and the line under the plot shows the
+  [`irspec edit`](#editing-the-manifest-irspec-edit) command that does the same. In a folder that has no
+  `manifest.json` yet, the first change sorts the loose files into `SPA/`, `jdx/` and so on. The page
+  asks before it does. The spectra themselves are never changed.
+- **The figures come from `irspec session`.** Run it after editing to make the CSVs and the PDF.
+  Corrections, export and peaks of UV-Vis and GC come later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that
   is new each time. Close it with Ctrl-C in the terminal.
 
@@ -598,6 +615,7 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
 |---|---|
 | `--no-browser` | print the address and open nothing |
 | `--check-every SECONDS` | how often the page looks for changes on disk (default 1; 0 for never) |
+| `--max-file-size MB` | the largest file that can be dropped on the page (default 200) |
 
 The labels are placed for the screen, so they can stand elsewhere than in the figure.
 

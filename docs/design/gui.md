@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.0 (2026-12-26). How to use it: README.md, "In a window".
+True as of irspec 0.8.1 (2026-12-26). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -12,7 +12,15 @@ True as of irspec 0.8.0 (2026-12-26). How to use it: README.md, "In a window".
   the tabs Edit, Compare and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
   not work yet is left out, not greyed.
 - No new dependencies, plain JavaScript, no build step.
-- Zooming moves the view only. The figure's range is a setting of its own (step 2: the handles on the axes).
+- Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or typed.
+- The arrow keys move a peak freely: `peak move` does not snap, `peak add` does. "How many" keeps the N most prominent peaks
+  (`peak auto --count N`). The window asks before it sorts loose files into folders. Files can be dropped on it. (The author
+  said yes to these four on 2026-12-26.)
+- The first change in a folder does `irspec session DIR --setup`, not a whole session: one spectrum that cannot be drawn, such
+  as a QUANT-IR file without `peak_a`, stops a session after the files have moved.
+- No change is lost. The page sends the revision it has seen, and when the folder has changed since, nothing is written. `edit`
+  itself compares the manifest once more just before it writes. Undo ends where another program changed the manifest.
+- A change that leaves a spectrum impossible to draw is taken back at once and the reason shown.
 - The page chooses its own ticks and label places, because they change with the zoom; the label heights in the manifest are
   made for the printed page. Everything else that is drawn comes from irspec.
 
@@ -29,11 +37,19 @@ True as of irspec 0.8.0 (2026-12-26). How to use it: README.md, "In a window".
 |---|---|
 | `GET /api/folder` | the list, from `session.plan_folder`, which `session --preview` uses too |
 | `GET /api/spectrum?file=` | the object of `irspec preview --json --points`, with title, axis names, limits and the command |
+| `POST /api/edit` | the `words` after `irspec edit DIR` (only `set`, `unset` and `peak`), the `revision`, and `file_first` when sorting the loose files was agreed; answers with the changes, the command, the list and the spectrum |
+| `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change; kept in memory while the command runs |
+| `POST /api/add?name=` | the body is a dropped file. It goes into its kind's folder when there is a manifest, else it lies loose like the others |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |
 
 - The checks, in this order: the Host is this server, the Origin too when there is one, then the key. The key is new each
-  time, travels once in the address and becomes a cookie that scripts cannot read. A request with a body is not read. The
-  page may load nothing but its own files, and text from a file is only ever set as text.
+  time, travels once in the address and becomes a cookie that scripts cannot read. A change is a POST that must name this page as
+  its origin and carry a content type that no form can send; its length is limited by `--max-file-size`. The page may load
+  nothing but its own files, and text from a file is only ever set as text.
+- The page asks one thing at a time, so an answer from before a change cannot land after it. A peak moved with the arrows is
+  saved as one change, 0.7 s after the last key or as soon as something else is done.
+- Constants of the page, not settings: the zoom speed, the closest zoom, the label spacing, 4 pixels between a click and a
+  drag, ten steps for Shift with an arrow (`plot.js`); that 0.7 s and the 15 peaks listed before "more" (`app.js`).
 - `file` is looked up in the list and never used as a path, so only listed files are opened.
 - `tests/test_gui.py` compares the answers with what the commands print. The page itself is looked at in a real browser.
 
@@ -41,28 +57,18 @@ True as of irspec 0.8.0 (2026-12-26). How to use it: README.md, "In a window".
 
 One version for each, and the author tries it before the next.
 
-### Step 2: peaks, title, range, undo and redo
-Not built. `POST /api/edit` takes the words that follow `irspec edit DIR`, and the revision the page last saw: when the
-manifest has changed since, nothing is written and the page reloads. Undo and redo put the manifest's text back.
-Proposed, and still the author's to decide:
-- The arrows on a peak need `peak move X --to Y` without snapping: `peak add` jumps back to the band.
-- "How many" needs `peak auto --count N`, the N most prominent peaks.
-- The first change in a folder without a manifest files the loose spectra into `SPA/`, `jdx/` and so on, as a session does.
-  The window asks before it does.
-- Files dropped on the window are copied into the folder.
-
 ### Step 3: clean up with a live preview
 Not built. A slider asks for the corrected trace without saving; letting go saves it with `edit ... set process.…`. An AsLS
-baseline with smoothing takes about 30 ms on the author's phenacetin (2026-12-26). The warnings get plain words; step 1
-shows the command's own text.
+baseline with smoothing takes about 30 ms on the author's phenacetin (2026-12-26). The warnings get plain words; until
+then the page shows the command's own text.
 
 ### Step 4: the Figure tab and Export
 Not built. The real figure, and every export irspec has: the TeX call, a standalone page, Markdown or TeX source, and the
 pictures made without TeX. TeX is one way out, used when it is installed.
 
 ### Later
-Not built. The Compare tab, controls for UV-Vis and GC, calibrations in the plot, and the Mac and Windows shells. Not planned:
-library search, arithmetic between spectra, fitting of overlapping bands.
+Not built. The Compare tab, controls for the peaks of UV-Vis and GC, `peak_a` for a QUANT-IR file, dropped pictures,
+calibrations in the plot, and the Mac and Windows shells. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
 
 ## Known limits of handing it out
 

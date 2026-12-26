@@ -232,7 +232,7 @@ def work_out_entry(path, entry, mpath):
         "peaks_from": "manifest.json" if from_manifest else "automatic",
         "_xw": xw, "_yw": yw, "_absorbance": absorbance, "_manifest": mpath,
         "_window_points": int(xw.size), "_entry": entry, "_kind": kind,
-        "_raw": raw, "_corrected": corrected,
+        "_raw": raw, "_corrected": corrected, "_picked": (x, y),   # what the peaks were picked on
     }
 
 
