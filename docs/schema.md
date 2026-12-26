@@ -172,6 +172,14 @@ order). With only calibration inputs, `build.mode` is `"none"`.
 `kind`, `folder` and `moves` as in a `session` object, `manifest` (string, `manifest.json`) and `files` (list of
 strings, the `file` of every entry, in order). With `--dry-run` it is the `--dry-run` object: nothing is moved.
 
+## `irspec session DIR --unsort --json`
+
+`folder` and `moves` as in a `session` object, the other way round (`from` is in the subfolder), and `kept`: a list of
+objects with `file` and `reason`, the files that stay where they are. With `--dry-run` nothing is moved.
+
+`.irspec-sorted.json` in the folder is what it goes by: `moves`, a list of `{from, to}` relative to the folder, and
+`folders`, the subfolders that the sorting made. Every run that sorts files writes it before the first one moves.
+
 ## `irspec session DIR --preview --json`
 
 Writes nothing. `{kind, moves, spectra, images}`: `kind` as in a real run; `moves` as above; `spectra` one object per `.SPA` or

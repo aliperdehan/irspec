@@ -3,7 +3,7 @@
     irspec session DIR [--build auto|pdfmd|latex|none] [--sort time|name]
                        [--title STEM=TITLE ...] [--md-name NAME] [--dry-run]
                        [--preview [--width N] [--height N] [--ascii]] [--json]
-                       [--setup]
+                       [--setup | --unsort]
                        [--formats png,tiff,svg,svg-text] [--dpi 300]
 
 It does for NIST WebBook files and SDBS pictures what ir_organize.py already
@@ -22,6 +22,8 @@ Loose .SPA/.jdx/other files in DIR are filed first (images are NOT: put them in
 img/ yourself, an OMNIC screenshot and an SDBS plot are both "an image").
 --setup stops after that and writes manifest.json, which `irspec edit` needs: no CSV, no peak
 list, no figure. A later run goes on from there and makes the same as if it had been the first.
+--unsort moves the files that were sorted back to where they lay. Every run that sorts writes what it
+moves into DIR/.irspec-sorted.json first, so this works later too. manifest.json and what was made stay.
 
 Naming. An own .SPA spectrum keeps its file's stem: csv/STEM.csv and
 plain/STEM_plain.csv. A reference spectrum (jdx/ or img/) gets a name,
@@ -132,6 +134,7 @@ def must(module, argv, what):
 # Filing: ir_organize's, minus the files that configure the session
 # -----------------------------------------------------------------------------
 KEEP_IN_PLACE = {"manifest.json", "cas_names.json", FIGURES_NAME}
+SORTED = ".irspec-sorted.json"     # what organize() moved, for unsort()
 # What a build leaves in the folder: the report (.md, .pdf), the style and
 # --build latex's .tex, plus its .aux and .log after a failed build.
 GENERATED_EXT = _io.GENERATED_EXT + (".tex", ".sty", ".aux", ".log")
@@ -189,10 +192,92 @@ def organize(folder, dry_run=False):
             print(f"warning: {dst} already exists; leaving {name} in place", file=sys.stderr)
             continue
         moves.append((src, dst))
-        if not dry_run:
+    if moves and not dry_run:
+        _remember(folder, moves)
+        for src, dst in moves:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.move(src, dst)
     return moves
+
+
+def read_sorted(folder):
+    """{"moves": [{"from", "to"}], "folders": [...]} of what was sorted in `folder` and not put back,
+    empty when nothing was. A file that says anything but NAME -> SUBFOLDER/NAME is refused: it may
+    have come with a folder from someone else."""
+    path = os.path.join(folder, SORTED)
+    try:
+        with open(path, encoding="utf-8") as f:
+            record = json.load(f)
+    except FileNotFoundError:
+        return {"moves": [], "folders": []}
+    except ValueError as err:
+        raise ValueError(f"{path} cannot be read ({err})")
+    try:
+        moves = [{"from": filename_component(m["from"]), "to": m["to"]} for m in record["moves"]]
+        for m in moves:
+            sub, name = m["to"].split("/")
+            filename_component(sub)
+            if name != m["from"]:
+                raise ValueError(f"{m['from']!r} and {m['to']!r} are not the same file")
+        return {"moves": moves, "folders": [filename_component(d) for d in record["folders"]]}
+    except (AttributeError, KeyError, TypeError, ValueError) as err:
+        raise ValueError(f"{path} is not what irspec writes ({err})")
+
+
+def _write_sorted(folder, record):
+    path = os.path.join(folder, SORTED)
+    if not record["moves"]:
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(record, f, ensure_ascii=False, indent=1)
+    os.replace(path + ".tmp", path)
+
+
+def _remember(folder, moves):
+    """Add `moves` to the record, before the first file moves: a run that is cut off can be put back too."""
+    try:
+        record = read_sorted(folder)
+    except ValueError as err:
+        print(f"warning: {err}; starting it again", file=sys.stderr)
+        record = {"moves": [], "folders": []}
+    new = [{"from": os.path.basename(a), "to": _rel(folder, b)} for a, b in moves]
+    names = {m["from"] for m in new}
+    folders = {m["to"].split("/")[0] for m in new}
+    record["moves"] = [m for m in record["moves"] if m["from"] not in names] + new
+    record["folders"] = sorted({*record["folders"], *(d for d in folders if not os.path.exists(os.path.join(folder, d)))})
+    _write_sorted(folder, record)
+
+
+def unsort(folder, only=None, dry_run=False):
+    """Move the files that organize() sorted back to where they lay. Returns (moves, kept): the
+    moves as organize() gives them, and [(name in its folder, why)] of those that stay. Nothing is
+    written over. A folder that the sorting made goes when it is empty. `only`: just these names."""
+    record = read_sorted(folder)
+    moves, kept, left = [], [], []
+    for m in record["moves"]:
+        src, dst = os.path.join(folder, *m["to"].split("/")), os.path.join(folder, m["from"])
+        if only is not None and m["from"] not in only:
+            left.append(m)
+        elif not os.path.isfile(src):
+            if not os.path.isfile(dst):              # else it lies there already
+                kept.append((m["to"], "it is not there any more"))
+        elif os.path.lexists(dst):
+            kept.append((m["to"], f"another {m['from']} lies in the folder now"))
+            left.append(m)
+        else:
+            moves.append((src, dst))
+            if not dry_run:
+                shutil.move(src, dst)
+    if not dry_run:
+        still = {m["to"].split("/")[0] for m in left}
+        for sub in record["folders"]:
+            path = os.path.join(folder, sub)
+            if sub not in still and os.path.isdir(path) and not os.listdir(path):
+                os.rmdir(path)
+        _write_sorted(folder, {"moves": left, "folders": [d for d in record["folders"] if d in still]})
+    return moves, kept
 
 
 # -----------------------------------------------------------------------------
@@ -788,6 +873,28 @@ def setup_command(folder, titles, sort, as_json):
     return 0
 
 
+def unsort_command(folder, dry_run, as_json):
+    folder = os.path.abspath(folder)
+    if not os.path.isdir(folder):
+        raise SessionError(f"not a directory: {folder}")
+    try:
+        moves, kept = unsort(folder, dry_run=dry_run)
+    except ValueError as err:
+        raise SessionError(str(err))
+    if as_json:
+        print(json.dumps({"folder": folder, "kept": [{"file": name, "reason": why} for name, why in kept],
+                          "moves": [{"from": _rel(folder, a), "to": _rel(folder, b)} for a, b in moves]},
+                         ensure_ascii=False))
+        return 0
+    for src, dst in moves:
+        print(move_line(folder, src, dst, dry_run))
+    for name, why in kept:
+        print(f"stays: {name} ({why})")
+    if not moves and not kept:
+        print("nothing to put back: no record of sorted files in this folder")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="irspec session", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -804,6 +911,9 @@ def main(argv=None):
     ap.add_argument("--setup", action="store_true",
                     help="only file the loose spectra and write manifest.json, ready for "
                          "`irspec edit`; make nothing else")
+    ap.add_argument("--unsort", action="store_true",
+                    help="move the files that were sorted into folders back to where they lay; "
+                         "manifest.json and everything irspec made stay (with --dry-run: only say so)")
     ap.add_argument("--preview", action="store_true",
                     help="--dry-run, and then each spectrum drawn as text as `irspec preview` "
                          "does, headed by the name and folder it will get; writes nothing "
@@ -817,7 +927,8 @@ def main(argv=None):
                     help="one JSON object on stdout (docs/schema.md) and the usual progress "
                          "lines on stderr. With --preview: {moves, spectra, images} and no plot; "
                          "with --dry-run: the moves only; with --setup: the moves and the "
-                         "entries; otherwise what the run made")
+                         "entries; with --unsort: the moves and what stays; otherwise what the "
+                         "run made")
     ap.add_argument("--pdfmd", default=None)
     ap.add_argument("--formats", default="", metavar="LIST",
                     help="also write one picture per spectrum into DIR/figures/, from the PDF: "
@@ -830,6 +941,10 @@ def main(argv=None):
             raise SessionError(f"--title needs STEM=TITLE, got {t!r}")
         k, v = t.split("=", 1)
         titles[k] = v
+    if a.unsort:
+        if a.setup or a.preview:
+            ap.error("--unsort goes without --setup and --preview")
+        sys.exit(unsort_command(a.folder, a.dry_run, a.json))
     if a.preview:
         from . import preview as pv
         sys.exit(preview_folder(

@@ -29,8 +29,9 @@ VERBS = ("set", "unset", "peak")               # what the page may ask of `irspe
 MAX_FILE = 200                                 # MB: --max-file-size
 
 # One change made here: the entry's file, the words after `irspec edit DIR`, and the manifest's text
-# before and after it.
-Step = collections.namedtuple("Step", "file words before after")
+# before and after it (None: there was none). Sorting the loose files is a change of its own: `words` is
+# None and `names` are the files that moved.
+Step = collections.namedtuple("Step", "file words before after names", defaults=(None,))
 
 
 class ApiError(Exception):
@@ -140,11 +141,13 @@ class Api:
                 "spectra": [{**self._item(e), "listed": e["file"] in listed} for e in entries]}
 
     def _setup(self, moves):
-        """What the first change would do to the loose files: how many go into which folder, and the
+        """What the first change would do to the loose files: which go into which folder, and the
         command that does the same."""
-        into = collections.Counter(os.path.relpath(os.path.dirname(dst), self.folder) for _, dst in moves)
-        return {"moves": sorted(into.items()),
-                "command": command_line(["irspec", "session", self.given, "--setup"])}
+        into = collections.defaultdict(list)
+        for _, dst in moves:
+            into[os.path.relpath(os.path.dirname(dst), self.folder)].append(os.path.basename(dst))
+        return {"moves": sorted(into.items()), "command": self._command(None),
+                "back": command_line(["irspec", "session", self.given, "--unsort"])}
 
     def _item(self, entry):
         """One line of the list; `note` when there is nothing to draw, and why."""
@@ -189,7 +192,16 @@ class Api:
             return tuple(self._command(steps[-1].words) if steps else None for steps in (self._undo, self._redo))
 
     def _command(self, words):
-        return command_line(["irspec", "edit", self.given, *words])
+        return command_line(["irspec", "session", self.given, "--setup"] if words is None
+                            else ["irspec", "edit", self.given, *words])
+
+    def _put(self, text):
+        """The manifest's text as it was; None is no manifest."""
+        path = edit.manifest_path(self.folder)
+        if text is None:
+            os.unlink(path)
+        else:
+            edit.write_atomic(path, text)
 
     def _fresh(self, asked):
         """The plan, when the page has seen the folder as it is now."""
@@ -219,8 +231,12 @@ class Api:
                 if moves and asked.get("file_first") is not True:
                     raise ApiError(409, "The loose files are not sorted into folders yet.")
                 with contextlib.redirect_stdout(sys.stderr):
-                    session.set_up(self.folder)
-                before = before or self._text()
+                    moved = session.set_up(self.folder)[0]
+                now = self._text()
+                if moved:
+                    self._undo.append(Step(file, None, before, now, [os.path.basename(p) for _, p in moved]))
+                    self._redo.clear()
+                before = now if moved else before or now
             changes = edit.run_verb(args, args.rest)[0]["changes"]
             answer = self._after(file)
             if "error" in answer:
@@ -253,19 +269,30 @@ class Api:
             return {"error": err.message.rstrip(".")}
 
     def undo(self, asked):
-        """Put back the manifest's text from before the newest change."""
+        """Put back the manifest's text from before the newest change, and the files when that change
+        was sorting them."""
         with self._writing:
-            step = self._newest(asked, "undo")
-            edit.write_atomic(edit.manifest_path(self.folder), step.before)
+            step, notice = self._newest(asked, "undo"), None
+            if step.names:
+                kept = session.unsort(self.folder, step.names)[1]
+                notice = "Not everything could be put back. " + " ".join(
+                    f"{name} stays: {why}." for name, why in kept) if kept else None
+            self._put(step.before)
             self._redo.append(self._undo.pop())
-            return {**self._after(step.file), "file": step.file, "folder": self.list({}), "command": None}
+            return {**self._after(step.file), "file": step.file, "folder": self.list({}), "command": None,
+                    "notice": notice}
 
     def redo(self, asked):
         """Put back the text from after the change that was undone last."""
         with self._writing:
             step = self._newest(asked, "redo")
-            edit.write_atomic(edit.manifest_path(self.folder), step.after)
-            self._undo.append(self._redo.pop())
+            self._redo.pop()
+            if step.names:                        # a file dropped since then is sorted with the others
+                with contextlib.redirect_stdout(sys.stderr):
+                    moved = session.organize(self.folder)
+                step = step._replace(names=[os.path.basename(p) for _, p in moved])
+            self._put(step.after)
+            self._undo.append(step)
             return {**self._after(step.file), "file": step.file, "folder": self.list({}),
                     "command": self._command(step.words)}
 

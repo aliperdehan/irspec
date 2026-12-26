@@ -393,8 +393,10 @@ class Changing(Folder):
         (loose / "notes.txt").write_text("mine", encoding="utf-8")
         api, before = gui_api.Api(loose), tree(loose)
         told = self.ask(api, "/api/folder")
-        self.assertEqual(told["setup"]["moves"], [("SPA", 1), ("gc", 1), ("jdx", 1), ("other", 1)])
+        self.assertEqual(told["setup"]["moves"], [("SPA", [SPA]), ("gc", ["gc_lab4.RAW"]),
+                                                  ("jdx", ["phenacetin_quantir.jdx"]), ("other", ["notes.txt"])])
         self.assertTrue(told["setup"]["command"].endswith("--setup"))
+        self.assertTrue(told["setup"]["back"].endswith("--unsort"))
         self.assertEqual({s["listed"] for s in told["spectra"]}, {False})
         words = [self.file, "set", "title=Mine"]
         for given in ({}, {"file_first": "yes"}):
@@ -403,10 +405,41 @@ class Changing(Folder):
             status, answer = self.post("/api/edit", api, words=words, file_first=True)
         self.assertEqual((status, answer["spectrum"]["title"]), (200, "Mine"))
         self.assertEqual({s["listed"] for s in answer["folder"]["spectra"]}, {True})
-        self.assertEqual(sorted(p.name for p in loose.iterdir()), ["SPA", "gc", "jdx", "manifest.json", "other"])
+        self.assertEqual(sorted(p.name for p in loose.iterdir()),
+                         [".irspec-sorted.json", "SPA", "gc", "jdx", "manifest.json", "other"])
         self.assertEqual((loose / "SPA" / SPA).read_bytes(), (DATA / SPA).read_bytes())
+        done = [found[:2] for found in tree(loose)]
         self.post("/api/undo", api)
         self.assertEqual(self.ask(api, "/api/spectrum", file=self.file)["title"], "PHENACETIN_CRUDE_LR1-2")
+        told = self.ask(api, "/api/folder")
+        self.assertTrue(told["undo"].endswith("--setup"))
+        status, answer = self.post("/api/undo", api)                     # sorting is a change of its own
+        self.assertEqual((status, answer["notice"], answer["folder"]["undo"]), (200, None, None))
+        self.assertEqual(tree(loose), before)
+        self.assertEqual({s["listed"] for s in answer["folder"]["spectra"]}, {False})
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.post("/api/redo", api)
+        self.post("/api/redo", api)
+        self.assertEqual([found[:2] for found in tree(loose)], done)
+
+    def test_undo_puts_back_only_what_this_window_sorted(self):
+        loose = Path(self.tmp) / "loose"
+        loose.mkdir()
+        shutil.copy(DATA / SPA, loose / SPA)
+        run("session", loose, "--setup")
+        for name in ("gc_lab4.RAW", "phenacetin_T.jdx"):
+            shutil.copy(DATA / name, loose / name)
+        api, text = gui_api.Api(loose), (loose / "manifest.json").read_bytes()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.post("/api/edit", api, words=["gc/gc_lab4.RAW", "set", "title=Run"], file_first=True)
+        self.post("/api/undo", api)
+        (loose / "gc_lab4.RAW").write_text("another", encoding="utf-8")
+        status, answer = self.post("/api/undo", api)
+        self.assertEqual(status, 200, answer)
+        self.assertIn("gc/gc_lab4.RAW stays", answer["notice"])
+        self.assertEqual((loose / "manifest.json").read_bytes(), text)
+        self.assertTrue((loose / "SPA" / SPA).exists() and (loose / "phenacetin_T.jdx").exists())
+        self.assertEqual((loose / "gc_lab4.RAW").read_text(encoding="utf-8"), "another")
 
     def test_a_new_file_in_its_folder_needs_no_question(self):
         shutil.copy(DATA / "gc_lab4.RAW", self.folder / "gc_lab4.RAW")
@@ -427,7 +460,7 @@ class Changing(Folder):
         run("session", loose, "--setup")
         answer = self.post("/api/edit", gui_api.Api(loose), words=["jdx/62-44-2-IR.jdx", "peak", "remove", "3253"])[1]
         self.assertEqual(len(answer["spectrum"]["peaks"]), 30)
-        self.assertEqual(sorted(p.name for p in loose.iterdir()), ["jdx", "manifest.json"])
+        self.assertEqual(sorted(p.name for p in loose.iterdir()), [".irspec-sorted.json", "jdx", "manifest.json"])
 
     def test_the_picker_says_what_it_would_find(self):
         run("edit", self.folder, SPA, "set", "process.baseline=asls")

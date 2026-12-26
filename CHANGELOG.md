@@ -2,6 +2,20 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.3 — 2026-12-26
+
+Pre-edit state: commit `0f70fda2`.
+
+- `irspec session DIR --unsort` moves the files that a session sorted into `SPA/`, `jdx/`,
+  `other/` and so on back to where they lay. `manifest.json` and everything irspec made stay.
+  Nothing is written over: a file whose old place is taken stays, and the command says so.
+- For that, every run that sorts files first writes what it moves into `.irspec-sorted.json` in
+  the folder. Folders sorted by an older version have no such list.
+- In the window, sorting the files is a step of its own that Undo takes back. The question names
+  the files and says how to put them back later.
+- Fixed: in a folder that was not sorted yet, Enter in a field also answered that question with
+  "Not now" (since 0.8.2).
+
 ## v0.8.2 — 2026-12-26
 
 Pre-edit state: commit `61688371`.

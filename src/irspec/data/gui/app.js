@@ -93,7 +93,7 @@ async function save(send, pick) {
       const answer = await send();
       if (answer) take(answer, pick);
       else showChosen(true);                       // "Not now": back to what is saved
-      notice();
+      notice(answer?.notice);
     } catch (error) {
       failed = error;
     }
@@ -124,12 +124,14 @@ function nearestPeak({peaks}, x) {
   return peaks.reduce((best, p, i) => Math.abs(p[0] - x) < Math.abs(peaks[best][0] - x) ? i : best, 0);
 }
 
-function askToSort({moves, command}) {
-  $("ask-moves").replaceChildren(...moves.map(([into, count]) => {
-    const li = document.createElement("li");
-    li.textContent = `${count === 1 ? "1 file" : `${count} files`} into ${into}/`;
+function askToSort({moves, command, back}) {
+  $("ask-moves").replaceChildren(...moves.map(([into, names]) => {
+    const li = document.createElement("li"), folder = document.createElement("b");
+    folder.textContent = `${into}/`;
+    li.append(folder, ` ${names.join(", ")}`);
     return li;
   }));
+  $("ask-back").textContent = back;
   $("ask-command").textContent = command;
   $("ask").returnValue = "no";
   $("ask").showModal();
@@ -372,7 +374,11 @@ function field(id, words, slides) {
   input.addEventListener("change", finish);
   input.addEventListener("blur", finish);          // a number that was slid sends no change event
   input.addEventListener("keydown", event => {
-    if (event.key === "Enter") { finish(); input.select(); }
+    if (event.key === "Enter") {
+      event.preventDefault();                      // or it also answers the question that this may open
+      finish();
+      input.select();
+    }
     if (event.key !== "Escape") return;
     dropSlide();
     input.value = input.dataset.saved;

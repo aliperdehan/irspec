@@ -180,6 +180,7 @@ folder that holds several kinds.
 |---|---|
 | `--dry-run` | print the file moves and stop |
 | `--setup` | only sort the loose files into their folders and write `manifest.json`, ready for `irspec edit`; no CSVs, no figures. A later run goes on from there |
+| `--unsort` | move the sorted files back to where they lay. `manifest.json` and everything irspec made stay, so your titles and peaks are kept. The list of what was moved is in `.irspec-sorted.json` in the folder. Nothing is written over: a file whose old place is taken stays, and irspec says so |
 | `--preview` | `--dry-run`, and then every spectrum drawn as text with its peaks and the names it will get; writes nothing, see [Preview a whole folder](#preview-a-whole-folder-before-filing) (takes `--width`, `--height`, `--ascii`, `--json` as `irspec preview` does) |
 | `--json` | one JSON object on stdout instead of the report (the moves, every spectrum with its peaks and ymin, the files written, how the build went); the usual progress lines go to stderr. Keys: [`docs/schema.md`](docs/schema.md) |
 | `--build auto\|pdfmd\|latex\|none` | how the PDF is made (`--no-pdf` is `none`); the run says which build it used, see [How the PDF is made](#how-the-pdf-is-made) |
@@ -608,7 +609,8 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
 - **Every change is saved at once** in `manifest.json`, and the line under the plot shows the
   [`irspec edit`](#editing-the-manifest-irspec-edit) command that does the same. In a folder that has no
   `manifest.json` yet, the first change sorts the loose files into `SPA/`, `jdx/` and so on. The page
-  asks before it does. The spectra themselves are never changed.
+  asks before it does. Undo puts them back, and so does `irspec session DIR --unsort` at any later time.
+  The spectra themselves are never changed.
 - **The figures come from `irspec session`.** Run it after editing to make the CSVs and the PDF.
   Corrections, export and peaks of UV-Vis and GC come later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that

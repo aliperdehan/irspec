@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.2 (2026-12-26). How to use it: README.md, "In a window".
+True as of irspec 0.8.3 (2026-12-26). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -23,6 +23,10 @@ True as of irspec 0.8.2 (2026-12-26). How to use it: README.md, "In a window".
   said yes to these four on 2026-12-26.)
 - The first change in a folder does `irspec session DIR --setup`, not a whole session: one spectrum that cannot be drawn, such
   as a QUANT-IR file without `peak_a`, stops a session after the files have moved.
+- Sorting the loose files can be undone (the author's wish, 2026-12-26). `session` writes what it moves into
+  `.irspec-sorted.json` in the folder, before the first file moves, and `session --unsort` goes by it. In the folder, because
+  it then travels with it and outlives the window; not in `manifest.json`, which is a plain list of spectra. In the window
+  sorting is an undo step of its own.
 - No change is lost. The page sends the revision it has seen, and when the folder has changed since, nothing is written. `edit`
   itself compares the manifest once more just before it writes. Undo ends where another program changed the manifest.
 - A change that leaves a spectrum impossible to draw is taken back at once and the reason shown.
@@ -43,7 +47,7 @@ True as of irspec 0.8.2 (2026-12-26). How to use it: README.md, "In a window".
 | `GET /api/folder` | the list, from `session.plan_folder`, which `session --preview` uses too |
 | `GET /api/spectrum?file=` | the object of `irspec preview --json --points`, with title, axis names, limits and the command |
 | `POST /api/edit` | the `words` after `irspec edit DIR` (only `set`, `unset` and `peak`), the `revision`, and `file_first` when sorting the loose files was agreed; answers with the changes, the command, the list and the spectrum |
-| `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change; kept in memory while the command runs |
+| `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change, and the files when that change sorted them; kept in memory while the command runs. `notice` says what could not be put back |
 | `POST /api/add?name=` | the body is a dropped file. It goes into its kind's folder when there is a manifest, else it lies loose like the others |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |
 

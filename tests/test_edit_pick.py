@@ -1,4 +1,4 @@
-"""irspec edit ... peak move and peak auto --count, and irspec session --setup."""
+"""irspec edit ... peak move and peak auto --count, and irspec session --setup and --unsort."""
 import contextlib
 import io
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from irspec import cli, edit, spa_peaks  # noqa: E402
+from irspec import cli, edit, session, spa_peaks  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 SPA = "PHENACETIN_CRUDE_LR1-2.SPA"
@@ -164,7 +164,8 @@ class Setup(Base):
 
     def test_it_files_and_lists_and_stops_there(self):
         self.ok("session", self.dir, "--setup")
-        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["SPA", "jdx", "manifest.json", "uv"])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()),
+                         [".irspec-sorted.json", "SPA", "jdx", "manifest.json", "uv"])
         self.assertEqual({e["file"] for e in self.manifest()},
                          {f"SPA/{SPA}", "jdx/62-44-2-IR.jdx", "jdx/gas.jdx", "uv/uvvis.vspd"})
         self.assertFalse(any("peaks" in e for e in self.manifest()))
@@ -198,6 +199,90 @@ class Setup(Base):
         self.assertNotEqual(irspec("session", self.dir / "none", "--setup")[0], 0)
         (self.dir / "empty").mkdir()
         self.assertNotEqual(irspec("session", self.dir / "empty", "--setup")[0], 0)
+
+
+class Unsort(Base):
+    files = {SPA: SPA, "phenacetin_T.jdx": "62-44-2-IR.jdx", "uvvis.vspd": "uvvis.vspd"}
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / "notes.txt").write_text("mine", encoding="utf-8")
+        self.loose = self.tree()
+
+    def tree(self):
+        return {str(p.relative_to(self.dir)): p.read_bytes() if p.is_file() else None for p in self.dir.rglob("*")}
+
+    def test_everything_lies_where_it_lay_and_the_edits_stay(self):
+        self.ok("session", self.dir, "--setup")
+        self.assertIn("other/notes.txt", self.tree())
+        self.ok("edit", self.dir, SPA, "set", "title=Mine")
+        text = (self.dir / "manifest.json").read_bytes()
+        sorted_tree = self.tree()
+        said = self.ok("session", self.dir, "--unsort", "--dry-run")
+        self.assertEqual((said.count("would move"), self.tree()), (4, sorted_tree))
+        told = json.loads(self.ok("session", self.dir, "--unsort", "--json"))
+        self.assertEqual((len(told["moves"]), told["kept"]), (4, []))
+        self.assertEqual(self.tree(), {**self.loose, "manifest.json": text})
+        self.assertIn("nothing to put back", self.ok("session", self.dir, "--unsort"))
+        self.ok("session", self.dir, "--setup")
+        self.assertEqual((self.dir / "manifest.json").read_bytes(), text)
+
+    def test_after_a_whole_session_and_in_two_goes(self):
+        (self.dir / "uvvis.vspd").rename(self.dir.parent / "later.vspd")
+        self.ok("session", self.dir, "--build", "none")
+        (self.dir.parent / "later.vspd").rename(self.dir / "uvvis.vspd")
+        self.ok("session", self.dir, "--setup")
+        self.ok("session", self.dir, "--unsort")
+        now = self.tree()
+        self.assertEqual({k: now.get(k) for k in self.loose}, self.loose)
+        self.assertTrue({"csv", "plain", "manifest.json"} <= set(now))
+        self.assertFalse({"SPA", "jdx", "uv", "other", ".irspec-sorted.json"} & set(now))
+
+    def test_nothing_is_written_over_and_folders_that_were_there_stay(self):
+        (self.dir / "jdx").mkdir()
+        self.ok("session", self.dir, "--setup")
+        (self.dir / SPA).write_text("another", encoding="utf-8")
+        (self.dir / "other" / "notes.txt").unlink()
+        (self.dir / "uv" / "own.txt").write_text("x", encoding="utf-8")
+        said = self.ok("session", self.dir, "--unsort")
+        self.assertIn(f"stays: SPA/{SPA} (another", said)
+        self.assertIn("stays: other/notes.txt (it is not there any more)", said)
+        self.assertEqual((self.dir / SPA).read_text(encoding="utf-8"), "another")
+        now = set(self.tree())
+        self.assertTrue({"jdx", f"SPA/{SPA}", "uv/own.txt", "uvvis.vspd", "62-44-2-IR.jdx"} <= now)
+        self.assertNotIn("other", now)
+        (self.dir / SPA).unlink()                                        # the way is free: the rest goes too
+        self.ok("session", self.dir, "--unsort")
+        now = self.tree()
+        self.assertEqual(now[SPA], self.loose[SPA])
+        self.assertFalse({"SPA", ".irspec-sorted.json"} & set(now))
+
+    def test_a_record_that_points_elsewhere_is_refused(self):
+        self.ok("session", self.dir, "--setup")
+        record = self.dir / ".irspec-sorted.json"
+        outside = self.dir.parent / "outside.txt"
+        outside.write_text("x", encoding="utf-8")
+        good = json.loads(record.read_text(encoding="utf-8"))
+        before = self.tree()
+        for bad in ("[", "[]", "{}", {**good, "folders": ["../x"]}, *({**good, "moves": [m]} for m in (
+                {"from": "outside.txt", "to": "../outside.txt"}, {"from": "../y", "to": "SPA/../y"},
+                {"from": "a", "to": "SPA/b"}, {"from": "a", "to": "a"}, {"from": "a", "to": 5}, "a"))):
+            with self.subTest(bad=bad):
+                record.write_text(bad if isinstance(bad, str) else json.dumps(bad), encoding="utf-8")
+                self.assertNotEqual(irspec("session", self.dir, "--unsort")[0], 0)
+        record.write_text(json.dumps(good, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.assertEqual((self.tree(), outside.exists()), (before, True))
+        self.assertEqual(irspec("session", self.dir, "--unsort", "--setup")[0], 2)
+        self.assertNotEqual(irspec("session", self.dir / "none", "--unsort")[0], 0)
+
+    def test_the_record_is_there_before_the_first_file_moves(self):
+        from unittest import mock
+        with mock.patch("irspec.session.shutil.move", side_effect=OSError("cut off")), self.assertRaises(OSError):
+            session.organize(str(self.dir))
+        self.assertEqual(len(session.read_sorted(str(self.dir))["moves"]), 4)
+        self.ok("session", self.dir, "--unsort")
+        self.assertEqual({k: v for k, v in self.tree().items() if v is not None},
+                         {k: v for k, v in self.loose.items() if v is not None})
 
 
 if __name__ == "__main__":
