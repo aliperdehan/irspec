@@ -664,7 +664,23 @@ Rscript irspec.R my_lab_folder/ --formats png               # R, without Python
 (`irspec plot --print-r-script` prints where `irspec.R` is; the script stands
 alone, so a class that works in R needs only that file and a `figures.json`.)
 Pictures go to `figures/matplotlib/` or `figures/r/`, so they never overwrite
-the ones made from the TeX PDF. Options: `--formats`, `--out`, `--size
+the ones made from the TeX PDF.
+
+One spectrum on its own needs no session run before, and nothing else in the
+folder is written:
+
+```
+irspec plot my_lab_folder/ --only X.SPA --formats pdf,svg         # matplotlib (or --backend r)
+irspec plot my_lab_folder/ --only X.SPA --backend tex             # its page as a PDF, by TeX
+irspec plot my_lab_folder/ --only X.SPA --backend tex --formats png,source
+irspec plot my_lab_folder/ --only X.SPA --tex-call                # the TeX for your own document
+```
+
+It is drawn as `irspec session` would draw it, from its file and
+`manifest.json`. `--backend tex` writes into `figures/` and also knows
+`source`: the folder `X_source/` with the `.tex`, the `.md` and everything they
+read, to build, change or hand on. (That one needs no TeX.)
+Options: `--formats`, `--out`, `--size
 WIDTHxHEIGHT` in inches (default 10x6.6), `--dpi` (300), `--no-caption`.
 
 | | matplotlib | R |
@@ -767,7 +783,7 @@ all you need. Each has its own `--help`.
 | `irspec process FILE...` | [despike, correct a baseline or smooth IR spectra](docs/process.md) | `irspec process X.csv --baseline offset --json` |
 | `irspec preview FILE` | one spectrum as text in the terminal, with its peaks ([above](#looking-at-a-spectrum-in-the-terminal-irspec-preview)) | `irspec preview own-29.09/SPA/X.SPA --ascii` |
 | `irspec gui DIR` | the folder's spectra in a window of the browser ([above](#in-a-window-irspec-gui)) | `irspec gui own-29.09/` |
-| `irspec plot DIR` | the figures drawn by matplotlib or R, no TeX | `irspec plot own-29.09/ --backend r --formats png` |
+| `irspec plot DIR` | the figures drawn by matplotlib or R, no TeX; with `--only FILE` one spectrum, also by TeX | `irspec plot own-29.09/ --backend r --formats png` |
 | `irspec spa` | `.SPA` → CSVs and peaks; `batch` for several, `plot` for a legacy matplotlib PNG/SVG | `irspec spa convert run.SPA` |
 | `irspec jdx` | `.jdx` → CSVs, one file or a folder | `irspec jdx convert X.jdx --name X --out csv/X.csv --plain-out plain/X.csv` |
 | `irspec peaks` | peak-pick a `.SPA`, `.jdx` or CSV (`--json` for a script) | `irspec peaks plain/X.csv` |

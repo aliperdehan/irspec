@@ -47,6 +47,11 @@ def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
             "\\clearpage\n" + suffix)
 
 
+def tex_calls(figures) -> str:
+    """Only the calls that draw the figures, for a document of one's own."""
+    return "".join(_block(f).replace("\\clearpage\n", "") for f in figures)
+
+
 def render_md(figures) -> str:
     body = ["\\begin{landscape}"] + [_block(f) for f in figures] + ["\\end{landscape}"]
     return spa_tool.MD_FRONTMATTER + "\n" + "\n".join(body) + "\n"

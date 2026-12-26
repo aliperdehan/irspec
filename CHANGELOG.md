@@ -2,6 +2,20 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.6 — 2026-12-27
+
+Pre-edit state: commit `5ccd23df`.
+
+- `irspec plot DIR --only FILE` draws one spectrum as `irspec session` would, straight from its
+  file and `manifest.json`. No session has to run before, nothing else in the folder is written,
+  and another spectrum that cannot be drawn does not stop it.
+- With `--only` there is a backend more, `--backend tex`: the figure's page as PDF, PNG, TIFF or
+  SVG in `figures/`, without the page number it has in the whole folder's PDF. Its format
+  `source` writes the folder `NAME_source/` with the `.tex`, the `.md` and all they read, and needs
+  no TeX.
+- `irspec plot DIR --only FILE --tex-call` prints the TeX that draws the figure, for a document of
+  your own.
+
 ## v0.8.5 — 2026-12-27
 
 Pre-edit state: commit `11732554`.

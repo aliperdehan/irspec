@@ -2,6 +2,8 @@
 
     irspec plot DIR [--backend matplotlib|r] [--formats png,svg,...] [--out DIR]
                     [--size 10x6.6] [--dpi 300] [--no-caption]
+    irspec plot DIR --only FILE [--backend tex|matplotlib|r] [the options above]
+    irspec plot DIR --only FILE --tex-call
 
 DIR is a session folder (the one `irspec session` wrote, with figures.json in
 it) or the figures.json itself. Pictures go to DIR/figures/matplotlib/ or
@@ -14,6 +16,17 @@ geometry (layout.py) and agree on everything but the y tick spacing.
                XQuartz). Needs R with ggplot2 and jsonlite (ragg, svglite
                recommended). The script is data/irspec.R and runs on its own:
                Rscript irspec.R DIR --formats png   (`--print-r-script` says where)
+
+--only FILE draws one spectrum as `irspec session` would, straight from its file and manifest.json:
+no session has to run before, and nothing else in DIR is written. FILE is named as for `irspec edit`.
+The pictures go where those of the whole folder go. It has one backend more:
+
+  tex          pdf (the default), png, tiff, svg, svg-text, made as `irspec session --build latex
+               --formats` makes them, into DIR/figures/; and `source`, the folder NAME_source/ with
+               the .tex, the .md and everything they read (this one needs no TeX). The page has its
+               own size, so --size and --no-caption are not for it.
+
+--tex-call prints the TeX that draws the figure, for a document of your own that loads irspec.sty.
 """
 import argparse
 import shutil
@@ -21,9 +34,10 @@ import subprocess
 import sys
 from importlib import resources
 
-from .export import ExportError
+from .export import ExportError, parse_formats
 
 BACKENDS = ("matplotlib", "r")
+ONE_BACKENDS = ("tex", *BACKENDS)   # with --only
 R_KINDS = ("ir", "uvvis", "gc")   # what data/irspec.R draws (its KINDS table)
 
 
@@ -78,11 +92,36 @@ def run_r(argv):
         raise ExportError(f"the R backend failed (exit {code})")
 
 
+def plot_one(argv):
+    """--only: one spectrum (single.py)."""
+    from . import layout, mpl, single
+    ap = argparse.ArgumentParser(prog="irspec plot DIR --only FILE", add_help=False)
+    ap.add_argument("folder")
+    ap.add_argument("--only", required=True)
+    ap.add_argument("--backend", choices=ONE_BACKENDS, default="matplotlib")
+    ap.add_argument("--formats")
+    ap.add_argument("--out")
+    ap.add_argument("--size")
+    ap.add_argument("--dpi", type=int, default=300)
+    ap.add_argument("--no-caption", action="store_true")
+    ap.add_argument("--tex-call", action="store_true")
+    a = ap.parse_args(argv)
+    if a.tex_call:
+        print(single.tex_call(a.folder, a.only), end="")
+        return
+    tex = a.backend == "tex"
+    if tex and (a.size or a.no_caption):
+        ap.error("--size and --no-caption are not for --backend tex")
+    formats = parse_formats(a.formats or ("pdf" if tex else "png"), single.TEX_FORMATS if tex else mpl.FORMATS)
+    size = mpl.parse_size(a.size) if a.size else layout.DEFAULT_SIZE
+    single.draw(a.folder, a.only, a.backend, formats, a.out, a.dpi, size, not a.no_caption)
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="irspec plot", description=__doc__, add_help=False,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--backend", choices=BACKENDS, default="matplotlib")
+    ap.add_argument("--backend", choices=ONE_BACKENDS, default="matplotlib")
     ap.add_argument("--print-r-script", action="store_true", help="print the R script's path and stop")
     ap.add_argument("-h", "--help", action="store_true")
     a, rest = ap.parse_known_args(argv)
@@ -92,7 +131,13 @@ def main(argv=None):
     if a.help:
         print(__doc__.strip())
         return
-    if a.backend == "r":
+    if any(w == "--only" or w.startswith("--only=") for w in argv):
+        plot_one(argv)
+    elif a.backend == "tex":
+        ap.error("--backend tex needs --only FILE; for the whole folder: irspec session DIR --build latex")
+    elif "--tex-call" in argv:
+        ap.error("--tex-call needs --only FILE")
+    elif a.backend == "r":
         run_r(rest)
     else:
         from . import mpl
