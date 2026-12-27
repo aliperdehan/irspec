@@ -1178,6 +1178,31 @@ class Command(unittest.TestCase):
                 process.kill()
             self.assertEqual((process.returncode, err), (0, ""))
 
+    def test_for_an_app_it_ends_with_its_input(self):
+        """What the apps for Mac and Windows rely on: one line of JSON, and no irspec left behind."""
+        with tempfile.TemporaryDirectory() as d:
+            env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+            process = subprocess.Popen([sys.executable, "-m", "irspec", "gui", d, "--for-app"], env=env, stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                told = json.loads(process.stdout.readline())
+                self.assertEqual((os.path.realpath(told["folder"]), told["version"]), (os.path.realpath(d), gui.__version__))
+                self.assertTrue(told["url"].startswith("http://127.0.0.1:"))
+                time.sleep(0.3)
+                self.assertIsNone(process.poll())             # as long as the app holds the other end
+                out, err = process.communicate(timeout=20)    # closes it
+            finally:
+                process.kill()
+            self.assertEqual((process.returncode, out, err), (0, "", ""))
+
+    def test_the_page_knows_every_command_of_the_apps(self):
+        page = (PAGE / "app.js").read_text(encoding="utf-8")
+        known = page[page.index("window.appCommand ="):page.index("window.appSettled =")]
+        found = re.findall(r'\bid: "(\w+)"', (ROOT / "gui" / "mac" / "Sources" / "App.swift").read_text(encoding="utf-8"))
+        self.assertGreater(len(found), 8)
+        for name in found:
+            self.assertIn(f'"{name}"', known)
+
     @unittest.skipIf(os.name == "nt", "Windows has no such signals")
     def test_a_closed_terminal_leaves_nothing_behind(self):
         for sent in (signal.SIGHUP, signal.SIGTERM):

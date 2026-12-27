@@ -887,15 +887,40 @@ document.addEventListener("keydown", event => {
   shown().svg.focus({preventScroll: true});
   if (!shown().svg.dispatchEvent(new KeyboardEvent("keydown", {key: event.key, shiftKey: event.shiftKey, cancelable: true}))) event.preventDefault();
 });
+const inField = target => !state.slide && target?.matches?.("input[type=text]") && target.value !== target.dataset.saved;
 document.addEventListener("keydown", event => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey || document.querySelector("dialog[open]")) return;
-  const {target} = event, typing = !state.slide && target.matches?.("input[type=text]") && target.value !== target.dataset.saved;
-  const key = event.key.toLowerCase(), which = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
+  const typing = inField(event.target), key = event.key.toLowerCase(), which = key === "z" ? (event.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
   if (!which || typing) return;                  // the field's own undo
   event.preventDefault();
   history(which);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) settled(); });
+
+// ---- the apps for Mac and Windows (gui/ in the repository) ------------------------------------------------
+// Their menus call this. True: it was done; false: there is nothing to do it to at the moment.
+window.appCommand = async (name, file) => {
+  if (!state.folder || document.querySelector("dialog[open]")) return false;
+  if (name === "undo" || name === "redo") {
+    if (inField(document.activeElement)) document.execCommand(name); else await history(name);
+  } else if (["edit", "compare", "figure"].includes(name)) await showTab(name);
+  else if (["in", "out", "whole", "export"].includes(name)) { if ($(name).disabled) return false; $(name).click(); }
+  else if (name === "add") $("files").click();
+  else if (name === "open") {
+    const found = state.folder.spectra.find(s => s.file === file || s.file.endsWith(`/${file}`));
+    if (!found) return false;
+    await showTab("edit");
+    await choose(found.file);
+  } else return false;
+  return true;
+};
+// Before the window closes: what is still on its way is saved. Answers whether an export is running.
+window.appSettled = async () => {
+  document.activeElement?.blur();
+  await settled();
+  await turn(() => {});
+  return figure.exporting();
+};
 
 // ---- files dropped on the page --------------------------------------------------------------------------
 let over = 0;

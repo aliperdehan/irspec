@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>irspec</string>
+<key>CFBundleDisplayName</key><string>irspec</string>
+<key>CFBundleIdentifier</key><string>io.github.aliperdehan.irspec</string>
+<key>CFBundleExecutable</key><string>irspec-app</string>
+<key>CFBundleIconFile</key><string>irspec</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+<key>CFBundleVersion</key><string>@VERSION@</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSDesktopFolderUsageDescription</key><string>To open a folder of spectra on your desktop.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>To open a folder of spectra in your documents.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>To open a folder of spectra in your downloads.</string>
+<key>NSFileProviderDomainUsageDescription</key><string>To open a folder of spectra in a cloud drive.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>To open a folder of spectra on an external drive.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>To open a folder of spectra on a network drive.</string>
+<key>CFBundleDocumentTypes</key><array>
+ <dict>
+  <key>CFBundleTypeName</key><string>Folder of spectra</string>
+  <key>CFBundleTypeRole</key><string>Editor</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+ </dict>
+ <dict>
+  <key>CFBundleTypeName</key><string>Spectrum</string>
+  <key>CFBundleTypeRole</key><string>Viewer</string>
+  <key>LSHandlerRank</key><string>Alternate</string>
+  <key>CFBundleTypeExtensions</key><array><string>spa</string><string>jdx</string><string>vspd</string></array>
+ </dict>
+</array>
+</dict></plist>

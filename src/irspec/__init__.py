@@ -1,2 +1,2 @@
 """irspec -- infrared spectra for chemistry students (see README.md and CHANGELOG.md)."""
-__version__ = "0.8.12"
+__version__ = "0.8.13"

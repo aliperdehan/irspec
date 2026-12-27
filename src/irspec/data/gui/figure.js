@@ -255,7 +255,7 @@ export function figures(page) {
     $("made").replaceChildren(...answer.files.map(({name, opens, id = answer.id}, i) => {
       const li = document.createElement("li"), a = document.createElement(opens ? "a" : "span");
       a.textContent = opens ? name : `${name}/`;
-      if (opens) Object.assign(a, {href: `/made?id=${id}&n=${id === answer.id ? i : 0}`, target: "_blank", rel: "noopener"});
+      if (opens) Object.assign(a, {href: `/made?id=${id}&n=${id === answer.id ? i : 0}&file=${encodeURIComponent(name)}`, target: "_blank", rel: "noopener"});
       li.append(a);
       return li;
     }));
@@ -284,5 +284,5 @@ export function figures(page) {
     catch { getSelection().selectAllChildren($("call")); $("copy").textContent = "Selected: copy it now"; }
   });
 
-  return {show, turn};
+  return {show, turn, exporting: () => Boolean(busy)};
 }

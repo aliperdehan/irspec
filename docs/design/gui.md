@@ -1,11 +1,11 @@
 # The GUI
 
-True as of irspec 0.8.12 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.13 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
-- Built like Colophon, pdfmd's editor (decided 2026-11-25): Python serves a local web page, and later a thin native shell
-  opens it (Swift on the Mac, .NET on Windows). Until then it opens in the normal browser. It is meant for other people too.
+- Built like Colophon, pdfmd's editor (decided 2026-11-25): Python serves a local web page, and a thin native shell
+  opens it (Swift on the Mac; .NET on Windows, not built yet). Without one it opens in the normal browser. It is meant for other people too.
 - It invents nothing: it calls the same functions as the commands (commands.md, "Principles"). Every change is one that a
   command could make, saved in `manifest.json`; raw files are never changed. The matching command stands under the plot.
 - The look is the author's sketch A2 (2026-12-26). Left: the spectra by kind, each with a small trace. Middle: the plot, with
@@ -75,6 +75,16 @@ True as of irspec 0.8.12 (2026-12-27). How to use it: README.md, "In a window".
 - The page chooses its own ticks and label places, because they change with the zoom; the label heights in the manifest are
   made for the printed page. Everything else that is drawn comes from irspec.
 
+- The shell for the Mac (`gui/mac/`, 0.8.13) has no logic of its own. It starts `irspec gui DIR --for-app`, which says where the page is in one line
+  of JSON and ends when its standard input is closed. The system closes that also when the shell crashes, so no irspec is left behind,
+  and it works the same on Windows, where a process has no parent to watch. One window and one irspec for each folder.
+- The shell runs the user's own irspec, as the terminal finds it, alias included. It carries none itself: Python with numpy and scipy would
+  be hundreds of megabytes. When none is found, the window says so and offers to name the command.
+- The page offers a shell two functions, `appCommand(name)` for its menus and `appSettled()` before it closes. A key goes to the page first and to
+  the menu only when the page has no use for it, so Ctrl/Cmd+Z is one step, not two.
+- A link to an exported file carries its name (`file=` in `/made`), so that the shell can open it in its own program. The server
+  ignores the name; the shell opens only what lies in the folder.
+
 ## How it is built
 
 | File | What it does |
@@ -83,6 +93,7 @@ True as of irspec 0.8.12 (2026-12-27). How to use it: README.md, "In a window".
 | `gui_server.py` | HTTP and the checks, after pdfmd's `pdfmd_serve/shell.py` |
 | `gui_api.py` | the calls, without HTTP |
 | `gui_jobs.py` | the commands that run beside the page |
+| `gui/mac/` | the app for the Mac, not part of the Python package: `Server.swift` runs irspec, `FolderWindow.swift` shows the page, `App.swift` has the menus, `Check.swift` tests it all without a window on the screen |
 | `data/gui/` | the page: `plot.js` draws, `compare.js` draws several, `figure.js` has the Figure tab and Export, `picture.js` makes the plot a picture, `app.js` does the rest |
 
 | Call | Answer |
@@ -124,7 +135,7 @@ One version for each, and the author tries it before the next.
 
 ### Later
 Not built. `peak_a` for a QUANT-IR file, dropped pictures,
-calibrations in the plot, and the Mac and Windows shells. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
+calibrations in the plot, and the Windows shell. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
 
 ## Known limits of handing it out
 

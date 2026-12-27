@@ -2,6 +2,18 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.13 — 2026-12-27
+
+Pre-edit state: commit `f6092242`.
+
+- **An app for the Mac**, in `gui/mac/`: the page of `irspec gui` in a window of its own
+  for each folder, with menus, Open Recent, folders dropped on its icon, and Open With for
+  `.spa`, `.jdx` and `.vspd` files. Exported files open in their own program. It runs the
+  irspec that your terminal runs. Build it with `gui/mac/build.sh --install`; Apple's
+  Command Line Tools are enough. It is not part of the Python package.
+- `irspec gui DIR --for-app` is for such programs: it opens no browser, says in one line
+  of JSON where the page is, and ends when its standard input is closed.
+
 ## v0.8.12 — 2026-12-27
 
 Pre-edit state: commit `19d4e1f4`.

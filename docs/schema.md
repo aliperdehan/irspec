@@ -281,3 +281,8 @@ pairs it chooses the one with the smallest total shift in samples.
 
 With `--plot`, `plot` is the path to the SVG and `caption` is the note drawn below
 it. The figure shows the same samples in %T, including values above 100.
+
+## `irspec gui DIR --for-app`
+
+One object on one line, as soon as the page can be opened: `url` (string, with the key), `folder` (string, the folder's full path)
+and `version` (string, irspec's).
