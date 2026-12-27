@@ -612,6 +612,13 @@ class Exporting(Folder):
             answer = self.ask(api, "/api/job", id=answer["id"])
         self.fail("it does not end")
 
+    def with_tex(self, api):
+        """As where TeX is installed: writing the source needs no program, but it is offered only there."""
+        patch = mock.patch.object(api, "drawers", [{"id": "tex", "name": "TeX", "formats": ["pdf", "source"], "shows": True}])
+        patch.start()
+        self.addCleanup(patch.stop)
+        return api
+
     def export(self, api, **asked):
         return self.post(api, "/api/export", **{"by": "tex", "formats": ["source"], "file": "uv/uvvis.vspd",
                                                 "revision": api.revision(), **asked})
@@ -672,7 +679,7 @@ class Exporting(Folder):
                     self.assertEqual(tree(api.folder), before)
 
     def test_what_cannot_be_exported(self):
-        api = self.api("uvvis.vspd", "quant_510nm.vqud")
+        api = self.with_tex(self.api("uvvis.vspd", "quant_510nm.vqud"))
         for status, asked in ((400, {"by": "word"}), (400, {"formats": "pdf"}), (400, {"formats": ["docx"]}), (422, {"formats": []}),
                               (404, {"file": "../x"}), (404, {"file": None}), (422, {"file": "uv/quant_510nm.vqud"}),
                               (409, {"revision": "old"})):
@@ -687,7 +694,7 @@ class Exporting(Folder):
         self.assertIsNone(api.made({"id": "none"}))
 
     def test_one_spectrum_is_written_by_the_command_itself(self):
-        api = self.api()
+        api = self.with_tex(self.api())
         text = api._text()
         done = self.ended(api, self.export(api))
         self.assertEqual((done["state"], done["error"]), ("done", None))

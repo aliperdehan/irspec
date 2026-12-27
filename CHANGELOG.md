@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.13a — 2026-12-27
+
+Pre-edit state: commit `aa1324b4`.
+
+- Tests only: two tests of the window's export relied on an installed TeX and failed on
+  GitHub, where there is none. They now say themselves which program is there.
+
 ## v0.8.13 — 2026-12-27
 
 Pre-edit state: commit `f6092242`.
