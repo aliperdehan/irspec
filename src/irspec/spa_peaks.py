@@ -341,9 +341,9 @@ def assign_label_y(peaks, gap=5.0, collision_cm=45.0, step=5.0, absorbance=False
     return out
 
 
-def format_peaklist(peaks_xyl, digits_x=1, ):
+def format_peaklist(peaks_xyl, digits_x=1, digits_y=1):
     """Emit the exact `\\irspectrum` 4th-argument string: x/label_y pairs."""
-    return ",".join(f"{x_:.{digits_x}f}/{ly:.1f}" for x_, _, ly in peaks_xyl)
+    return ",".join(f"{x_:.{digits_x}f}/{ly:.{digits_y}f}" for x_, _, ly in peaks_xyl)
 
 
 def format_review_table(peaks_xyl, ptype="x+y", digits_x=4, digits_y=4, axis_label="Transmittance %"):

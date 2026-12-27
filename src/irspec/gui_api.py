@@ -619,7 +619,6 @@ class Api:
             **preview.public(info), "file": name, "revision": revision, "title": entry["title"],
             "x_label": kind.x_label, "labels": kind.labels,
             "limits": list(layout.unpadded(info["ylim"], kind)),
-            "y_follows_x": kind.y_scope == "frame",      # an automatic y axis fits what x shows
             "cleanup": self._cleanup(info, entry, picker) if picker else None,
             "own_range": {k: entry[k] for k in ("xmin", "xmax", "ymin", "ymax") if entry.get(k) is not None},
             "picker": picker,

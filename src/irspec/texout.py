@@ -30,6 +30,8 @@ def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
     for key in ("ymin", "ymax", "xmin", "xmax"):   # pgfplots' own keys: the call narrows the axis
         if getattr(f, key) is not None:
             opts += f",{key}={getattr(f, key)}"
+    if f.leader is not None:
+        opts += f",trough tick={f.leader:.3g}"
     if kind.macro == "labplot":   # the generic plot takes its axis labels from the kind
         ylabel = "" if f.axis == kind.y_label else f",ylabel={{{esc(f.axis)}}}"
         return (prefix + "\\labplot\n"

@@ -384,7 +384,7 @@ re-run: your edits stay, new files are appended, vanished files are dropped.
 | `axis` | y-axis label (default `Transmittance %`) |
 | `ymin` | bottom of the y axis; the tool's suggestion is kept as it is, and may be negative for a strong band |
 | `ymax` | top of the y axis, default the data's own maximum |
-| `xmin`, `xmax` | crop the x axis (cm⁻¹; `xmax` is the left edge), default 650 and 4000; the y axis still scales to all the data unless `ymin`/`ymax` are set |
+| `xmin`, `xmax` | crop the x axis (cm⁻¹; `xmax` is the left edge), default 650 and 4000; the top of the y axis fits the part that is left unless `ymax` is set |
 | `count` | automatic picking keeps this many peaks, the most prominent ones |
 | `threshold`, `prominence`, `distance` | peak-picking sensitivity overrides, for a band at the plot edge or noise taken for bands |
 | `name` | the reference name above (written back by the first run); one filename component, with no path separators or drive prefix, including names in `cas_names.json` |

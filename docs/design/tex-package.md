@@ -10,24 +10,14 @@ True as of irspec 0.7.18 (2026-12-24). The keys are in `docs/tex.md`; the packag
   Python and without shell escape. Reading a binary file with Lua was tried on Overleaf and works.
 - `tex/irspec.sty` and `src/irspec/data/irspec.sty` are identical (a test checks it).
 
+- A label under a deep band has a fixed length, so a low axis needs more room below it than a tall one. The style makes that
+  room when the call sets no `ymin` (0.8.10): it works out the lowest limit at which each label fits and puts an invisible point
+  there. An explicit `ymin` wins, also when it cuts a label, and a figure whose labels fit does not change.
+- Label heights are made for the whole y axis. In a figure of a part of it `layout.hang_labels` hangs them again when one does not
+  fit, by the rule the window uses for its own plot, for the frame of the standard figure (0.8.10). `manifest.json` keeps the old
+  heights, so taking the range away brings the old figure back.
+
 ## Open
-
-### The label under a deep peak is cut off
-Not fixed. With `height=1.5in` and a peak that reaches 18 %T, the label `1668.1` is drawn as `.1`: the frame cuts it at the
-lower axis. Tried on a made-up spectrum on 2026-12-24; first reported from a slide on 2026-12-13. Until it is fixed, a
-document sets `ymin` lower (`ymin=-25`). The absorbance panels already keep room for their labels (`up room`, `up pad`), and
-the transmittance side needs the same below the lowest labelled peak. The `gc` and `nmr` kinds also set
-`clip mode=individual`, which cuts only the trace; `ir` does not. An explicit `ymin` must keep winning, and figures whose
-labels fit today must not change.
-
-### Labels are lost when y is cropped
-Not fixed. `label_y` is kept in %T and labels of close bands are staggered by 5 %T each, both for the whole axis. When `ymin` and
-`ymax` leave a part of it, the stagger is as large as before in a smaller frame, so the last labels fall below it. Seen on
-2026-12-27 with the published phenacetin, `xmin=1138 xmax=2144 ymin=28.1 ymax=88.1`: 1411.6, 1446.4, 1480.1 and 1505.2 are
-missing, 1392.4 keeps only its line, and the label of 2018.1 stands under the upper axis although its band is above the
-frame. A crop of x alone loses nothing. The plot of `irspec gui` places its labels anew and shows them all. One way: gap
-and stagger as parts of the shown y range, worked out when the figure is drawn, and only for labels nobody placed by hand;
-figures without a y range must not change.
 
 ### One macro that draws the trace
 Not built. The line that adds the trace stands at four places in the style (the plot, the inset, the stacked panel, the

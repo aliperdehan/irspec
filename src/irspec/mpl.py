@@ -141,10 +141,11 @@ def draw(fig: Figure, folder, size=layout.DEFAULT_SIZE, caption=True, family=Non
     ax.set_axisbelow(False)
 
     box_pad = 0.125
+    leader = layout.LEADER_UNITS if fig.leader is None else fig.leader
     for px, ly in fig.peaks:
         if not (min(xlim) <= px <= max(xlim)):
             continue
-        ax.plot([px, px], [ly, ly + layout.LEADER_UNITS], color=layout.TICK_COLOR,
+        ax.plot([px, px], [ly, ly + leader], color=layout.TICK_COLOR,
                 lw=layout.TICK_PT, solid_capstyle="butt", zorder=3)
         ax.text(px, ly, f"{px:.1f}", rotation=90, ha="center", va="top",
                 fontsize=layout.LABEL_PT, zorder=4, clip_on=True,

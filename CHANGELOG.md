@@ -2,6 +2,23 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.10 — 2026-12-27
+
+Pre-edit state: commit `4930587f`.
+
+- A figure with a tighter y range keeps its peak labels. Their heights are made for the whole
+  axis, so in a part of it the staggered ones fell out of the frame. When a label does not fit,
+  they are now hung again for that figure, each as near its band as it can without touching
+  another, in TeX, matplotlib and R. A label placed by hand stays while it fits, a band outside
+  the frame has none, `manifest.json` keeps the old heights, and a figure whose labels fit is
+  unchanged. `figures.json` then has the key `leader`, and the TeX call `trough tick`.
+- TeX: the label under a deep band is no longer cut off in a low figure. `\irspectrum` and its
+  stacks and overlays move the bottom of the axis down just far enough, unless `ymin` or
+  `enlarge y limits` is given. The new key `trough tick` sets the length of the leader (3).
+- Fixed: with a cropped x axis and no `ymax`, matplotlib, R, `irspec preview` and the window drew
+  an IR figure's y axis up to the highest point of the whole spectrum, TeX up to the highest one
+  in the crop. All do as TeX does now.
+
 ## v0.8.9 — 2026-12-27
 
 Pre-edit state: commit `e7ab3983`.

@@ -65,6 +65,7 @@ import sys
 import numpy as np  # noqa: E402
 
 from . import jdx_tool  # noqa: E402
+from . import layout  # noqa: E402
 from . import spa_peaks  # noqa: E402
 from . import spa_tool  # noqa: E402
 from . import texout  # noqa: E402
@@ -239,13 +240,30 @@ def _finish(e, stem, x, y, axis, absorbance, archival, plain):
     ymin = e.get("ymin")
     if ymin is None and not absorbance:
         ymin = spa_tool.suggest_bounds(x, y, peaks_xyl).get("ymin", 0)
+    drawn, leader = peaks_xyl, None
+    if not absorbance and peaks_xyl and (e.get("ymin") is not None or e.get("ymax") is not None):
+        drawn, leader = _hang(x, y, peaks_xyl, ymin, e)
     return {
         "title": e.get("title") or stem, "stem": stem, "axis_label": axis,
-        "axis_md": axis, "peaklist": spa_peaks.format_peaklist(peaks_xyl),
-        "ymin": ymin, "n_peaks": len(peaks_xyl),
+        "axis_md": axis, "peaklist": spa_peaks.format_peaklist(drawn, digits_y=1 if leader is None else 3),
+        "leader": leader, "ymin": ymin, "n_peaks": len(peaks_xyl),
         "ymax": e.get("ymax"), "xmin": e.get("xmin"), "xmax": e.get("xmax"),
         "archival_path": archival, "plain_path": plain,
     }
+
+
+def _hang(x, y, peaks_xyl, ymin, e):
+    """(labels, leader) as the figure of `e` draws them when it shows a part of the y axis: hung
+    again where the stored heights do not fit (layout.hang_labels). The manifest keeps the heights
+    for the whole axis, so taking the limits away brings the old figure back."""
+    try:
+        xlim, ylim, _, yw = layout.frame(x, y, xmin=e.get("xmin"), xmax=e.get("xmax"), ymin=ymin, ymax=e.get("ymax"))
+    except ValueError:
+        return peaks_xyl, None        # the caller says what is wrong with the limits
+    low = spa_tool.suggest_bounds(x, y, peaks_xyl)["ymin"]
+    bottom, top = layout.ylimits(yw, min(low, float(yw.min())))
+    own = [ly for _, _, ly in spa_peaks.assign_label_y([p[:2] for p in peaks_xyl])]
+    return layout.hang_labels(peaks_xyl, own, xlim, ylim, top - bottom) or (peaks_xyl, None)
 
 
 def relabel(peaks, x, y):
@@ -337,6 +355,8 @@ def render_md(results, folder):
         opts = "width=\\linewidth,height=6.8in"
         if r["ymin"] is not None:
             opts += f",ymin={r['ymin']}"
+        if r["leader"] is not None:
+            opts += f",trough tick={r['leader']:.3g}"
         body.append(
             "\\irspectrum\n"
             f"  [{opts}]\n"

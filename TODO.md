@@ -5,8 +5,7 @@ does the work deletes the line, or shortens it when a part is left. A new item g
 
 ## Faults
 
-- [ ] Fix: the label under a deep peak is cut off in a short figure [tex-package.md: The label under a deep peak]
-- [ ] Fix: a figure with a tighter y range loses labels [tex-package.md: Labels are lost when y is cropped]
+None known.
 
 ## Agreed
 

@@ -222,8 +222,8 @@ class Spectrum(Folder):
 
     def test_a_part_in_view_can_become_the_range(self):
         """What "Use zoom" in the page counts on: the limits lie in the frame at the same fractions
-        whatever the range, and only where `y_follows_x` does a crop of x move the y axis."""
-        for name, x, y in ((SPA, (1200, 1800), (40, 90)), ("uvvis.vspd", (300, 400), (0.5, 2)),
+        whatever the range, and a crop of x can move an automatic y axis."""
+        for name, x, y in ((SPA, (700, 1500), (40, 90)), ("uvvis.vspd", (300, 400), (0.5, 2)),
                            ("gc_lab4.RAW", (2, 4), (7e5, 9e5))):
             with self.subTest(name=name):
                 folder = organized(Path(tempfile.mkdtemp(dir=self.tmp)), name)
@@ -231,8 +231,7 @@ class Spectrum(Folder):
                 file = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))[0]["file"]
                 whole = self.ask(api, "/api/spectrum", file=file)
                 run("edit", folder, file, "set", f"xmin={x[0]}", f"xmax={x[1]}")
-                cropped = self.ask(api, "/api/spectrum", file=file)
-                self.assertEqual(cropped["y_follows_x"], cropped["ylim"] != whole["ylim"])
+                self.assertNotEqual(self.ask(api, "/api/spectrum", file=file)["ylim"], whole["ylim"])
                 low, high = whole["ylim"]                       # the part in view, y as the frame shows it
                 wanted = [y[0] + (v - low) / (high - low) * (y[1] - y[0]) for v in whole["limits"]]
                 run("edit", folder, file, "set", f"ymin={wanted[0]!r}", f"ymax={wanted[1]!r}")

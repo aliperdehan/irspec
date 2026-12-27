@@ -1,4 +1,4 @@
-"""The registry of plot kinds (docs/roadmap.md, item 6).
+"""The registry of plot kinds (docs/design/plot-kinds.md).
 
 A kind is what a figure shows: an IR spectrum today; later a UV-Vis spectrum, a chromatogram,
 a mass or NMR spectrum. Everything irspec used to hard-wire for IR is a field of one Kind, and
@@ -8,7 +8,7 @@ so the next kind is a new entry and its functions, not a copy of those modules.
 The fields follow nulabreport's own plot kinds, `\\labdefineplotkind{name}{x column}{y column}
 {trough|apex|fan}{axis keys}` (nulabreport.sty, v1.19.0: ir, gc, titration, ms, nmr, uvvis), so
 the two describe a kind the same way. The TeX axis keys are not here yet: they arrive with the
-handover, when the kinds' TeX moves into irspec (roadmap item 6), copied as they are, because
+handover, when the kinds' TeX moves into irspec, copied as they are, because
 they are TeX's inputs and the numbers below are measurements of TeX's output; neither is
 worked out from the other.
 
@@ -42,8 +42,6 @@ class Kind:
     x_ticks: Optional[Tuple[float, ...]]  # the labelled x ticks; None: layout.x_ticks's rule
     x_minor: Optional[float]        # minor x tick step; None: a fifth of the labelled step
     pad: Tuple[float, float]        # frame below / above the y limits, as a fraction of their span
-    y_scope: str                    # the data the y axis scales on: "all" (what the default frame
-    #                                 shows, whatever the crop: IR) or "frame" (inside the x frame)
     macro: str                      # the TeX command a figure is written as
     folders: Tuple[Tuple[str, Tuple[str, ...]], ...]   # session's subfolders and their extensions
     process: str                    # one entry -> CSVs and a result dict, or list of figure results
@@ -73,7 +71,7 @@ IR = Kind(
     # Measured on the TeX figure (layout.py says how): the frame, the ticks, the padding.
     xlim=(650.0, 4000.0), x_descending=True,
     x_ticks=(4000.0, 3500.0, 3000.0, 2500.0, 2000.0, 1500.0, 1000.0), x_minor=100.0,
-    pad=(0.0985, 0.0017), y_scope="all",
+    pad=(0.0985, 0.0017),
     macro="irspectrum",
     folders=(("SPA", SPA_EXT), ("jdx", JDX_EXT), ("img", IMG_EXT)),
     process="irspec.session:process_ir",
@@ -86,10 +84,10 @@ UVVIS = Kind(
     name="uvvis",
     x_column="wavelength", y_column="absorbance", labels="apex",
     x_label="Wavelength / nm", x_unit="nm", y_label="Absorbance",
-    # nulabreport's uvvis kind, measured on the TeX figure (2026-11-11, docs/roadmap.md item 6):
+    # nulabreport's uvvis kind, measured on the TeX figure (2026-11-11):
     # the frame is the scan's own ends, IR's y padding, y on the data inside the x frame
     xlim=None, x_descending=False, x_ticks=None, x_minor=None,
-    pad=(0.0985, 0.0017), y_scope="frame",
+    pad=(0.0985, 0.0017),
     macro="labplot",
     folders=(("uv", (".vspd",)),),
     process="irspec.uvvis:process",
@@ -101,9 +99,9 @@ UVVIS = Kind(
 GC = Kind(
     name="gc", x_column="time", y_column="signal", labels="apex",
     x_label="Retention time / min", x_unit="min", y_label="Signal / counts",
-    # Measured on the reference chromatograms (roadmap item 6).
+    # Measured on the reference chromatograms.
     xlim=None, x_descending=False, x_ticks=None, x_minor=None,
-    pad=(0.0985, 0.0017), y_scope="frame", macro="chromatogram",
+    pad=(0.0985, 0.0017), macro="chromatogram",
     folders=(("gc", (".raw",)),),
     process="irspec.gc:process", load="irspec.gc:load",
     load_saved="irspec.gc:load_saved", pick="irspec.gc:pick",

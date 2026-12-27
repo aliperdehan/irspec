@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/27 v0.8.9 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/27 v0.8.10 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -444,7 +444,9 @@
 % A short tick pointing up from the label toward the curve reads the same as
 % Spectragryph's own ticks without needing the label's exact vertical gap
 % from the trough (that gap is a free per-peak choice, made in Python).
+% `trough tick=0.8' shortens it for an axis that shows only a part of y (v0.8.10).
 \newcommand{\irspec@irtickval}{3}
+\pgfplotsset{trough tick/.store in=\irspec@irtickval}
 
 % Colours of the trace and its labels (v1.25.0). Three macros, set once per
 % trace by \irspec@pickcolors (below) and read by whatever draws it:
@@ -475,8 +477,8 @@
   \ifirspec@ir@up
     \irspec@irpeak@up{#1}{#2}%
   \else
-    \expanded{\noexpand\draw[\irspec@tickcol, thin]}
-      (axis cs:#1,#2) -- (axis cs:#1,#2+\irspec@irtickval);
+    \expanded{\noexpand\draw[\irspec@tickcol, thin]
+      (axis cs:#1,#2) -- (axis cs:#1,#2+\irspec@irtickval);}%
     \expanded{\noexpand\node[rotate=90, anchor=east, font=\noexpand\scriptsize,
           inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1,
           \irspec@labkeys]}
@@ -529,7 +531,11 @@
 % The width of a four-digit label: measured once, because the body of an axis runs
 % under \nullfont (a box measured there is empty).
 \newdimen\irspec@ir@labwd
-\AtBeginDocument{\setbox\@tempboxa\hbox{\scriptsize 0000}\irspec@ir@labwd=\wd\@tempboxa}
+\newdimen\irspec@ir@digwd
+\newdimen\irspec@ir@dotwd
+\AtBeginDocument{\setbox\@tempboxa\hbox{\scriptsize 0000}\irspec@ir@labwd=\wd\@tempboxa
+  \irspec@ir@digwd=0.25\wd\@tempboxa
+  \setbox\@tempboxa\hbox{\scriptsize .}\irspec@ir@dotwd=\wd\@tempboxa}
 \def\irspec@ir@enlmine{}
 % the x of the first label: the padding point goes there, always inside a zoomed window
 \def\irspec@ir@firstx#1/#2\relax{\def\irspec@ir@padx{#1}}
@@ -579,6 +585,88 @@
     at ([yshift=\irspec@uptick]axis cs:#1,#2) {#1};
 }
 
+% Room below for labels that hang under a deep band (v0.8.10). A rotated label has a fixed
+% length, so on a low axis one under a deep band was cut by the frame. When the call set no
+% ymin (an explicit one wins) nor its own `enlarge y limits', an invisible point moves the
+% bottom just far enough down. Nothing happens when every label fits, so those figures are
+% unchanged. The two pads are the ones irspec measured on this axis (layout.py: the frame
+% stands 0.0985 of the range below it and 0.0017 above); 45pt is what pgfplots takes off
+% `height' for the axis descriptions.
+\ExplSyntaxOn
+\fp_new:N \l__irspec_ir_low_fp
+\fp_new:N \l__irspec_ir_high_fp
+\fp_new:N \l__irspec_ir_need_fp
+\tl_new:N \l__irspec_ir_key_tl
+\cs_new_protected:Npn \irspec@ir@downsetup #1
+  {
+    \pgfkeysgetvalue { /pgfplots/enlarge~y~limits } \irspec@ir@tmpc
+    \pgfkeysgetvalue { /pgfplots/ymin } \irspec@ir@tmpa
+    \bool_lazy_all:nT
+      {
+        { \tl_if_eq_p:NN \irspec@ir@tmpc \irspec@ir@enldefault }
+        { \tl_if_empty_p:N \irspec@ir@tmpa }
+        { ! \tl_if_empty_p:N \irspec@ir@shmin }
+      }
+      { \__irspec_ir_room:n {#1} }
+  }
+\cs_new_protected:Npn \__irspec_ir_limit:nN #1#2
+  {
+    \pgfkeysgetvalue { /pgfplots/#1 } \l__irspec_ir_key_tl
+    \tl_if_empty:NF \l__irspec_ir_key_tl
+      {
+        \pgfmathparse { \l__irspec_ir_key_tl }
+        \fp_set:Nx #2 { \pgfmathresult }
+      }
+  }
+\fp_new:N \l__irspec_ir_xmin_fp
+\fp_new:N \l__irspec_ir_xmax_fp
+\cs_generate_variant:Nn \fp_set:Nn { Nx }
+\cs_new_protected:Npn \__irspec_ir_room:n #1
+  {
+    \fp_set:Nx \l__irspec_ir_low_fp  { \irspec@ir@shmin }
+    \fp_set:Nx \l__irspec_ir_high_fp { \irspec@ir@shmax }
+    \fp_set:Nn \l__irspec_ir_xmin_fp { 650 }
+    \fp_set:Nn \l__irspec_ir_xmax_fp { 4000 }
+    \__irspec_ir_limit:nN { ymax } \l__irspec_ir_high_fp
+    \__irspec_ir_limit:nN { xmin } \l__irspec_ir_xmin_fp
+    \__irspec_ir_limit:nN { xmax } \l__irspec_ir_xmax_fp
+    \pgfmathsetlengthmacro \irspec@ir@tmpb { \pgfkeysvalueof { /pgfplots/height } }
+    \legacy_if:nF { pgfplots@scale@only@axis }
+      { \tl_set:Nx \irspec@ir@tmpb { \dim_eval:n { \irspec@ir@tmpb - 45pt } } }
+    \fp_set_eq:NN \l__irspec_ir_need_fp \l__irspec_ir_low_fp
+    \clist_map_inline:nn {#1} { \__irspec_ir_one:w ##1 \q_stop }
+    \fp_compare:nNnT { \l__irspec_ir_need_fp } < { \l__irspec_ir_low_fp }
+      {
+        \tl_set:Nx \irspec@ir@padlow { \fp_to_decimal:n { round ( \l__irspec_ir_need_fp , 4 ) } }
+        \exp_args:Nx \irspec@ir@point { ( \irspec@ir@padx , \irspec@ir@padlow ) }
+      }
+  }
+% #1 the wavenumber as typed, #2 its label_y: the lower limit that leaves room for this label
+\cs_new_protected:Npn \__irspec_ir_one:w #1 / #2 \q_stop
+  {
+    \fp_compare:nT { \l__irspec_ir_xmin_fp <= #1 <= \l__irspec_ir_xmax_fp }
+      {
+        \tl_set:Nn \irspec@ir@padx {#1}   % a point outside a crop would not count
+        \dim_set:Nn \l_tmpa_dim { \tl_count:n {#1} \irspec@ir@digwd + 2.3pt }
+        \tl_if_in:nnT {#1} { . } { \dim_add:Nn \l_tmpa_dim { \irspec@ir@dotwd - \irspec@ir@digwd } }
+        \tl_set:Nx \l__irspec_ir_key_tl
+          { \fp_eval:n { \dim_to_fp:n { \l_tmpa_dim } / \dim_to_fp:n { \irspec@ir@tmpb } } }
+        % a share f of the axis below label_y y, with the top at h: bottom = (y - f h) / (1 - f);
+        % the limit is the pad above the bottom. More than 0.8 of the axis is not a figure.
+        \fp_compare:nT { 0 < \l__irspec_ir_key_tl < 0.8 }
+          {
+            \fp_set:Nn \l__irspec_ir_need_fp
+              {
+                min ( \l__irspec_ir_need_fp ,
+                  ( ( #2 - \l__irspec_ir_key_tl * \l__irspec_ir_high_fp ) / ( 1 - \l__irspec_ir_key_tl )
+                    + 0.0985 * \l__irspec_ir_high_fp ) / 1.0985 )
+              }
+          }
+      }
+  }
+\ExplSyntaxOff
+\def\irspec@ir@point#1{\addplot[draw=none, forget plot] coordinates {#1};}
+
 % Fires \irspec@irpeak per x/label_y pair. Deliberately NOT \foreach and NOT
 % \pgfplotsforeachungrouped: both were tried and both are broken for this
 % exact job, reproduced in isolation while prototyping, not hypothetical:
@@ -608,7 +696,8 @@
   \ifx\irspec@irpeaklist@chk\@empty
   \else
     \irspec@ir@detect
-    \ifirspec@ir@up\irspec@ir@firstx#1/\relax\relax\irspec@ir@upsetup\fi
+    \irspec@ir@firstx#1/\relax\relax
+    \ifirspec@ir@up\irspec@ir@upsetup\else\expandafter\irspec@ir@downsetup\expandafter{#1}\fi
     \irspec@irpeaklist@i#1,\relax/\relax,%
   \fi
 }
@@ -752,6 +841,27 @@
       \xdef\irspec@ir@trmin{\irspec@ir@y}%
     \fi
     \ifdim\irspec@ir@y pt>\irspec@ir@trmax pt \xdef\irspec@ir@trmax{\irspec@ir@y}\fi
+  \fi
+  \irspec@ir@trackshown}
+% The same between xmin and xmax only: what pgfplots scales y on (v0.8.10).
+\def\irspec@ir@shmin{}
+\def\irspec@ir@shmax{}
+\newif\ifirspec@ir@in
+\newcommand{\irspec@ir@trackshown}{%
+  \irspec@ir@intrue
+  \pgfmathfloatparsenumber{\pgfkeysvalueof{/data point/x}}%
+  \pgfmathfloattofixed{\pgfmathresult}\let\irspec@ir@x\pgfmathresult
+  \pgfkeysgetvalue{/pgfplots/xmin}\irspec@ir@tmpa
+  \ifx\irspec@ir@tmpa\@empty\else\ifdim\irspec@ir@x pt<\irspec@ir@tmpa pt \irspec@ir@infalse\fi\fi
+  \pgfkeysgetvalue{/pgfplots/xmax}\irspec@ir@tmpa
+  \ifx\irspec@ir@tmpa\@empty\else\ifdim\irspec@ir@x pt>\irspec@ir@tmpa pt \irspec@ir@infalse\fi\fi
+  \ifirspec@ir@in
+    \ifx\irspec@ir@shmin\@empty
+      \xdef\irspec@ir@shmin{\irspec@ir@y}\xdef\irspec@ir@shmax{\irspec@ir@y}%
+    \else
+      \ifdim\irspec@ir@y pt<\irspec@ir@shmin pt \xdef\irspec@ir@shmin{\irspec@ir@y}\fi
+      \ifdim\irspec@ir@y pt>\irspec@ir@shmax pt \xdef\irspec@ir@shmax{\irspec@ir@y}\fi
+    \fi
   \fi}
 \newif\ifirspec@ir@hide
 \newcommand{\irspec@ir@yticklabel}{%
@@ -779,7 +889,8 @@
 }
 % a narrow panel (side by side on a slide): a tick every 1000 cm-1 keeps the labels apart
 \pgfplotsset{irspec kind ir narrow/.style={xtick={4000,3000,2000,1000}}}
-\pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}\gdef\irspec@ir@trmax{}}}
+\pgfplotsset{irspec ir reset/.code={\gdef\irspec@ir@trmin{}\gdef\irspec@ir@trmax{}%
+  \gdef\irspec@ir@shmin{}\gdef\irspec@ir@shmax{}}}
 % The recording plot: the trace's data again, invisible, so the visible trace keeps
 % pgfplots' Lua backend (a TeX filter on it would switch that off and move its
 % anti-aliasing by a grey level). Same data, so the axis bounds are unchanged.

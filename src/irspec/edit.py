@@ -36,7 +36,7 @@ automatic picking would find other peaks now.
 
 xmin and xmax (cm-1, wavenumbers; xmax is the left edge) crop the x axis, ymax is the top of the y
 axis (ymin the bottom): the TeX figure, `irspec plot` and `irspec preview` all take them (a crop
-shows less of the spectrum; the y axis still scales to all of it unless ymin/ymax say otherwise).
+shows less of the spectrum; the top of the y axis then fits the part that is left, unless ymax is set).
 `set` refuses a lower limit that is not below its upper one, or, for x set alone, below the other's
 default (650 and 4000) (exit 2, nothing written).
 

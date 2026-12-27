@@ -144,8 +144,8 @@ class Session(unittest.TestCase):
 
     def test_the_kind_is_the_measured_one(self):
         k = kinds.UVVIS
-        self.assertEqual((k.xlim, k.x_descending, k.pad, k.y_scope, k.labels, k.macro),
-                         (None, False, (0.0985, 0.0017), "frame", "apex", "labplot"))
+        self.assertEqual((k.xlim, k.x_descending, k.pad, k.labels, k.macro),
+                         (None, False, (0.0985, 0.0017), "apex", "labplot"))
         self.assertIs(kinds.for_path("uv/a.vspd"), k)
         self.assertEqual(session.filing_folder("A.VSPD"), "uv")
 

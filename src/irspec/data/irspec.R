@@ -51,6 +51,13 @@ y_limits <- function(y, ymin = NULL, ymax = NULL) {
   c(base - LOWER_PAD * span, top + UPPER_PAD * span)
 }
 
+# The y limits of an IR figure: they fit what x shows, as in TeX (layout.frame)
+shown_limits <- function(x, y, xl, fig) {
+  ys <- y[x >= min(xl) & x <= max(xl)]
+  if (!length(ys)) stop(sprintf("no data between %g and %g", min(xl), max(xl)), call. = FALSE)
+  y_limits(ys, fig$ymin, fig$ymax)
+}
+
 y_step <- function(lo, hi) {
   span <- hi - lo
   k <- if (span > 0) floor(log10(span / MAX_Y_INTERVALS)) else 0
@@ -147,7 +154,7 @@ read_figures <- function(path) {
          axis = if (is.null(e$axis)) KINDS[[kind]]$y_label else e$axis,
          peaks = peaks, ymin = e$ymin, ymax = e$ymax, xmin = e$xmin, xmax = e$xmax, stem = sub(if (isTRUE(e$corrected)) "_corrected$" else "_plain$", "", tools::file_path_sans_ext(basename(e$csv))),
          kind = kind, apex = as.numeric(unlist(e$apex)), names = as.character(unlist(e$names)),
-         restrict_y = isTRUE(e$restrict_y))
+         restrict_y = isTRUE(e$restrict_y), leader = e$leader)
   })
   stems <- allocate_names(vapply(figs, function(f) f$csv, character(1)),
                           vapply(figs, function(f) f$stem, character(1)))
@@ -191,8 +198,9 @@ draw <- function(fig, family, caption = TRUE) {
   d <- read.csv(fig$csv)
   names(d)[1:2] <- c("x", "y")
   d <- d[is.finite(d$y) & d$x >= min(XLIM) & d$x <= max(XLIM), ]
-  lim <- y_limits(d$y, fig$ymin, fig$ymax)
   xl <- x_limits(fig$xmin, fig$xmax)
+  lim <- shown_limits(d$x, d$y, xl, fig)
+  leader <- if (is.null(fig$leader)) LEADER_UNITS else fig$leader   # shorter where y shows only a part
   pk <- as.data.frame(fig$peaks); names(pk) <- c("x", "ly")
   pk <- pk[pk$x >= min(xl) & pk$x <= max(xl), ]
   pk$label <- sprintf("%.1f", pk$x)
@@ -201,7 +209,7 @@ draw <- function(fig, family, caption = TRUE) {
     geom_line(colour = TRACE_COLOR, linewidth = gg_lw(TRACE_PT), lineend = "butt", linejoin = "round")
   if (nrow(pk)) {
     p <- p +
-      geom_segment(data = pk, aes(x = x, xend = x, y = ly, yend = ly + LEADER_UNITS),
+      geom_segment(data = pk, aes(x = x, xend = x, y = ly, yend = ly + leader),
                    inherit.aes = FALSE, colour = TICK_COLOR, linewidth = gg_lw(TICK_PT), lineend = "butt") +
       geom_label(data = pk, aes(x = x, y = ly, label = label), inherit.aes = FALSE,
                  angle = 90, hjust = 1, vjust = 0.5, size = gg_size(LABEL_PT), family = family,
@@ -495,8 +503,8 @@ main <- function(argv = commandArgs(trailingOnly = TRUE)) {
       d <- read.csv(f$csv)
       if (f$kind == "ir") {
         d <- d[d[[1]] >= min(XLIM) & d[[1]] <= max(XLIM) & is.finite(d[[2]]), ]
-        lim <- y_limits(d[[2]], f$ymin, f$ymax)
         xl <- x_limits(f$xmin, f$xmax)
+        lim <- shown_limits(d[[1]], d[[2]], xl, f)
         xt <- list(major = seq(4000, 1000, by = -X_MAJOR), minor = X_MINOR)
         xt$major <- xt$major[xt$major <= xl[1] & xt$major >= xl[2]]
       } else {

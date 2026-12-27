@@ -71,7 +71,7 @@ FAKE = dataclasses.replace(
 # A third, shaped like UV-Vis: no fixed frame (the data's own ends), no tick list, y scaled on
 # what is inside the x frame, labels above the band, drawn with \labplot.
 ENDS = dataclasses.replace(
-    FAKE, name="ends", xlim=None, x_ticks=None, x_minor=None, y_scope="frame", labels="apex",
+    FAKE, name="ends", xlim=None, x_ticks=None, x_minor=None, labels="apex",
     pad=kinds.IR.pad,
     macro="labplot", y_label="Absorbance", folders=(("ends", (".ends",)),))
 
@@ -283,10 +283,11 @@ class DataEndedFrame(unittest.TestCase):
         xlim, ylim, _, _ = layout.frame(x, y2, ENDS, xmin=350)
         self.assertEqual(xlim, (350.0, 700.0))
         self.assertAlmostEqual(ylim[1], 2.0 + 0.0017 * 1.0)  # the 4.0 below 300 nm is not in it
-        # IR's y scope is all it shows: a crop does not change y
+        # IR too, as TeX draws it (test_labels_in_a_crop has the measured frame)
         xi = np.linspace(650.0, 4000.0, 400)
         yi = np.where(xi > 3000, 10.0, 90.0)
-        self.assertEqual(layout.frame(xi, yi)[1], layout.frame(xi, yi, xmin=1000, xmax=2000)[1])
+        self.assertLess(layout.frame(xi, yi)[1][0], 10)
+        self.assertGreater(layout.frame(xi, yi, xmin=1000, xmax=2000)[1][0], 80)   # the 10 is not in it
 
     def test_measured_uvvis_frames(self):
         # the frames pgfplots drew for nulabreport's uvvis kind (pdfplumber, 2026-11-11), on the

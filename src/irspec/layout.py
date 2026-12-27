@@ -57,6 +57,13 @@ APEX_LINE_PT = 9.465    # the name's baseline above the number's (\scriptsize's 
 # depth): measured 1.291 above label_y for "2.84" (depth 0.096) and 1.298 for "510".
 APEX_FILL_ALPHA = 0.85  # fill=white, fill opacity=0.85, as IR's labels
 
+# Hanging IR labels again in a frame cut in y (`hang_labels`), in bp of the frame of DEFAULT_SIZE, which
+# is as wide as the TeX figure's on its landscape page and lower, so what fits here fits there.
+HANG_FRAME_PT = ((DEFAULT_SIZE[0] - 0.95) * 72, (DEFAULT_SIZE[1] - 1.1) * 72)
+HANG_WIDE_PT = 10.0     # a rotated label with its white box is this wide: 8 pt and 1 pt on each side
+HANG_DIGIT_PT = 4.0     # a digit of the 8 pt label (four digits, the point and a decimal: 21.76 pt)
+HANG_APART_PT = 3.0     # free space between two labels, one below the other
+
 
 def window(x, y, kind=kinds.IR):
     """The part of the spectrum the figure shows: the kind's default frame (IR: 650 to 4000 cm-1),
@@ -90,16 +97,14 @@ def xlimits(xmin=None, xmax=None, kind=kinds.IR, x=None):
 def frame(x, y, kind=kinds.IR, xmin=None, xmax=None, ymin=None, ymax=None):
     """(xlim, ylim, xw, yw): the frame of a figure of `kind` and the data it draws, from the
     spectrum (x, y) and the figure's limits. The one place every caller (session, preview, edit,
-    matplotlib) works the frame out. The y axis scales on the kind's y_scope: IR on all it shows
-    by default, whatever the crop (TeX does so); UV-Vis on what is inside the x frame (nulabreport's
-    uvvis kind cuts the data to it), both measured on the TeX figure."""
+    matplotlib) works the frame out. The y axis scales on the data inside the x frame, for every
+    kind, as TeX does (measured on the TeX figure: UV-Vis on 2026-11-14; IR on 2026-12-27, the phenacetin
+    cropped to 700-1500 with ymin=20: TeX's frame is 12.66 to 94.59 and this gives 12.66 to 94.60)."""
     xw, yw = window(x, y, kind)
     xlim = xlimits(xmin, xmax, kind, xw)
-    ys = yw
-    if kind.y_scope == "frame":
-        ys = yw[(xw >= min(xlim)) & (xw <= max(xlim))]
-        if not ys.size:
-            raise ValueError(f"no data between {min(xlim):g} and {max(xlim):g} {kind.x_unit}")
+    ys = yw[(xw >= min(xlim)) & (xw <= max(xlim))]
+    if not ys.size:
+        raise ValueError(f"no data between {min(xlim):g} and {max(xlim):g} {kind.x_unit}")
     return xlim, ylimits(ys, ymin, ymax, kind), xw, yw
 
 
@@ -108,7 +113,7 @@ def ylimits(y, ymin=None, ymax=None, kind=kinds.IR):
     are the lowest and the highest value the figure must show (the frame goes a little beyond
     both). The padding is the same fraction of the span from `ymin` to `ymax`, wherever they
     come from: measured on the TeX figure with ymax=100 and 110 (ymin -5), ymax=110 alone and
-    ymin=20 with ymax=105, and the crop of x does not change it (TeX scales y on all the data)."""
+    ymin=20 with ymax=105."""
     top = float(np.max(y)) if ymax is None else float(ymax)
     base = float(np.min(y)) if ymin is None else float(ymin)
     if base == top and (ymin is None or ymax is None):
@@ -131,6 +136,47 @@ def unpadded(ylim, kind=kinds.IR):
     lower, upper = kind.pad
     span = (hi - lo) / (1 + lower + upper)
     return lo + lower * span, hi - upper * span
+
+
+def hang_labels(peaks, automatic, xlim, ylim, whole):
+    """The labels of an IR figure whose y axis shows only a part: ([(x, y, label_y)], leader).
+    `peaks`: (x, y of the band, stored label_y); `automatic`: the label_y that irspec itself gives
+    each of them. Those are made for the whole axis, `whole` y units high, where a label hangs 5
+    below its band and close neighbours are staggered by 5; in a lower frame such steps are too
+    large and push labels out of it.
+
+    None when every label fits, so such a figure stays as it is. Otherwise each label hangs as near
+    its band as it can without touching another, inside the frame; a band above or below the frame
+    has none. A label placed by hand (its height is not the automatic one) stays while it fits.
+    The gap and the `leader` shrink with the frame."""
+    bottom, top = ylim
+    wide, high = HANG_FRAME_PT
+    unit, part = (top - bottom) / high, min(1.0, (top - bottom) / whole)
+    gap, apart = 5.0 * part, HANG_APART_PT * unit
+    near = HANG_WIDE_PT * abs(xlim[0] - xlim[1]) / wide
+    shown = [(x, y, ly, (HANG_DIGIT_PT * (len(f"{x:.1f}") - 0.5) + 2.0) * unit, abs(ly - own) > 0.15)
+             for (x, y, ly), own in zip(peaks, automatic) if min(xlim) <= x <= max(xlim)]
+
+    def fits(ly, long):
+        return ly <= top and ly - long >= bottom
+
+    if all(fits(ly, long) and bottom <= y <= top for _, y, ly, long, _ in shown):
+        return None
+    out = [(x, y, ly) for x, y, ly, long, by_hand in shown if by_hand and fits(ly, long)]
+    taken = [(x, ly, ly - long) for x, _, ly, long, by_hand in shown if by_hand and fits(ly, long)]
+    for x, y, ly, long, by_hand in shown:
+        if by_hand and fits(ly, long) or not bottom <= y <= top:
+            continue
+        beside = [(start, end) for at, start, end in taken if abs(at - x) < near]
+        starts = [y - gap] + sorted((end - apart for _, end in beside if end - apart < y - gap), reverse=True)
+        free = (s for s in starts if fits(s, long)
+                and all(s <= end - apart or s - long >= start + apart for start, end in beside))
+        at = next(free, None)
+        if at is None:                # no room below the band: as low as the frame allows
+            at = max(bottom + long, min(y - gap, top))
+        taken.append((x, at, at - long))
+        out.append((x, y, at))
+    return sorted(out), LEADER_UNITS * part
 
 
 def y_step(lo, hi):

@@ -6,7 +6,7 @@ figure: `csv/STEM.csv` is `irspec vspd convert` (wavelength,absorbance, ascendin
 that is IR's rule). Its peaks are the peak picks stored in the file (`irspec vspd peaks`): the
 ones inside the figure's x frame, labelled 6 % of the frame's span above the band, with the
 `ymax` that leaves room for the labels (without it the labels push the plot onto a page of its
-own: measured, docs/roadmap.md item 6). No pick, no label: irspec does not pick UV-Vis bands
+own: measured, docs/design/plot-kinds.md). No pick, no label: irspec does not pick UV-Vis bands
 itself. The first run writes the picks into manifest.json as `peaks` ([x, label_y] pairs, edited
 there like IR's), and every run takes the apex heights off the trace at those x.
 """

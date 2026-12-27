@@ -127,6 +127,7 @@ A list of objects, in figure order.
 | `apex` | list of number | a kind whose labels stand above the band: the trace's height at each peak, same order as `peaks`; absent for IR |
 | `names` | list of string | GC only: peak names, same order as `peaks` and clamped `apex` |
 | `corrected` | boolean | true when `csv` is the corrected trace of an entry with `process`; absent otherwise. Pictures drop the `_corrected` of the CSV's name |
+| `leader` | number | IR only: the length of a label's leader in y units, default 3; present when a tight y range made the labels hang again, `peaks` then has the new heights and only the bands inside the frame |
 | `restrict_y` | boolean | GC only: data exceed `ymax`; TeX clamps with `restrict y to domain*` |
 
 GC writes `ymax` from its analysis, the detector's `axis` label (baseline-corrected for a

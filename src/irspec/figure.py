@@ -47,6 +47,8 @@ class Figure:
 
     names: Optional[List[str]] = None  # named peaks, same order as peaks/apex (GC)
     restrict_y: Optional[bool] = None  # clamp data above ymax (GC)
+    leader: Optional[float] = None     # IR: the length of a label's leader in y units, else 3; set
+    #                                    with labels hung again in a frame cut in y (layout.hang_labels)
     corrected: Optional[bool] = None   # csv is session's plain/NAME_corrected.csv ("process")
 
     def peaklist(self) -> str:
@@ -59,7 +61,8 @@ class Figure:
         if kind.labels == "apex":
             return ",".join(f"{x:g}/{round(a, 4):g}/{round(ly, 4):g}/{{}}"
                             for (x, ly), a in zip(self.peaks, self.apex))
-        return ",".join(f"{x:.1f}/{ly:.1f}" for x, ly in self.peaks)
+        digits = 1 if self.leader is None else 3
+        return ",".join(f"{x:.1f}/{ly:.{digits}f}" for x, ly in self.peaks)
 
     @classmethod
     def from_entry(cls, entry: dict) -> "Figure":
@@ -72,7 +75,7 @@ class Figure:
             raise ValueError("manifest entry has no 'csv' (the plain CSV to plot)")
         peaks = [(float(p[0]), float(p[1])) for p in entry.get("peaks", [])]
         kw = {k: entry[k] for k in ("axis", "ymin", "ymax", "xmin", "xmax", "width", "height",
-                                                  "names", "restrict_y", "corrected")
+                                                  "names", "restrict_y", "leader", "corrected")
               if k in entry}
         apex = [float(a) for a in entry.get("apex", [])]
         return cls(csv=csv, title=entry.get("title", ""), peaks=peaks, kind=kind, apex=apex, **kw)
@@ -89,7 +92,7 @@ class Figure:
             d["height"] = self.height
         if self.kind != KIND:
             d["kind"] = self.kind
-        for key in ("names", "restrict_y", "corrected"):
+        for key in ("names", "restrict_y", "leader", "corrected"):
             if getattr(self, key) is not None:
                 d[key] = getattr(self, key)
         if self.apex:
@@ -110,7 +113,7 @@ class Figure:
         return cls(csv=Path(os.path.relpath(r["plain_path"], folder)).as_posix(), title=r["title"],
                    axis=r["axis_md"], peaks=r.get("peaks", peaks), ymin=r["ymin"], ymax=r.get("ymax"),
                    xmin=r.get("xmin"), xmax=r.get("xmax"), kind=kind, apex=list(r.get("apex", [])),
-                   names=r.get("names"), restrict_y=r.get("restrict_y"),
+                   names=r.get("names"), restrict_y=r.get("restrict_y"), leader=r.get("leader"),
                    corrected=True if r.get("process") else None)
 
 

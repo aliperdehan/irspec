@@ -167,12 +167,12 @@ export class Plot {
   }
 
   // The part in view as limits of the figure, {xmax: 1800, ...}, in steps of `part` of what is shown. An axis
-  // that shows its whole range is left out, so it stays automatic; y is not when it would follow x.
+  // that shows its whole range is left out, so it stays automatic; not y with a new x, which it would follow.
   viewAsRange(part) {
-    const {limits, y_follows_x: follows} = this.spectrum, {view, whole} = this, limitsOf = {}, wanted = {};
+    const {limits} = this.spectrum, {view, whole} = this, limitsOf = {}, wanted = {};
     const moved = axis => view[axis].some((v, i) => Math.abs(v - whole[axis][i]) > Math.abs(whole[axis][1] - whole[axis][0]) * 1e-6);
     if (moved("x")) wanted.x = view.x;
-    if (moved("y") || wanted.x && follows) {         // the frame goes a little beyond the limits, always by the same part
+    if (moved("y") || wanted.x) {         // the frame goes a little beyond the limits, always by the same part
       const [low, high] = whole.y, inside = v => view.y[0] + (v - low) / (high - low) * (view.y[1] - view.y[0]);
       wanted.y = limits.map(inside);
     }

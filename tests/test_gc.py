@@ -197,8 +197,8 @@ class Session(GcCase):
         k = kinds.GC
         self.assertEqual((k.x_column, k.y_column, k.x_label, k.x_unit, k.y_label),
                          ('time', 'signal', 'Retention time / min', 'min', 'Signal / counts'))
-        self.assertEqual((k.xlim, k.x_descending, k.x_ticks, k.x_minor, k.pad, k.y_scope, k.labels, k.macro),
-                         (None, False, None, None, (0.0985, 0.0017), 'frame', 'apex', 'chromatogram'))
+        self.assertEqual((k.xlim, k.x_descending, k.x_ticks, k.x_minor, k.pad, k.labels, k.macro),
+                         (None, False, None, None, (0.0985, 0.0017), 'apex', 'chromatogram'))
         for path in ('gc/a.raw', 'gc/A.RAW'):
             self.assertIs(kinds.for_path(path), k)
         self.assertEqual(session.filing_folder('A.RAW'), 'gc')
