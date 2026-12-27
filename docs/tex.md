@@ -79,6 +79,7 @@ the y ticks are plain decimals (0, 0.05, 0.1) instead of pgfplots' `5 · 10^-2`
 | `layout` | `auto` | `auto`, `stack`, `side` or `grid`. |
 | `side ratio`, `grid ratio` | `1.1`, `0.9` | The `auto` thresholds on line width over text height. |
 | `panel sep` | `1.5cm` | Space for one column of y labels (and, under the bottom row, for its x labels). A side or grid panel's plot rectangle is (line width minus columns times this) over columns wide. |
+| `stack sep` | `8pt` | Space between panels that stand one above another. |
 | `panel ratio` | `0.65` | A side or grid panel is no taller than this times its width. |
 | `narrow panel` | `6cm` | A side or grid panel narrower than this gets `\scriptsize` tick labels and, for the `ir` kind, a tick every 1000 cm⁻¹, so a slide's labels do not run together. |
 

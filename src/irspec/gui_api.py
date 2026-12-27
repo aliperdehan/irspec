@@ -16,6 +16,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import secrets
@@ -25,8 +26,9 @@ import subprocess
 import sys
 import threading
 
-from . import __version__, edit, export, gui_jobs, kinds, layout, mpl, preview, processing, session, single, spa_peaks
+from . import __version__, compare, edit, export, gui_jobs, kinds, layout, mpl, preview, processing, session, single, spa_peaks
 from . import ir_organize as _io
+from . import ir_corr
 from .figure import FIGURES_NAME
 from .filenames import filename_component
 
@@ -103,7 +105,8 @@ class Api:
                       "/api/revision": lambda query: {"revision": self.revision()},
                       "/api/call": self.tex_call, "/api/job": self.job}
         self.changes = {"/api/edit": self.edit, "/api/try": self.attempt, "/api/undo": self.undo, "/api/redo": self.redo,
-                        "/api/figure": self.figure, "/api/export": self.export, "/api/stop": self.stop}
+                        "/api/figure": self.figure, "/api/export": self.export, "/api/stop": self.stop,
+                        "/api/compare": self.compare, "/api/call": self.tex_call}
 
     def handle(self, path, query):
         """(status, answer) of GET `path`."""
@@ -396,11 +399,44 @@ class Api:
                 ["plot", self.folder, *words, "--formats", SHOWN[by["id"]], *dpi, "--out", out]])
         return {**self._told(job), "command": command_line(["irspec", "plot", self.given, *words])}
 
+    def _compared(self, wish, entries):
+        """(entries, words) of a comparison {files, layout, labels} that the page wishes for; the words are
+        those of `irspec plot DIR`."""
+        files, arrange = (wish.get("files"), wish.get("layout", "together")) if isinstance(wish, dict) else (None, None)
+        if not (isinstance(files, list) and all(isinstance(f, str) for f in files) and arrange in compare.LAYOUTS):
+            raise ApiError(400, f"compare must have files and a layout: {' or '.join(compare.LAYOUTS)}")
+        found = [self._entry(entries, f) for f in files]
+        for entry in found:
+            if self._item(entry)["note"]:
+                raise ApiError(422, self._item(entry)["note"])
+        compare.common_kind(found)
+        return found, ["--compare", *files, *(["--layout", arrange] if arrange != "together" else []),
+                       *(["--no-labels"] if wish.get("labels") is False else [])]
+
+    def compare(self, asked):
+        """About a comparison: the command that draws it and `r`, how alike each spectrum is to the first
+        one (what `irspec corr` prints; null for the first, and where it means nothing)."""
+        found, words = self._compared(asked, self.plan()[1][3])
+        r = [None] * len(found)
+        if kinds.of(found[0]) is kinds.IR:
+            told, curves = [self.spectrum({"file": e["file"]}) for e in found], []
+            for spectrum in told:
+                y = spectrum["trace"]["corrected"] or spectrum["trace"]["raw"]
+                curves.append(tuple(zip(*sorted((a, b) for a, b in zip(spectrum["trace"]["x"], y) if b is not None))))
+            for i in range(1, len(told)):
+                if told[i]["axis"] == told[0]["axis"]:
+                    with self._writing, contextlib.redirect_stderr(io.StringIO()), contextlib.suppress(ValueError):
+                        value = ir_corr.corr(curves[0], curves[i])
+                        r[i] = value if math.isfinite(value) else None
+        return {"r": r, "command": command_line(["irspec", "plot", self.given, *words])}
+
     def export(self, asked):
-        """Write the figure of `file`, or with `all` those of the whole folder, with the program `by` in
-        each of `formats`: `irspec plot --only` or `irspec session`. With `only_say` nothing is
+        """Write the figure of `file`, or with `all` those of the whole folder, or that of the comparison
+        `compare`, with the program `by` in each of `formats`: `irspec plot --only`, `irspec session` or
+        `irspec plot --compare`. With `only_say` nothing is
         done: the answer has the commands and where the files go."""
         by, formats, every = self._drawer(asked), asked.get("formats"), asked.get("all") is True
+        together = asked.get("compare")
         dpi = asked.get("dpi", 300)
         if not isinstance(formats, list) or not all(f in by["formats"] for f in formats):
             raise ApiError(400, f"formats must be a list of {', '.join(by['formats'])}")
@@ -409,6 +445,8 @@ class Api:
         if fine and (type(dpi) is not int or dpi < 1):
             raise ApiError(422, "The resolution must be a whole number above 0.")
         tex = by["id"] == "tex"
+        if together is not None and (every or not tex):
+            raise ApiError(400, "TeX draws a comparison, and one at a time")
         if every and tex:                         # the PDF, the .tex and the .md always come with a session
             lines = [["session", "--build", "latex", *(["--formats", ",".join(pictures), *fine] if pictures else [])]]
         elif not formats:
@@ -416,11 +454,14 @@ class Api:
         elif every:
             lines = [["session", "--build", "none"],
                      ["plot", "--backend", by["id"], "--formats", ",".join(formats), *fine]]
+        elif together is not None:
+            words = self._compared(together, self.plan()[1][3])[1]
+            lines = [["plot", *words, "--backend", "tex", "--formats", ",".join(formats), *fine]]
         else:
             lines = [["plot", "--only", asked.get("file"), "--backend", by["id"], "--formats", ",".join(formats), *fine]]
         with self._writing:
             _, (moves, _, _, entries) = self.plan()
-            if not every:
+            if not every and together is None:
                 note = self._item(self._entry(entries, asked.get("file")))["note"]
                 if note:
                     raise ApiError(422, note)
@@ -469,13 +510,22 @@ class Api:
         return self._answer({"picture": self._save_picture}, "picture", query, stream, length)
 
     def _save_picture(self, query, stream, length):
-        """Into figures/window/, under the name the spectrum's other files get; `part`, the piece of the
-        x axis that is shown, is added to it, so that a detail does not replace the whole."""
+        """Into figures/window/, under the name the spectrum's other files get, or that of the comparison
+        `compare` (a JSON list of files); `part`, the piece of the x axis that is shown, is added to it,
+        so that a detail does not replace the whole."""
         ending, part = query.get("as"), query.get("part", "")
         if ending not in PICTURES or not re.fullmatch(r"([0-9.]+-[0-9.]+)?", part):
             raise ApiError(400, "as must be png or svg, and part two numbers")
         _, (_, _, _, entries) = self.plan()
-        name = session.reference_name(self.folder, self._entry(entries, query.get("file")))
+        if "compare" in query:
+            try:
+                files = json.loads(query["compare"])
+            except ValueError:
+                files = None
+            found = self._compared({"files": files}, entries)[0]
+            name = compare.file_stem([session.reference_name(self.folder, e) for e in found])
+        else:
+            name = session.reference_name(self.folder, self._entry(entries, query.get("file")))
         data = stream.read(length)
         if len(data) != length or not data.startswith(PICTURES[ending]):
             raise ApiError(400, "the picture did not arrive whole")
@@ -528,8 +578,14 @@ class Api:
         return path if os.path.isfile(path) else None
 
     def tex_call(self, query):
-        """What `irspec plot DIR --only FILE --tex-call` prints."""
+        """What `irspec plot DIR --only FILE --tex-call` prints, or with `compare` that of a comparison."""
         _, (_, _, _, entries) = self.plan()
+        wish = query.get("compare")
+        if wish is not None:
+            found = self._compared(wish, entries)[0]
+            with self._writing, contextlib.redirect_stderr(io.StringIO()):
+                return {"call": single.compare_call(self.folder, [e["file"] for e in found],
+                                                    wish.get("layout", "together"), wish.get("labels") is not False)}
         entry = self._entry(entries, query.get("file"))
         with self._writing, contextlib.redirect_stderr(io.StringIO()):       # its warnings are on the page already
             return {"call": single.tex_call(self.folder, entry["file"])}

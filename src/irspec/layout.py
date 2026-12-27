@@ -62,6 +62,7 @@ APEX_FILL_ALPHA = 0.85  # fill=white, fill opacity=0.85, as IR's labels
 HANG_FRAME_PT = ((DEFAULT_SIZE[0] - 0.95) * 72, (DEFAULT_SIZE[1] - 1.1) * 72)
 HANG_WIDE_PT = 10.0     # a rotated label with its white box is this wide: 8 pt and 1 pt on each side
 HANG_DIGIT_PT = 4.0     # a digit of the 8 pt label (four digits, the point and a decimal: 21.76 pt)
+HANG_GAP_PT = 18.0      # 5 %T of the standard figure, the gap between a band and its label
 HANG_APART_PT = 3.0     # free space between two labels, one below the other
 
 
@@ -138,6 +139,11 @@ def unpadded(ylim, kind=kinds.IR):
     return lo + lower * span, hi - upper * span
 
 
+def _long(x):
+    """The length of the label of `x`, in bp."""
+    return HANG_DIGIT_PT * (len(f"{x:.1f}") - 0.5) + 2.0
+
+
 def hang_labels(peaks, automatic, xlim, ylim, whole):
     """The labels of an IR figure whose y axis shows only a part: ([(x, y, label_y)], leader).
     `peaks`: (x, y of the band, stored label_y); `automatic`: the label_y that irspec itself gives
@@ -154,7 +160,7 @@ def hang_labels(peaks, automatic, xlim, ylim, whole):
     unit, part = (top - bottom) / high, min(1.0, (top - bottom) / whole)
     gap, apart = 5.0 * part, HANG_APART_PT * unit
     near = HANG_WIDE_PT * abs(xlim[0] - xlim[1]) / wide
-    shown = [(x, y, ly, (HANG_DIGIT_PT * (len(f"{x:.1f}") - 0.5) + 2.0) * unit, abs(ly - own) > 0.15)
+    shown = [(x, y, ly, _long(x) * unit, abs(ly - own) > 0.15)
              for (x, y, ly), own in zip(peaks, automatic) if min(xlim) <= x <= max(xlim)]
 
     def fits(ly, long):
@@ -165,18 +171,39 @@ def hang_labels(peaks, automatic, xlim, ylim, whole):
     out = [(x, y, ly) for x, y, ly, long, by_hand in shown if by_hand and fits(ly, long)]
     taken = [(x, ly, ly - long) for x, _, ly, long, by_hand in shown if by_hand and fits(ly, long)]
     for x, y, ly, long, by_hand in shown:
-        if by_hand and fits(ly, long) or not bottom <= y <= top:
-            continue
-        beside = [(start, end) for at, start, end in taken if abs(at - x) < near]
-        starts = [y - gap] + sorted((end - apart for _, end in beside if end - apart < y - gap), reverse=True)
-        free = (s for s in starts if fits(s, long)
-                and all(s <= end - apart or s - long >= start + apart for start, end in beside))
-        at = next(free, None)
-        if at is None:                # no room below the band: as low as the frame allows
-            at = max(bottom + long, min(y - gap, top))
-        taken.append((x, at, at - long))
-        out.append((x, y, at))
+        if not (by_hand and fits(ly, long)) and bottom <= y <= top:
+            out.append((x, y, _hang(x, y, long, gap, near, apart, bottom, top, taken)))
     return sorted(out), LEADER_UNITS * part
+
+
+def _hang(x, y, long, gap, near, apart, bottom, top, taken):
+    """The height at which one label, `long` y units, hangs: at `gap` below its band, or under a label
+    that is in the way. `taken` has (x, start, end) of the labels so far, and gets this one."""
+    beside = [(start, end) for at, start, end in taken if abs(at - x) < near]
+    starts = [y - gap] + sorted((end - apart for _, end in beside if end - apart < y - gap), reverse=True)
+    free = (s for s in starts if s <= top and s - long >= bottom
+            and all(s <= end - apart or s - long >= start + apart for start, end in beside))
+    at = next(free, None)
+    if at is None:                    # no room below the band: as low as the frame allows
+        at = max(bottom + long, min(y - gap, top))
+    taken.append((x, at, at - long))
+    return at
+
+
+def hang_together(spectra, xlim, ylim, high=HANG_FRAME_PT[1]):
+    """The labels of several IR spectra on one axis: ([[(x, label_y), ...] of each], leader). `spectra`:
+    the (x, y) of each one's bands; `high`: the frame's height in bp. All labels keep clear of each
+    other, whichever spectrum they are of."""
+    bottom, top = ylim
+    wide = HANG_FRAME_PT[0]
+    unit = (top - bottom) / high
+    gap = HANG_GAP_PT * unit * min(1.0, high / HANG_FRAME_PT[1] + 0.25)     # closer in a low frame
+    near, taken = HANG_WIDE_PT * abs(xlim[0] - xlim[1]) / wide, []
+    out = [[] for _ in spectra]
+    for n, (x, y) in sorted(((n, band) for n, bands in enumerate(spectra) for band in bands), key=lambda b: (b[1][0], b[0])):
+        if min(xlim) <= x <= max(xlim) and bottom <= y <= top:
+            out[n].append((x, _hang(x, y, _long(x) * unit, gap, near, HANG_APART_PT * unit, bottom, top, taken)))
+    return out, LEADER_UNITS * gap / 5.0
 
 
 def y_step(lo, hi):

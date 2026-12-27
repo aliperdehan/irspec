@@ -621,10 +621,15 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
 - **Figure.** This tab shows the figure as it will be exported, drawn by TeX, Python (matplotlib) or R,
   whichever is installed; without any of them there is no such tab. Click the page to enlarge it. A change on the right draws it again; while TeX
   is at work, Python's version stands in. The zoom of the plot does not count here, the range does.
+- **Compare.** Up to six spectra of one kind in one plot, each in its own colour. Click them on the left
+  to add or remove them; one of another kind begins a new comparison. **Together** puts them on one axis,
+  **One above another** gives each its own. Beside each name is its value under the pointer, and for IR `r`,
+  how alike it is to the first one (1 is the same, as [`irspec corr`](#the-other-commands) says).
+  It is only for looking and for Export: `manifest.json` stays as it is.
 - **Export.** Writes this spectrum, or all of them, into the folder and lists the files. Drawn by **Window**,
   it is the plot as you see it in Edit, zoom included, as PNG or SVG in light colours, and nothing else has
   to be installed. **Copy picture** puts it on the clipboard, ready to paste into a report. TeX, Python and
-  R are offered where they are installed and also write PDF and TIFF. With TeX, **The TeX for your own
+  R are offered where they are installed and also write PDF and TIFF. A comparison is drawn by Window or TeX. With TeX, **The TeX for your own
   document** has the call to paste into a report.
   The commands are [`irspec plot --only`](#drawing-without-tex-matplotlib-and-r) and `irspec session`.
   Changing the peaks of UV-Vis and GC comes later ([plan](docs/design/gui.md)).
@@ -685,7 +690,18 @@ irspec plot my_lab_folder/ --only X.SPA --tex-call                # the TeX for 
 ```
 
 It is drawn as `irspec session` would draw it, from its file and
-`manifest.json`. `--backend tex` writes into `figures/` and also knows
+`manifest.json`.
+
+Two to six spectra of one kind in one figure, on one axis or one above another (this needs TeX):
+
+```
+irspec plot my_lab_folder/ --compare X.SPA Y.jdx
+irspec plot my_lab_folder/ --compare X.SPA Y.jdx --layout stacked --no-labels --formats pdf,svg
+```
+
+Each is drawn as in its own figure, and the first is the red one. `--tex-call` prints the TeX here too.
+
+`--backend tex` writes into `figures/` and also knows
 `source`: the folder `X_source/` with the `.tex`, the `.md` and everything they
 read, to build, change or hand on. (That one needs no TeX.)
 Options: `--formats`, `--out`, `--size

@@ -2,6 +2,26 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.11 — 2026-12-27
+
+Pre-edit state: commit `43b45125`.
+
+- **Compare**, a new tab of `irspec gui`: two to six spectra of one kind in one plot, each
+  in its own colour. Click them on the left to add or remove them. **Together** puts them
+  on one axis, **One above another** gives each its own. The panel shows the value of each
+  under the pointer, and for IR how alike it is to the first (the `r` of `irspec corr`).
+  Zooming works as in Edit, and Export writes the comparison as PNG, SVG or, with TeX, as
+  PDF and TeX source. Nothing of it is saved in `manifest.json`.
+- `irspec plot DIR --compare FILE FILE ...` draws the same figure by TeX, with
+  `--layout stacked` for one above another, `--no-labels`, `--formats`, `--out`, `--dpi`
+  and `--tex-call`.
+- TeX: the new key `stack sep` sets the space between stacked panels (8pt, as before), and
+  `irspecblue`, `irspecgreen`, `irspecviolet`, `irspecamber` and `irspecpink` are the colours after
+  `irspecred`.
+- The tabs are always there now; without TeX, matplotlib or R only **Figure** is missing.
+- Fixed: a picture exported or copied from the window could lose its colours and lines when the
+  fonts took a moment to load.
+
 ## v0.8.10 — 2026-12-27
 
 Pre-edit state: commit `4930587f`.

@@ -1,5 +1,6 @@
 // The plot of the Edit tab as a picture of its own: what one sees, without the handles, in light colours, and
 // complete, with its colours and its font inside. An SVG stays sharp and can be changed in other programs.
+import {Comparison} from "/gui/compare.js";
 import {Plot, make} from "/gui/plot.js";
 
 const FONT = "/fonts/STIXTwoText-Regular.ttf", NAME = "STIX Two Text", ITALIC = "/fonts/STIXTwoText-Italic.ttf";
@@ -25,18 +26,19 @@ function paint(node, name, value, more) {
   if (opacity < 1) node.setAttribute(name === "stop-color" ? "stop-opacity" : `${name}-opacity`, String(Number(opacity.toFixed(3))));
 }
 
-// `like`: the plot on the screen, whose view and size are taken, or null for the whole of `spectrum`.
-export async function picture(spectrum, like, size, original) {
+// `spectrum`, with or without the `original` trace, or `compared`: {list, stacked, labelled}. `view`: the
+// part of it to show, or null for the whole.
+export async function picture({spectrum, original, compared, view}, size) {
   const svg = make("svg", {class: "plot light picture"});
   svg.style.width = `${size.width}px`;
   svg.style.height = `${size.height}px`;
   document.body.append(svg);
   try {
-    const plot = new Plot(svg, nobody);
+    const plot = compared ? new Comparison(svg, nobody) : new Plot(svg, nobody);
     plot.bare = true;
-    plot.original = original;
-    plot.show(spectrum);
-    if (like) { plot.view = {x: [...like.x], y: [...like.y]}; plot.draw(); }
+    if (compared) plot.compare(compared.list, compared);
+    else { plot.original = original; plot.show(spectrum); }
+    if (view) { plot.view = {x: [...view.x], y: [...view.y]}; plot.draw(); }
     const slanted = [...svg.querySelectorAll("text")].some(t => getComputedStyle(t).fontStyle === "italic");
     for (const node of svg.querySelectorAll("path, line, rect, circle, text, stop")) {
       if (node.closest("clipPath")) continue;
@@ -67,10 +69,12 @@ export async function picture(spectrum, like, size, original) {
       node.removeAttribute("class");
     }
     for (const node of svg.querySelectorAll("[class], [data-i]")) { node.removeAttribute("class"); node.removeAttribute("data-i"); }
+    // Out of the page before anything is waited for: a plot that is still in it may draw itself again.
+    const {width, height} = size, style = make("style"), whole = make("svg", {width, height, viewBox: `0 0 ${width} ${height}`},
+      make("title", {}, plot.spectrum.title), style, make("rect", {width, height, fill: "#ffffff"}), ...svg.childNodes);
     const faces = await Promise.all([[FONT, "normal"], ...slanted ? [[ITALIC, "italic"]] : []].map(
       async ([path, style]) => `@font-face{font-family:'${NAME}';font-style:${style};src:url(${await font(path)})}`));
-    const {width, height} = size, whole = make("svg", {width, height, viewBox: `0 0 ${width} ${height}`},
-      make("title", {}, spectrum.title), make("style", {}, faces.join("")), make("rect", {width, height, fill: "#ffffff"}), ...svg.childNodes);
+    style.append(faces.join(""));
     return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(whole)}\n`;
   } finally {
     svg.remove();

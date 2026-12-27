@@ -13,8 +13,8 @@ export const CLICK = 4;                  // pixels the pointer may slip and it i
 const THIN = 12;                  // a box thinner than this many pixels takes the whole of that axis
 export const FAST = 10;              // Shift with an arrow key moves a peak this many steps
 const X_TICK_ROOM = 90, Y_TICK_ROOM = 60;   // pixels a labelled tick wants
-const LABEL = {gap: 20, wide: 13, letter: 6.6, apart: 5};   // of the peak labels, in pixels
-const EDGE = {left: 80, right: 28, top: 36, bottom: 84};
+export const LABEL = {gap: 20, wide: 13, letter: 6.6, apart: 5};   // of the peak labels, in pixels
+export const EDGE = {left: 80, right: 28, top: 36, bottom: 84};
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -85,7 +85,7 @@ export function path(xs, ys, toX, toY, from, to) {
   return runs.filter(r => r.length > 1);
 }
 
-const line = run => "M" + run.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join("L");
+export const line = run => "M" + run.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join("L");
 
 export function thumbnail(spectrum, width, height) {
   const {x, raw, corrected} = spectrum.trace, y = corrected || raw;
@@ -107,6 +107,27 @@ export function peakText(spectrum, i) {
 
 export const isIR = spectrum => spectrum?.kind === "ir";
 
+// How far a spectrum reaches with its data and its figure's frame, and how far apart its samples are.
+export function bounds({trace: {x, raw, corrected}, xlim, ylim}) {
+  let low = Math.min(...ylim), high = Math.max(...ylim);
+  for (const ys of [raw, corrected || []]) for (const v of ys) if (v !== null) {
+    if (v < low) low = v;
+    if (v > high) high = v;
+  }
+  const ends = [...xlim, x[0], x[x.length - 1]];
+  return {world: {x: [Math.min(...ends), Math.max(...ends)], y: [low, high]},
+          step: Math.abs(x[x.length - 1] - x[0]) / (x.length - 1)};
+}
+
+// The samples in view and one beyond each end, [from, to).
+export function seen(x, view) {
+  let from = 0, to = x.length;
+  const outside = i => (x[i] - view[0]) * (x[i] - view[1]) > 0;
+  while (from < to && outside(from)) from++;
+  while (to > from && outside(to - 1)) to--;
+  return [Math.max(0, from - 1), Math.min(x.length, to + 1)];
+}
+
 export class Plot {
   // `on` has the page's answers: view(isWhole), place(box of the chosen peak or null), choose(i),
   // add(x), nudge(to), range({xmin: ...}), points([x, ...], moving) and pointer([x, y] or null).
@@ -122,6 +143,7 @@ export class Plot {
     this.bare = false;              // a picture to save: no handles, no veil (picture.js)
     this.placing = false;           // whether clicks place points of the baseline
     this.pulled = null;             // the point on its way, {rest: [x, ...], x, held}
+    this.edge = {...EDGE};          // what stands around the frame, in pixels
     this.past = [];                 // the views from before each zoom, null for the whole; the newest last
     this.box = null;                // the part to zoom to, {x: [left, right], y: [top, bottom]} in the frame's pixels
     this.guide = make("g", {class: "guide"});
@@ -137,15 +159,7 @@ export class Plot {
     this.shift = this.trial = this.drag = this.box = null;
     this.point(null);
     if (!spectrum) { this.chosen = null; this.svg.replaceChildren(); this.on.view(true); this.on.place(null); return; }
-    const {x, raw, corrected} = spectrum.trace;
-    let low = Math.min(...spectrum.ylim), high = Math.max(...spectrum.ylim);
-    for (const ys of [raw, corrected || []]) for (const v of ys) if (v !== null) {
-      if (v < low) low = v;
-      if (v > high) high = v;
-    }
-    const ends = [...spectrum.xlim, x[0], x[x.length - 1]];
-    this.world = {x: [Math.min(...ends), Math.max(...ends)], y: [low, high]};
-    this.step = Math.abs(x[x.length - 1] - x[0]) / (x.length - 1);
+    ({world: this.world, step: this.step} = spectrum.reach || bounds(spectrum));
     const stay = keep && this.view && !this.isWhole();
     const [bottom, top] = spectrum.ylim, was = this.whole?.y;
     this.whole = {x: [...spectrum.xlim], y: trying ? [Math.min(bottom, was[0]), Math.max(top, was[1])] : [bottom, top]};
@@ -266,7 +280,7 @@ export class Plot {
   zoomAt(event, factor) {
     this.leave(true);
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size, part = v => Math.min(1, Math.max(0, v));
-    const px = event.clientX - box.left - EDGE.left, py = event.clientY - box.top - EDGE.top;
+    const px = event.clientX - box.left - this.edge.left, py = event.clientY - box.top - this.edge.top;
     if (px >= 0) this.zoom("x", factor, part(px / w));
     if (px < 0 || py <= h) this.zoom("y", factor, part(1 - py / h));
     this.draw();
@@ -290,7 +304,7 @@ export class Plot {
   // A thin one, or one begun over the numbers of an axis, keeps the whole of the other axis.
   boxed(from, to) {
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size;
-    const place = event => [event.clientX - box.left - EDGE.left, event.clientY - box.top - EDGE.top];
+    const place = event => [event.clientX - box.left - this.edge.left, event.clientY - box.top - this.edge.top];
     const [x0, y0] = place(from), [x1, y1] = place(to);
     const pair = (a, b, most) => [Math.min(a, b), Math.max(a, b)].map(v => Math.min(most, Math.max(0, v)));
     const x = pair(x0, x1, w), y = pair(y0, y1, h);
@@ -444,14 +458,14 @@ export class Plot {
   // The place of the pointer in the spectrum's units, or null outside the frame.
   at(event) {
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size, {x, y} = this.view;
-    const px = (event.clientX - box.left - EDGE.left) / w, py = (event.clientY - box.top - EDGE.top) / h;
+    const px = (event.clientX - box.left - this.edge.left) / w, py = (event.clientY - box.top - this.edge.top) / h;
     return px < 0 || px > 1 || py < 0 || py > 1 ? null : {x: x[0] + (x[1] - x[0]) * px, y: y[1] + (y[0] - y[1]) * py};
   }
 
   // A handle follows the pointer, on round numbers.
   pull(event) {
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size, {axis} = this.drag, [a, b] = this.view[axis];
-    const part = axis === "x" ? (event.clientX - box.left - EDGE.left) / w : 1 - (event.clientY - box.top - EDGE.top) / h;
+    const part = axis === "x" ? (event.clientX - box.left - this.edge.left) / w : 1 - (event.clientY - box.top - this.edge.top) / h;
     this.put(a + (b - a) * Math.min(1, Math.max(0, part)), Math.abs(b - a) / (axis === "x" ? w : h));
   }
 
@@ -485,55 +499,54 @@ export class Plot {
     this.hovered = Boolean(at);
     if (!at) { this.on.pointer(null); return; }
     const {x, raw, corrected} = this.spectrum.trace, value = nearest(x, corrected || raw, at.x);
-    const px = EDGE.left + (at.x - this.view.x[0]) / (this.view.x[1] - this.view.x[0]) * this.size.w;
-    const py = EDGE.top + (this.view.y[1] - value) / (this.view.y[1] - this.view.y[0]) * this.size.h;
-    this.guide.append(make("line", {x1: px, x2: px, y1: EDGE.top, y2: EDGE.top + this.size.h}));
-    if (py >= EDGE.top && py <= EDGE.top + this.size.h) this.guide.append(make("circle", {cx: px, cy: py, r: 3.5}));
+    const px = this.edge.left + (at.x - this.view.x[0]) / (this.view.x[1] - this.view.x[0]) * this.size.w;
+    const py = this.edge.top + (this.view.y[1] - value) / (this.view.y[1] - this.view.y[0]) * this.size.h;
+    this.guide.append(make("line", {x1: px, x2: px, y1: this.edge.top, y2: this.edge.top + this.size.h}));
+    if (py >= this.edge.top && py <= this.edge.top + this.size.h) this.guide.append(make("circle", {cx: px, cy: py, r: 3.5}));
     this.on.pointer([at.x, value]);
+  }
+
+  // The numbers and lines of a y axis `h` pixels high.
+  yAxis(y, toY, h) {
+    const {left} = this.edge, {values, digits} = ticks(...y, h / Y_TICK_ROOM);
+    return values.flatMap(v => [make("line", {class: "grid", x1: left, x2: left + this.size.w, y1: toY(v), y2: toY(v)}),
+                                make("text", {x: left - 22, y: toY(v) + 4.5, "text-anchor": "end"}, number(v, digits))]);
+  }
+
+  xAxis(toX, base, name) {
+    const {left} = this.edge, {w} = this.size, {values, digits} = ticks(...this.view.x, w / X_TICK_ROOM);
+    return [make("line", {class: "axis", x1: left, x2: left + w, y1: base, y2: base}),
+            ...values.flatMap(v => [make("line", {class: "axis", x1: toX(v), x2: toX(v), y1: base, y2: base + 6}),
+                                    make("text", {x: toX(v), y: base + 32, "text-anchor": "middle"}, number(v, digits))]),
+            make("text", {class: "name", x: left + w / 2, y: base + 64, "text-anchor": "middle"}, name)];
   }
 
   draw() {
     if (!this.spectrum) return;
     const {width, height} = this.svg.getBoundingClientRect();
-    const w = width - EDGE.left - EDGE.right, h = height - EDGE.top - EDGE.bottom;
+    const w = width - this.edge.left - this.edge.right, h = height - this.edge.top - this.edge.bottom;
     if (w < 40 || h < 40) return;
     this.size = {w, h};
     this.full = {width, height};
     if (this.isWhole()) this.past = [];
     const s = this.spectrum, {view} = this;
-    const toX = v => EDGE.left + (v - view.x[0]) / (view.x[1] - view.x[0]) * w;
-    const toY = v => EDGE.top + (view.y[1] - v) / (view.y[1] - view.y[0]) * h;
-    const base = EDGE.top + h, right = EDGE.left + w;
+    const toX = v => this.edge.left + (v - view.x[0]) / (view.x[1] - view.x[0]) * w;
+    const toY = v => this.edge.top + (view.y[1] - v) / (view.y[1] - view.y[0]) * h;
+    const base = this.edge.top + h, right = this.edge.left + w;
 
     const frame = make("g"), labels = make("g");
-    const ys = ticks(...view.y, h / Y_TICK_ROOM);
-    for (const v of ys.values) {
-      frame.append(make("line", {class: "grid", x1: EDGE.left, x2: right, y1: toY(v), y2: toY(v)}),
-                   make("text", {x: EDGE.left - 22, y: toY(v) + 4.5, "text-anchor": "end"}, number(v, ys.digits)));
-    }
-    frame.append(make("line", {class: "axis", x1: EDGE.left, x2: right, y1: base, y2: base}));
-    const xs = ticks(...view.x, w / X_TICK_ROOM);
-    for (const v of xs.values) {
-      frame.append(make("line", {class: "axis", x1: toX(v), x2: toX(v), y1: base, y2: base + 6}),
-                   make("text", {x: toX(v), y: base + 32, "text-anchor": "middle"}, number(v, xs.digits)));
-    }
-    frame.append(make("text", {class: "name", x: EDGE.left + w / 2, y: base + 64, "text-anchor": "middle"}, s.x_label),
-                 make("text", {x: EDGE.left, y: 18}, s.axis));
+    frame.append(...this.yAxis(view.y, toY, h), ...this.xAxis(toX, base, s.x_label),
+                 make("text", {x: this.edge.left, y: 18}, s.axis));
 
-    const {x, raw, corrected} = s.trace;
-    let from = 0, to = x.length;                       // the samples in view and one beyond each end
-    const outside = i => (x[i] - view.x[0]) * (x[i] - view.x[1]) > 0;
-    while (from < to && outside(from)) from++;
-    while (to > from && outside(to - 1)) to--;
-    from = Math.max(0, from - 1); to = Math.min(x.length, to + 1);
+    const {x, raw, corrected} = s.trace, [from, to] = seen(x, view.x);
     const curves = make("g", {"clip-path": "url(#inside)"});
     if (corrected && (this.original || this.placing)) {
       const runs = path(x, raw, toX, toY, from, to);
       curves.append(make("path", {class: "original", d: runs.map(line).join("")}));
       if (runs.length) {
-        const start = runs[0].find(p => p.x >= EDGE.left) || runs[0][0];
-        labels.append(make("text", {class: "note", x: EDGE.left + 12,
-          y: Math.min(base - 8, Math.max(EDGE.top + 12, start.y + 18))}, "original"));
+        const start = runs[0].find(p => p.x >= this.edge.left) || runs[0][0];
+        labels.append(make("text", {class: "note", x: this.edge.left + 12,
+          y: Math.min(base - 8, Math.max(this.edge.top + 12, start.y + 18))}, "original"));
       }
     }
     const runs = path(x, corrected || raw, toX, toY, from, to);
@@ -544,19 +557,19 @@ export class Plot {
     const points = make("g");
     this.anchors().forEach((at, i) => {
       const cx = toX(at), cy = toY(nearest(x, raw, at));
-      if (cx < EDGE.left - 1 || cx > right + 1 || cy < EDGE.top - 1 || cy > base + 1) return;
+      if (cx < this.edge.left - 1 || cx > right + 1 || cy < this.edge.top - 1 || cy > base + 1) return;
       points.append(make("rect", {class: this.pulled?.held && at === this.pulled.x ? "anchor held" : "anchor", "data-i": i,
                                   x: cx - 5.5, y: cy - 5.5, width: 11, height: 11, rx: 2.5}));
     });
     this.svg.classList.toggle("placing", this.placing);
 
     this.svg.replaceChildren(make("defs", {},
-      make("clipPath", {id: "inside"}, make("rect", {x: EDGE.left, y: EDGE.top, width: w, height: h})),
-      make("linearGradient", {id: "shade", x1: 0, x2: 0, y1: EDGE.top, y2: base, gradientUnits: "userSpaceOnUse"},
+      make("clipPath", {id: "inside"}, make("rect", {x: this.edge.left, y: this.edge.top, width: w, height: h})),
+      make("linearGradient", {id: "shade", x1: 0, x2: 0, y1: this.edge.top, y2: base, gradientUnits: "userSpaceOnUse"},
         make("stop", {class: "top", offset: 0}), make("stop", {class: "end", offset: 1}))),
       frame, curves, ...this.bare ? [labels, this.peaks(toX, toY, base)] : [
         this.outside(toX, toY, base), labels, this.guide, this.peaks(toX, toY, base), points, this.handles(toX, toY, base)]);
-    if (this.box) this.svg.append(make("rect", {class: "box", x: EDGE.left + this.box.x[0], y: EDGE.top + this.box.y[0],
+    if (this.box) this.svg.append(make("rect", {class: "box", x: this.edge.left + this.box.x[0], y: this.edge.top + this.box.y[0],
       width: this.box.x[1] - this.box.x[0], height: this.box.y[1] - this.box.y[0]}));
     this.svg.setAttribute("aria-label", `${s.title}: ${s.axis} against ${s.x_label}, ${s.peaks.length} peaks`);
     this.on.view(this.isWhole());
@@ -566,18 +579,18 @@ export class Plot {
   outside(toX, toY, base) {
     const {x: [left, right], y: [low, high]} = this.range(), group = make("g", {class: "outside", "clip-path": "url(#inside)"});
     const {w, h} = this.size, l = toX(left), r = toX(right);
-    group.append(make("rect", {x: EDGE.left, y: EDGE.top, width: Math.max(0, l - EDGE.left), height: h}),
-                 make("rect", {x: r, y: EDGE.top, width: Math.max(0, EDGE.left + w - r), height: h}));
+    group.append(make("rect", {x: this.edge.left, y: this.edge.top, width: Math.max(0, l - this.edge.left), height: h}),
+                 make("rect", {x: r, y: this.edge.top, width: Math.max(0, this.edge.left + w - r), height: h}));
     if (this.drag?.axis === "y") {               // the frame stands a little beyond the y range, so only while it moves
       const t = toY(high), b = toY(low);
-      group.append(make("rect", {x: EDGE.left, y: EDGE.top, width: w, height: Math.max(0, t - EDGE.top)}),
-                   make("rect", {x: EDGE.left, y: b, width: w, height: Math.max(0, base - b)}));
+      group.append(make("rect", {x: this.edge.left, y: this.edge.top, width: w, height: Math.max(0, t - this.edge.top)}),
+                   make("rect", {x: this.edge.left, y: b, width: w, height: Math.max(0, base - b)}));
     }
     return group;
   }
 
   handles(toX, toY, base) {
-    const group = make("g"), range = this.range(), right = EDGE.left + this.size.w;
+    const group = make("g"), range = this.range(), right = this.edge.left + this.size.w;
     const add = (axis, end, cx, cy) => {
       const [w, h] = axis === "x" ? [11, 28] : [28, 11], active = this.drag?.axis === axis && this.drag.end === end;
       const node = make("g", {class: `handle ${axis}${active ? " active" : ""}`, "data-axis": axis, "data-end": end},
@@ -591,10 +604,10 @@ export class Plot {
       }
       group.append(node);
     };
-    range.x.forEach((v, end) => { const px = toX(v); if (px > EDGE.left - 1 && px < right + 1) add("x", end, px, base); });
+    range.x.forEach((v, end) => { const px = toX(v); if (px > this.edge.left - 1 && px < right + 1) add("x", end, px, base); });
     range.y.forEach((v, end) => {
       const py = toY(v);
-      if (py > EDGE.top - 1 && py < base + 1) add("y", end, EDGE.left, Math.min(py, base - 26));   // clear of the x handle
+      if (py > this.edge.top - 1 && py < base + 1) add("y", end, this.edge.left, Math.min(py, base - 26));   // clear of the x handle
     });
     return group;
   }
@@ -605,9 +618,9 @@ export class Plot {
     let box = null;
     this.places().forEach((at, i) => {
       const px = toX(at);
-      if (px < EDGE.left - 0.5 || px > EDGE.left + this.size.w + 0.5) return;
+      if (px < this.edge.left - 0.5 || px > this.edge.left + this.size.w + 0.5) return;
       const top = toY(nearest(x, y, at));
-      if (top < EDGE.top - 0.5 || top > base + 0.5) return;
+      if (top < this.edge.top - 0.5 || top > base + 0.5) return;
       const chosen = i === this.chosen && !trial;
       const {value, name} = trial || chosen ? {value: at.toFixed(1), name: "", ...!isIR(s) && peakText(s, i)} : peakText(s, i), long = (name || value).length * LABEL.letter;
       const label = freePlace(taken, px, top, long, up ? -1 : 1);
@@ -632,16 +645,16 @@ export class Plot {
 
 // Where a label starts: as near its band as it can without lying on a label already placed. `way` is 1
 // for labels that hang below the band, -1 for labels that stand above it.
-function freePlace(taken, px, top, long, way) {
+export function freePlace(taken, px, top, long, way, gap = LABEL.gap) {
   const near = taken.filter(t => Math.abs(t.px - px) < LABEL.wide);
-  const starts = [top * way + LABEL.gap, ...near.map(t => t.end + LABEL.apart)].sort((a, b) => a - b);
-  const free = starts.find(start => start >= top * way + LABEL.gap && near.every(
+  const starts = [top * way + gap, ...near.map(t => t.end + LABEL.apart)].sort((a, b) => a - b);
+  const free = starts.find(start => start >= top * way + gap && near.every(
     t => start >= t.end + LABEL.apart || start + long + LABEL.apart <= t.start));
   taken.push({px, start: free, end: free + long});
   return free * way;
 }
 
-function nearest(x, y, at) {
+export function nearest(x, y, at) {
   let best = 0;
   for (let i = 1; i < x.length; i++) if (y[i] !== null && Math.abs(x[i] - at) < Math.abs(x[best] - at)) best = i;
   return y[best];

@@ -25,6 +25,7 @@
   <div>
     <div id="tabs" class="tabs" role="radiogroup" aria-label="View">
       <label title="Change the spectrum"><input type="radio" name="tab" value="edit" checked><span>Edit</span></label>
+      <label title="Several spectra in one plot"><input type="radio" name="tab" value="compare"><span>Compare</span></label>
       <label title="The figure as it will be exported"><input type="radio" name="tab" value="figure"><span>Figure</span></label>
     </div>
     <div id="zoom" role="group" aria-label="Zoom">
@@ -42,6 +43,7 @@
 <main>
   <div id="stage">
     <svg id="plot" class="plot" tabindex="0" role="img"></svg>
+    <svg id="comparison" class="plot" tabindex="0" role="img" hidden></svg>
     <p id="reading"></p>
     <div id="figure" hidden>
       <div id="figure-head">
@@ -119,6 +121,22 @@
       <label class="row" for="distance"><span>Least distance <small>in cm⁻¹</small></span><input id="distance" type="text" inputmode="decimal" autocomplete="off"></label>
       <button id="defaults" type="button" class="link">Back to the defaults</button>
     </div>
+  </section>
+</aside>
+<aside id="compared" aria-label="The comparison" hidden>
+  <section>
+    <h2>Compared</h2>
+    <ul id="compared-list"></ul>
+    <p id="compared-note" class="quiet"></p>
+  </section>
+  <section>
+    <h2 id="arrange-name">Arranged</h2>
+    <div id="arrange" class="choice" role="radiogroup" aria-labelledby="arrange-name">
+      <label title="All on one axis"><input type="radio" name="arrange" value="together" checked><span>Together</span></label>
+      <label title="Each on a y axis of its own"><input type="radio" name="arrange" value="stacked"><span>One above another</span></label>
+    </div>
+    <p id="arrange-note" class="quiet"></p>
+    <label class="row switch">Peak labels <input id="labelled" type="checkbox" role="switch"></label>
   </section>
 </aside>
 <dialog id="ask" aria-labelledby="ask-title">

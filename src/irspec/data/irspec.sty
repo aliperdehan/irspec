@@ -21,7 +21,7 @@
 %   caption size, caption shape, caption label separator and
 %   caption justification set these individually. caption style applies last.
 \NeedsTeXFormat{LaTeX2e}[2022/06/01]
-\ProvidesPackage{irspec}[2026/12/27 v0.8.10 CSV spectrum, calibration and gel figures]
+\ProvidesPackage{irspec}[2026/12/27 v0.8.11 CSV spectrum, calibration and gel figures]
 \RequirePackage{keyval}
 \RequirePackage{xcolor}
 \RequirePackage{etoolbox}
@@ -43,6 +43,12 @@
 
 \providecolor{irspecred}{HTML}{B03A2E}
 \providecolor{irspecgold}{HTML}{E0B154}
+% With irspecred, one colour for each spectrum of a comparison (`irspec plot --compare`).
+\providecolor{irspecblue}{HTML}{2A6FD6}
+\providecolor{irspecgreen}{HTML}{0F8F6F}
+\providecolor{irspecviolet}{HTML}{8A4FC4}
+\providecolor{irspecamber}{HTML}{B97A00}
+\providecolor{irspecpink}{HTML}{C23A7A}
 \providecolor{nuirred}{named}{irspecred}
 \providecolor{nugold}{named}{irspecgold}
 \newcommand{\irspec@tracecolor}{irspecred}
@@ -93,6 +99,7 @@
 \newcommand{\irspec@dflt@sideratio}{1.1}
 \newcommand{\irspec@dflt@gridratio}{0.9}
 \newcommand{\irspec@dflt@panelsep}{1.5cm}
+\newcommand{\irspec@dflt@stacksep}{8pt}
 \newcommand{\irspec@dflt@panelratio}{0.65}
 \newcommand{\irspec@dflt@narrow}{6cm}
 \DeclareKeys[irspecsetup]{
@@ -102,6 +109,7 @@
   side~ratio.code = { \def\irspec@dflt@sideratio{#1} },
   grid~ratio.code = { \def\irspec@dflt@gridratio{#1} },
   panel~sep.code = { \def\irspec@dflt@panelsep{#1} },
+  stack~sep.code = { \def\irspec@dflt@stacksep{#1} },
   panel~ratio.code = { \def\irspec@dflt@panelratio{#1} },
   narrow~panel.code = { \def\irspec@dflt@narrow{#1} },
   trace~color.code = { \def\irspec@tracecolor{#1} },
@@ -1207,6 +1215,7 @@
 \tl_new:N \l__irspec_plot_sideratio_tl
 \tl_new:N \l__irspec_plot_gridratio_tl
 \tl_new:N \l__irspec_plot_panelsep_tl
+\tl_new:N \l__irspec_plot_stacksep_tl
 \tl_new:N \l__irspec_plot_panelratio_tl
 \tl_new:N \l__irspec_plot_stackh_tl
 \tl_new:N \l__irspec_plot_narrow_tl
@@ -1222,6 +1231,7 @@
     side~ratio      .tl_set:N = \l__irspec_plot_sideratio_tl ,
     grid~ratio      .tl_set:N = \l__irspec_plot_gridratio_tl ,
     panel~sep       .tl_set:N = \l__irspec_plot_panelsep_tl ,
+    stack~sep       .tl_set:N = \l__irspec_plot_stacksep_tl ,
     panel~ratio     .tl_set:N = \l__irspec_plot_panelratio_tl ,
     stack~height    .tl_set:N = \l__irspec_plot_stackh_tl ,
     narrow~panel    .tl_set:N = \l__irspec_plot_narrow_tl ,
@@ -1247,6 +1257,7 @@
     \tl_set:No \l__irspec_plot_sideratio_tl { \irspec@dflt@sideratio }
     \tl_set:No \l__irspec_plot_gridratio_tl { \irspec@dflt@gridratio }
     \tl_set:No \l__irspec_plot_panelsep_tl { \irspec@dflt@panelsep }
+    \tl_set:No \l__irspec_plot_stacksep_tl { \irspec@dflt@stacksep }
     \tl_set:No \l__irspec_plot_panelratio_tl { \irspec@dflt@panelratio }
     \tl_set:No \l__irspec_plot_narrow_tl { \irspec@dflt@narrow }
     \tl_clear:N \l__irspec_plot_stackh_tl
@@ -1837,7 +1848,7 @@
         \edef\irspec@irstack@auto
           {
             group~style={group~size=1~by~\the\irspec@irstack@n,
-              vertical~sep=8pt,~x~descriptions~at=edge~bottom},
+              vertical~sep=\l__irspec_plot_stacksep_tl,~x~descriptions~at=edge~bottom},
             height=\the\dimexpr(\irspec@irstack@budget
               -\irspec@irstack@overhead)/\irspec@irstack@n\relax
             \tl_if_blank:VF \l__irspec_plot_stackh_tl { ,height=\l__irspec_plot_stackh_tl }
@@ -1870,7 +1881,7 @@
         \edef\irspec@irstack@auto
           {
             group~style={group~size=\int_eval:n { \l__irspec_lay_cols_int }~by~\int_eval:n { \l__irspec_lay_rows_int },
-              horizontal~sep=\l__irspec_plot_panelsep_tl,~vertical~sep=8pt,
+              horizontal~sep=\l__irspec_plot_panelsep_tl,~vertical~sep=\l__irspec_plot_stacksep_tl,
               x~descriptions~at=\int_if_odd:nTF { \irspec@irstack@n }
                 { \str_if_eq:VnTF \l__irspec_lay_tl { grid } { all } { edge~bottom } } { edge~bottom },
               y~descriptions~at=all},
@@ -2441,6 +2452,7 @@
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_sideratio_tl { \exp_not:V \l__irspec_plot_sideratio_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_gridratio_tl { \exp_not:V \l__irspec_plot_gridratio_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelsep_tl { \exp_not:V \l__irspec_plot_panelsep_tl }
+      \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_stacksep_tl { \exp_not:V \l__irspec_plot_stacksep_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_panelratio_tl { \exp_not:V \l__irspec_plot_panelratio_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_stackh_tl { \exp_not:V \l__irspec_plot_stackh_tl }
       \exp_not:N \tl_set:Nn \exp_not:N \l__irspec_plot_narrow_tl { \exp_not:V \l__irspec_plot_narrow_tl }

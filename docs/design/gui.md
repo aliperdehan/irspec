@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -9,9 +9,15 @@ True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
 - It invents nothing: it calls the same functions as the commands (commands.md, "Principles"). Every change is one that a
   command could make, saved in `manifest.json`; raw files are never changed. The matching command stands under the plot.
 - The look is the author's sketch A2 (2026-12-26). Left: the spectra by kind, each with a small trace. Middle: the plot, with
-  the tabs Edit, Compare (not built) and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
+  the tabs Edit, Compare and Figure, undo and redo, and Export. Right: Title, Range, Clean up, Peaks. A control that does
   not work yet is left out, not greyed.
 - No new dependencies, plain JavaScript, no build step.
+- Compare is a view: it is not saved in the manifest, because no command keeps a comparison. It begins with the spectrum one was
+  looking at, and holds spectra of one kind, since they share the x axis. The colour goes by the place in the list, in the page,
+  in the command and in the TeX, so the three always agree; taking one out moves the ones after it up. Six at most: a
+  seventh colour cannot be told apart. The colours are those of `compare.py` (`COLORS`), checked for contrast and colour
+  blindness on white and on the dark page. Spectra with different y axes can only stand one above another. Labels are off at
+  first on a common axis, where two sets of them are a thicket, and on in separate panels, where the strongest bands get theirs first.
 - Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or in its fields.
   **Use zoom** copies the one to the other (the author's yes, 2026-12-27), after which the plot is whole again. The frame goes a
   little beyond `ymin` and `ymax`, so the page takes that margin off first, or the figure would show more than the plot did.
@@ -71,7 +77,7 @@ True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
 | `gui_server.py` | HTTP and the checks, after pdfmd's `pdfmd_serve/shell.py` |
 | `gui_api.py` | the calls, without HTTP |
 | `gui_jobs.py` | the commands that run beside the page |
-| `data/gui/` | the page: `plot.js` draws, `figure.js` has the Figure tab and Export, `picture.js` makes the plot a picture, `app.js` does the rest |
+| `data/gui/` | the page: `plot.js` draws, `compare.js` draws several, `figure.js` has the Figure tab and Export, `picture.js` makes the plot a picture, `app.js` does the rest |
 
 | Call | Answer |
 |---|---|
@@ -87,6 +93,7 @@ True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
 | `GET /api/job?id=`, `POST /api/stop` | how a figure or an export stands (a figure asked for twice is stopped when both have left): `running`, `done` with its `files`, `failed` with the `error`, `stopped` |
 | `GET /made?id=&n=` | file `n` of a job that is done, as it is |
 | `GET /api/call?file=` | what `irspec plot --only FILE --tex-call` prints |
+| `POST /api/compare` | `files`, `layout`, `labels`: the command that draws them and `r`, the likeness of each to the first (`irspec corr`). The same three as `compare` in `/api/export` and in a POST to `/api/call` mean the comparison; `/api/picture?compare=` has the files as a JSON list |
 | `GET /api/revision` | a code that changes with the manifest, `cas_names.json`, an input file or `plain/` |
 
 - The checks, in this order: the Host is this server, the Origin too when there is one, then the key. The key is new each
@@ -99,6 +106,7 @@ True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
   drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
   listed before "more", the steps of a sliding number with the pixels for one step, and the ends of the sliders: stiffness 10² to
   10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`); 0.25 s between two questions about a running command, and
+  the space between compared panels and from a band to its label there (`compare.js`),
   1440 pixels for the enlarged page (`figure.js`, `app.css`); 200 dpi for R's figure in the tab (`gui_api.py`); 0.1 s between two
   looks at a command and the last 900 characters of its error (`gui_jobs.py`).
 - `file` is looked up in the list and never used as a path, so only listed files are opened.
@@ -109,7 +117,7 @@ True as of irspec 0.8.10 (2026-12-27). How to use it: README.md, "In a window".
 One version for each, and the author tries it before the next.
 
 ### Later
-Not built. The Compare tab, controls for the peaks of UV-Vis and GC, `peak_a` for a QUANT-IR file, dropped pictures,
+Not built. Controls for the peaks of UV-Vis and GC, `peak_a` for a QUANT-IR file, dropped pictures,
 calibrations in the plot, and the Mac and Windows shells. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
 
 ## Known limits of handing it out

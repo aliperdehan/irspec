@@ -2,6 +2,7 @@
 // sends each change as the words of one `irspec edit` command.
 // Titles and names come from files, so they are only ever set as text, never as HTML.
 import {CLICK, FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, round, roundStep, thumbnail} from "/gui/plot.js";
+import {Comparison} from "/gui/compare.js";
 import {figures} from "/gui/figure.js";
 
 const GROUPS = {ir: "IR", uvvis: "UV-Vis", gc: "GC", calibration: "Calibration"};
@@ -12,6 +13,7 @@ const STEPS = 1000;               // a number of the range slides in about this 
 const PICKER_STEP = {threshold: 0.1, prominence: 0.1, distance: 0.5};
 const STIFFNESS = [2, 9];          // the slider's ends, as powers of ten
 const SMOOTHING = 31;             // its widest window in points, unless a wider one is stored
+const COMPARED = 6;               // spectra in one comparison: as many as there are colours (compare.py)
 const PER_STEP = {drag: 2, scroll: 12};         // pixels for one step of a number
 
 const ENDS = [["x0", "x", 0], ["x1", "x", 1], ["y0", "y", 0], ["y1", "y", 1]];   // the fields of the range
@@ -20,7 +22,8 @@ const $ = id => document.getElementById(id);
 const state = {folder: null, spectra: new Map(), file: null, round: 0, stale: true, allChips: false,
                last: null,        // {file, command} of the newest change
                move: null,        // {file, from, to, timer} of a peak on its way
-               slide: null};      // {input, value, step, timer, save} of a number on its way
+               slide: null,       // {input, value, step, timer, save} of a number on its way
+               compared: {files: [], stacked: false, labelled: {together: false, stacked: true}, r: [], round: 0}};      // the Compare tab
 const plot = new Plot($("plot"), {
   view: showWaysBack,
   place: placeBubble, pointer: showReading,
@@ -29,6 +32,10 @@ const plot = new Plot($("plot"), {
   nudge: peakNudged,
   range: (key, value) => change([state.file, "set", `${key}=${value}`]),
   points: placePoints,
+});
+const comparison = new Comparison($("comparison"), {
+  view: whole => { $("whole").hidden = whole; if (!comparison.hovered) showCompare(null); },
+  place() {}, pointer: showCompare, choose() {}, add() {},
 });
 
 const figure = figures({
@@ -40,24 +47,33 @@ const figure = figures({
     await rest;
     return state.folder.spectra.map(s => state.spectra.get(s.file)).filter(s => s && !s.failed);
   },
-  plot: () => ({spectrum: plot.spectrum, view: plot.isWhole() ? null : plot.view, size: plot.full, original: plot.original}),
+  plot: () => ({view: shown().isWhole() ? null : shown().view, size: shown().full,
+                ...comparing() ? {compared: {list: comparison.list, stacked: comparison.stacked, labelled: comparison.labelled}}
+                               : {spectrum: plot.spectrum, original: plot.original}}),
+  comparison: () => comparing() ? wished() : null,
 });
 
 // ---- the tabs -----------------------------------------------------------------------------------------
 // The panel serves both: in the Figure tab a change draws the figure again.
 const tab = () => document.querySelector("#tabs input:checked").value;
+const comparing = () => tab() === "compare", shown = () => comparing() ? comparison : plot;
 
 async function showTab(name) {
   if (!state.folder) name = "edit";
   document.querySelector(`#tabs [value=${name}]`).checked = true;
   const drawn = name === "figure";
-  if (drawn) { if (plot.placing) setPlacing(false); choosePeak(null); await settled(); }
+  if (name !== "edit") { if (plot.placing) setPlacing(false); choosePeak(null); await settled(); }
   if (tab() !== name) return;                    // turned back meanwhile
-  $("plot").toggleAttribute("hidden", drawn);
+  $("plot").toggleAttribute("hidden", name !== "edit");
+  $("comparison").toggleAttribute("hidden", !comparing());
   $("reading").hidden = $("zoom").hidden = drawn;
   if (!drawn) $("figure").hidden = true;
   figure.turn(drawn);
-  if (!drawn && state.folder) showChosen(true);
+  $("compared").hidden = !comparing();
+  if (!state.folder) return;
+  if (comparing()) beginComparing();
+  markList();
+  showChosen(true);
 }
 for (const input of document.querySelectorAll("#tabs input")) input.addEventListener("change", () => showTab(input.value));
 
@@ -201,7 +217,7 @@ function setFolder(folder) {
   const order = Object.keys(GROUPS);             // as listed: by kind, then in the manifest's order
   folder.spectra.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   state.folder = folder;
-  $("tabs").hidden = !folder.drawers.some(d => d.shows);      // no TeX, matplotlib or R: Edit is all there is
+  document.querySelector("#tabs [value=figure]").parentNode.hidden = !folder.drawers.some(d => d.shows);      // no TeX, matplotlib or R
   for (const which of ["undo", "redo"]) {
     const button = $(which), name = which === "undo" ? "Undo" : "Redo";
     button.disabled = !folder[which];
@@ -225,20 +241,35 @@ function drawList() {
     heading.textContent = title;
     list.append(heading, ...groups.get(kind).map(listItem));
   }
+  markList();
   if (focused) button(focused)?.focus();
+}
+
+// What is chosen in Edit, or the spectra that are compared, each in its colour.
+function markList() {
+  const {spectra} = state.folder, {files} = state.compared, kind = spectra.find(s => s.file === files[0])?.kind;
+  for (const node of $("list").querySelectorAll("button")) {
+    const {file} = node.dataset, item = spectra.find(s => s.file === file), i = files.indexOf(file);
+    node.className = item.note ? "item bare" : "item";
+    node.title = file;
+    node.removeAttribute("aria-pressed");
+    node.removeAttribute("aria-current");
+    if (comparing()) {
+      node.setAttribute("aria-pressed", String(i >= 0));
+      if (i >= 0) node.classList.add(`c${i + 1}`);
+      if (kind && item.kind !== kind) { node.classList.add("other"); node.title = `${file}: another kind, so it begins a new comparison`; }
+    } else if (file === state.file) node.setAttribute("aria-current", "true");
+  }
 }
 
 function listItem(item) {
   const node = document.createElement("button"), text = document.createElement("span");
   node.type = "button";
-  node.className = item.note ? "item bare" : "item";
   node.dataset.file = item.file;
-  node.title = item.file;
-  if (item.file === state.file) node.setAttribute("aria-current", "true");
   text.textContent = item.title;
   node.append(make("svg", {viewBox: `0 0 ${THUMB.join(" ")}`, "aria-hidden": "true"},
                    make("path", {class: "area"}), make("path", {class: "line"})), text);
-  node.addEventListener("click", () => choose(item.file));
+  node.addEventListener("click", () => comparing() ? compareToo(item.file) : choose(item.file));
   return node;
 }
 
@@ -260,13 +291,12 @@ async function choose(file) {
   state.allChips = false;
   if (plot.placing) setPlacing(false);
   notice();
-  for (const b of $("list").querySelectorAll("button")) {
-    if (b.dataset.file === file) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
-  }
+  markList();
   showChosen();
 }
 
 function showChosen(keep = false) {
+  if (comparing()) { showCompared(true); return; }
   const item = state.folder.spectra.find(s => s.file === state.file), spectrum = state.spectra.get(state.file);
   if (!item) {
     plot.show(null);
@@ -426,6 +456,94 @@ function drawChips(spectrum) {
   more.textContent = state.allChips ? "Show fewer" : `${hidden} more`;
 }
 
+// ---- several spectra ---------------------------------------------------------------------------------
+// The comparison is only looked at and exported: nothing of it is saved in manifest.json.
+const wished = () => ({files: comparison.list.map(s => s.file), layout: comparison.stacked ? "stacked" : "together", labels: comparison.labelled});
+
+// It begins with the spectrum one was looking at, and stays as it was when one comes back to it.
+function beginComparing() {
+  const {spectra} = state.folder, {compared} = state, item = spectra.find(s => s.file === state.file);
+  const kind = spectra.find(s => s.file === compared.files[0])?.kind;
+  if (item && !item.note && item.kind !== kind) compared.files = [item.file];
+}
+
+function compareToo(file) {
+  const {spectra} = state.folder, {compared} = state, item = spectra.find(s => s.file === file);
+  notice();
+  if (item.note) { notice(item.note); return; }
+  if (compared.files.includes(file)) compared.files = compared.files.filter(f => f !== file);
+  else if (spectra.find(s => s.file === compared.files[0])?.kind !== item.kind) compared.files = [file];
+  else if (compared.files.length >= COMPARED) { notice(`At most ${COMPARED} spectra can be compared: more colours cannot be told apart.`); return; }
+  else compared.files.push(file);
+  markList();
+  showCompared(true);
+}
+
+async function showCompared(keep = false) {
+  const {compared, folder} = state, round = ++compared.round;
+  compared.files = compared.files.filter(file => folder.spectra.some(s => s.file === file && !s.note));
+  const list = compared.files.map(file => state.spectra.get(file)).filter(s => s && !s.failed), several = list.length > 1;
+  const axes = [...new Set(list.map(s => s.axis))];
+  $("panel").hidden = true;
+  $("export").hidden = !several;
+  say(compared.files.length ? null : folder.spectra.length ? "Click the spectra on the left that you want to compare." : `No spectra here yet. Drop ${folder.takes.join(", ")} files on this page.`);
+  const stacked = compared.stacked || axes.length > 1, arranged = stacked ? "stacked" : "together";
+  comparison.compare(list, {stacked, labelled: compared.labelled[arranged]}, keep);
+  $("labelled").checked = compared.labelled[arranged];
+  compared.r = [];
+  drawCompared(list);
+  $("compared-note").textContent = several ? "" : "Click more spectra on the left to add them.";
+  $("arrange-note").textContent = axes.length > 1 ? `${axes.join(" and ")} cannot share an axis.` : "";
+  for (const input of $("arrange").querySelectorAll("input")) {
+    input.checked = (input.value === "stacked") === Boolean(comparison.stacked);
+    input.disabled = input.value === "together" && axes.length > 1;
+  }
+  $("command").textContent = folder.command;
+  if (!several) return;
+  try {
+    const {r, command} = await post("/api/compare", wished());
+    if (round !== compared.round || !comparing()) return;
+    compared.r = r;
+    $("command").textContent = command;
+    drawCompared(list);
+  } catch (error) {
+    if (round === compared.round && comparing()) notice(error.message);
+  }
+}
+
+function drawCompared(list) {
+  const {r} = state.compared;
+  $("compared-list").replaceChildren(...list.map(({title, file}, i) => {
+    const li = document.createElement("li"), mark = document.createElement("i"), name = document.createElement("span");
+    const value = document.createElement("output"), remove = document.createElement("button");
+    li.className = `c${i + 1}`;
+    name.textContent = title;
+    Object.assign(remove, {type: "button", textContent: "×", title: "Take it out of the comparison"});
+    remove.setAttribute("aria-label", `Take ${title} out`);
+    remove.addEventListener("click", () => compareToo(file));
+    li.append(mark, name, value, remove);
+    if (typeof r[i] === "number") {
+      const like = document.createElement("small");
+      like.textContent = `r = ${r[i].toFixed(3)} with the first`;
+      like.title = "How alike the two curves are, 1 for the same: what irspec corr says";
+      li.append(like);
+    }
+    return li;
+  }));
+}
+
+// The place of the pointer above the plot, the value of each spectrum there beside its name.
+function showCompare(at) {
+  const {spectrum} = comparison, rows = $("compared-list").querySelectorAll("output");
+  rows.forEach((row, i) => { const v = at?.values[i] ?? null; row.textContent = v === null ? "" : number(v, Math.abs(v) >= 10 ? 1 : 3); });
+  if (!comparing()) return;
+  $("reading").textContent = !spectrum ? "" : at ? number(at.x, spectrum.kind === "gc" ? 2 : 1) + (unit[spectrum.kind][0] || " cm⁻¹")
+    : comparison.stacked ? "" : comparison.isWhole() ? "Drag a box to zoom in, scroll to move." : BACK;
+}
+
+for (const input of $("arrange").querySelectorAll("input")) input.addEventListener("change", () => { state.compared.stacked = input.value === "stacked"; showCompared(true); });
+$("labelled").addEventListener("change", () => { state.compared.labelled[wished().layout] = $("labelled").checked; showCompared(true); });
+
 // ---- the chosen peak ---------------------------------------------------------------------------------
 async function choosePeak(i) {
   if (i !== null && tab() === "figure") await showTab("edit");          // only the plot can show it
@@ -481,10 +599,13 @@ async function removePeak() {
   await change([state.file, "peak", "remove", String(x)]);
 }
 
+const BACK = "Right-click, or click with two fingers, to zoom back out.";
+
 function showReading(at) {
+  if (comparing()) return;
   const {spectrum} = plot, line = $("reading");
   if (!spectrum || !at) {
-    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : !plot.isWhole() ? "Right-click, or click with two fingers, to zoom back out." : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
+    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : !plot.isWhole() ? BACK : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
     return;
   }
   const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
@@ -683,10 +804,10 @@ $("many").addEventListener("change", () => {
 });
 
 // ---- buttons and keys --------------------------------------------------------------------------------
-for (const [id, zoom] of [["in", () => plot.zoomBy(ZOOM_PER_CLICK)], ["out", () => plot.zoomBy(1 / ZOOM_PER_CLICK)], ["whole", () => plot.reset()]]) {
+for (const [id, zoom] of [["in", () => shown().zoomBy(ZOOM_PER_CLICK)], ["out", () => shown().zoomBy(1 / ZOOM_PER_CLICK)], ["whole", () => shown().reset()]]) {
   $(id).addEventListener("click", event => {
-    if (plot.spectrum) zoom();
-    if (event.detail) $("plot").focus({preventScroll: true});      // clicked, not pressed: the next key is for the plot
+    if (shown().spectrum) zoom();
+    if (event.detail) shown().svg.focus({preventScroll: true});      // clicked, not pressed: the next key is for the plot
   });
 }
 $("undo").addEventListener("click", () => history("undo"));
@@ -705,8 +826,8 @@ document.addEventListener("keydown", event => { if (event.key === "Escape" && pl
 // Safari leaves the keyboard with nobody after a click on a button: such a key is meant for the plot.
 document.addEventListener("keydown", event => {
   if (event.target !== document.body || tab() === "figure" || document.querySelector("dialog[open]") || event.metaKey || event.ctrlKey || event.altKey || event.key === "Tab") return;
-  $("plot").focus({preventScroll: true});
-  if (!$("plot").dispatchEvent(new KeyboardEvent("keydown", {key: event.key, shiftKey: event.shiftKey, cancelable: true}))) event.preventDefault();
+  shown().svg.focus({preventScroll: true});
+  if (!shown().svg.dispatchEvent(new KeyboardEvent("keydown", {key: event.key, shiftKey: event.shiftKey, cancelable: true}))) event.preventDefault();
 });
 document.addEventListener("keydown", event => {
   if (!(event.metaKey || event.ctrlKey) || event.altKey || document.querySelector("dialog[open]")) return;
@@ -756,7 +877,8 @@ async function addFiles(files, folders) {
   if (first) {
     await load().catch(() => { state.stale = true; });
     const added = state.folder.spectra.find(s => s.file.endsWith(`/${first}`));
-    if (added) await choose(added.file);
+    if (added && !comparing()) await choose(added.file);
+    else if (added && !state.compared.files.includes(added.file)) { await rest; compareToo(added.file); }
   }
   notice(trouble.join(" "));
 }
@@ -787,7 +909,7 @@ async function load() {
     const again = state.spectra.has(file) && !state.spectra.get(file).failed;
     state.spectra.set(file, answer);
     drawThumb(file);
-    if (file === state.file) showChosen(!first && again);
+    if (comparing() ? state.compared.files.includes(file) : file === state.file) showChosen(!first && again);
   }));
   rest = Promise.all(waiting);
   rest.catch(() => {});                          // said by whoever waits for it

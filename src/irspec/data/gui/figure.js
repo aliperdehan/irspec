@@ -12,7 +12,8 @@ const $ = id => document.getElementById(id);
 
 // `page`: ask(path), post(path, body), file(), folder(), mayDraw() for a spectrum without trouble,
 // sortFirst() asks before loose files are sorted, settled() saves what is on its way, reload(), say(text),
-// spectra() that can be drawn, plot() as it stands on the screen.
+// spectra() that can be drawn, plot() as it stands on the screen, comparison(): {files, layout, labels} in
+// the Compare tab, otherwise null.
 export function figures(page) {
   let on = false, by = null, wanted = null, running = [], shown = null;
   const drawers = () => [WINDOW, ...page.folder().drawers], drawer = id => drawers().find(d => d.id === id);
@@ -102,9 +103,11 @@ export function figures(page) {
 
   // ---- Export -------------------------------------------------------------------------------------
   const chosen = new Set(FIRST);
+  let compared = null;            // what the open dialog is about: a comparison, or null
   let with_ = null, busy = null, asked = 0, forced = false;
-  const every = () => document.querySelector("#which input:checked").value === "all";
-  const wish = () => ({file: page.file(), all: every(), by: with_, dpi: dpi(),
+  const every = () => !compared && document.querySelector("#which input:checked").value === "all";
+  const choice = () => compared ? drawers().filter(d => ["window", "tex"].includes(d.id)) : drawers();
+  const wish = () => ({...compared && {compare: compared}, file: page.file(), all: every(), by: with_, dpi: dpi(),
                        formats: drawer(with_).formats.filter(f => chosen.has(f) && !(every() && with_ === "tex" && f === "source"))});
 
   const dpi = () => Number($("dpi").value), badDpi = () => chosen.has("png") && (!Number.isInteger(dpi()) || dpi() < 1);
@@ -122,11 +125,11 @@ export function figures(page) {
       return label;
     }));
     $("dpi-row").hidden = !["png", "tiff"].some(f => chosen.has(f) && formats.includes(f));
-    $("call-row").hidden = !tex || !page.mayDraw();
+    $("call-row").hidden = !tex || !(compared || page.mayDraw());
     $("export-same").hidden = $("export-command").hidden = own;
     $("export-copy").hidden = !own || all;
     $("export-copy").textContent = "Copy picture";
-    $("export-also").textContent = own ? (all ? "Each spectrum as Edit shows it at first, in light colours." : "Just as you see it in Edit, in light colours.") : !all ? "" : tex ? "One PDF for all, a picture of each, and the Markdown and the CSVs with it."
+    $("export-also").textContent = own ? (all ? "Each spectrum as Edit shows it at first, in light colours." : "Just as you see it, in light colours.") : !all ? "" : tex ? "One PDF for all, a picture of each, and the Markdown and the CSVs with it."
       : "A file for each spectrum, and the Markdown and the CSVs with it.";
     if (own) {
       const none = !formats.some(f => chosen.has(f));
@@ -164,15 +167,16 @@ export function figures(page) {
 
   async function open() {
     await page.settled();
-    const many = page.folder().spectra.length, able = page.mayDraw();
-    with_ = on ? by : drawer(with_) ? with_ : "window";         // what one looks at, else what was taken last
+    compared = page.comparison();
+    const many = page.folder().spectra.length, able = Boolean(compared) || page.mayDraw();
+    with_ = on ? by : choice().some(d => d.id === with_) ? with_ : "window";    // what one looks at, else what was taken last
     $("which-all").textContent = `All ${many}`;
-    $("which").hidden = many < 2 || !able;
+    $("which").hidden = many < 2 || !able || Boolean(compared);
     // What cannot be drawn leaves only the whole folder to export; the next one is itself again.
     if (!able || forced) document.querySelector(`#which [value=${able ? "one" : "all"}]`).checked = true;
     forced = !able;
-    $("by-name").hidden = $("by").hidden = drawers().length < 2;
-    radios($("by"), "by", drawers(), with_, id => { with_ = id; describe(); });
+    $("by-name").hidden = $("by").hidden = choice().length < 2;
+    radios($("by"), "by", choice(), with_, id => { with_ = id; describe(); });
     $("call-row").open = false;
     stage("form");
     describe();
@@ -182,16 +186,17 @@ export function figures(page) {
   // The window's own pictures, one file after the other. Stop ends it after the one being made.
   async function own() {
     const now = page.plot(), {all, formats} = wish(), files = [];
-    const list = all ? (await page.spectra()).map(spectrum => ({spectrum, view: null})) : [now];
+    const list = all ? (await page.spectra()).map(spectrum => ({spectrum, view: null, original: now.original})) : [now];
     busy = "own";
     stage("running", "Writing…");
-    for (const {spectrum, view} of list) {
-      const svg = await picture(spectrum, view, now.size, now.original);
+    for (const what of list) {
+      const svg = await picture(what, now.size), {view} = what, spectrum = what.spectrum || what.compared.list[0];
+      const name = what.compared ? `compare=${encodeURIComponent(JSON.stringify(compared.files))}` : `file=${encodeURIComponent(spectrum.file)}`;
       const part = view ? `&part=${view.x.map(v => Number(v.toFixed(spectrum.kind === "gc" ? 2 : 0))).join("-")}` : "";
       for (const format of formats) {
         if (busy !== "own") return {state: "stopped"};
         const body = format === "svg" ? new Blob([svg]) : await png(svg, now.size, dpi());
-        const made = await page.ask(`/api/picture?file=${encodeURIComponent(spectrum.file)}&as=${format}${part}`,
+        const made = await page.ask(`/api/picture?${name}&as=${format}${part}`,
           {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body});
         files.push({...made.files[0], id: made.id});
       }
@@ -200,10 +205,10 @@ export function figures(page) {
   }
 
   async function copy() {
-    const {spectrum, view, size, original} = page.plot(), button = $("export-copy");
+    const now = page.plot(), button = $("export-copy");
     try {
       // Safari allows it only within the click, so the picture is promised and made afterwards.
-      const made = picture(spectrum, view, size, original).then(svg => png(svg, size, dpi()));
+      const made = picture(now, now.size).then(svg => png(svg, now.size, dpi()));
       await navigator.clipboard.write([new ClipboardItem({"image/png": made})]);
       button.textContent = "Copied";
     } catch (error) {
@@ -271,7 +276,7 @@ export function figures(page) {
     if (!$("call-row").open) return;
     $("call").textContent = "…";
     $("copy").textContent = "Copy";
-    try { $("call").textContent = (await page.ask(`/api/call?file=${encodeURIComponent(page.file())}`)).call; }
+    try { $("call").textContent = (await (compared ? page.post("/api/call", {compare: compared}) : page.ask(`/api/call?file=${encodeURIComponent(page.file())}`))).call; }
     catch (error) { $("call").textContent = error.message; }
   });
   $("copy").addEventListener("click", async () => {

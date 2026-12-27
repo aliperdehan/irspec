@@ -11,7 +11,7 @@ import os
 import shutil
 import tempfile
 
-from . import edit, export, layout, mpl, plot, session, texout
+from . import compare, edit, export, layout, mpl, plot, session, texout
 from . import ir_organize as _io
 from .export import ExportError
 
@@ -50,6 +50,42 @@ def worked_out(folder, name):
             raise ExportError(text) from err
 
 
+@contextlib.contextmanager
+def compared(folder, names, arrange="together", labels=True):
+    """(work, stem, [Comparison]) of the entries that `names` mean, like `worked_out` for one."""
+    try:
+        _, _, _, entries = session.plan_folder(os.path.abspath(folder))
+        wanted = [entries[edit.find_entry(entries, name)] for name in names]
+        compare.common_kind([e for e in wanted if e.get("kind") != session.CALIBRATION])
+    except (OSError, ValueError, edit.EditError) as err:
+        raise ExportError(str(err)) from err
+    with contextlib.ExitStack() as opened:
+        parts = []
+        for entry in wanted:
+            work, stem, figures = opened.enter_context(worked_out(folder, entry["file"]))
+            parts.append((work, stem, figures[0]))
+        work = os.path.realpath(opened.enter_context(tempfile.TemporaryDirectory(prefix="irspec-")))
+        both = compare.gather(work, parts, arrange, labels)
+        yield work, compare.file_stem([stem for _, stem, _ in parts]), [both]
+
+
+def compare_call(folder, names, arrange="together", labels=True):
+    """The TeX that draws the comparison, for a document of one's own that loads irspec.sty."""
+    with compared(folder, names, arrange, labels) as (_, _, figures):
+        return texout.tex_calls(figures)
+
+
+def draw_compared(folder, names, formats=("pdf",), out=None, dpi=300, arrange="together", labels=True):
+    """Draw several spectra in one figure, by TeX, and print each path written."""
+    out = os.path.abspath(out or os.path.join(folder, "figures"))
+    with compared(folder, names, arrange, labels) as (work, stem, figures):
+        try:
+            for path in _draw_tex(work, stem, figures, formats, out, dpi):
+                print(f"wrote {path}")
+        except session.SessionError as err:
+            raise ExportError(str(err).replace(work + os.sep, "")) from err
+
+
 def tex_call(folder, name):
     """The TeX that draws the figure, for a document of one's own that loads irspec.sty."""
     with worked_out(folder, name) as (_, _, figures):
@@ -79,8 +115,9 @@ def _draw_tex(work, stem, figures, formats, out, dpi):
         if "pdf" in formats:
             written.append(shutil.copyfile(pdf, os.path.join(out, stem + ".pdf")))
         if pictures:
-            written += export.export_pdf(pdf, pictures, out, export.stems_of(figures), dpi,
-                                         sources=[f.csv for f in figures])
+            alone = isinstance(figures[0], compare.Comparison)
+            written += export.export_pdf(pdf, pictures, out, [stem] if alone else export.stems_of(figures), dpi,
+                                         sources=None if alone else [f.csv for f in figures])
     if SOURCE in formats:
         written.append(_write_source(work, stem, figures, os.path.join(out, f"{stem}_{SOURCE}")))
     return written
@@ -88,10 +125,10 @@ def _draw_tex(work, stem, figures, formats, out, dpi):
 
 def _write_source(work, stem, figures, folder):
     """The figure as a document that can be built, changed or handed on; returns its folder."""
-    for f in figures:
-        target = os.path.join(folder, *f.csv.split("/"))
+    for csv in (c for f in figures for c in (f.csvs if isinstance(f, compare.Comparison) else [f.csv])):
+        target = os.path.join(folder, *csv.split("/"))
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(os.path.join(work, *f.csv.split("/")), target)
+        shutil.copyfile(os.path.join(work, *csv.split("/")), target)
     for ending, text in ((".tex", texout.render_tex(figures)), (".md", texout.render_md(figures))):
         with open(os.path.join(folder, stem + ending), "w", encoding="utf-8") as out:
             out.write(text)

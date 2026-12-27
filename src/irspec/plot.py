@@ -4,6 +4,8 @@
                     [--size 10x6.6] [--dpi 300] [--no-caption]
     irspec plot DIR --only FILE [--backend tex|matplotlib|r] [the options above]
     irspec plot DIR --only FILE --tex-call
+    irspec plot DIR --compare FILE FILE [...] [--layout together|stacked] [--no-labels]
+                    [--formats pdf,png,...] [--out DIR] [--dpi 300] [--tex-call]
 
 DIR is a session folder (the one `irspec session` wrote, with figures.json in
 it) or the figures.json itself. Pictures go to DIR/figures/matplotlib/ or
@@ -27,6 +29,11 @@ The pictures go where those of the whole folder go. It has one backend more:
                own size, so --size and --no-caption are not for it.
 
 --tex-call prints the TeX that draws the figure, for a document of your own that loads irspec.sty.
+
+--compare draws two to six spectra of one kind in one figure, each as its own figure has it (range,
+corrections, peaks) and in its own colour. `--layout together` (the default) puts them on one axis,
+`stacked` one above another on a common x axis. --no-labels leaves the peak labels out. Only TeX draws
+it, in the formats named under `tex` above, into DIR/figures/NAME_with_NAME.pdf.
 """
 import argparse
 import shutil
@@ -117,6 +124,29 @@ def plot_one(argv):
     single.draw(a.folder, a.only, a.backend, formats, a.out, a.dpi, size, not a.no_caption)
 
 
+def plot_compared(argv):
+    """--compare: several spectra in one figure (compare.py)."""
+    from . import compare, single
+    ap = argparse.ArgumentParser(prog="irspec plot DIR --compare FILE FILE", add_help=False)
+    ap.add_argument("folder")
+    ap.add_argument("--compare", required=True, nargs="+", metavar="FILE")
+    ap.add_argument("--layout", choices=compare.LAYOUTS, default="together")
+    ap.add_argument("--no-labels", action="store_true")
+    ap.add_argument("--backend", choices=ONE_BACKENDS, default="tex")
+    ap.add_argument("--formats")
+    ap.add_argument("--out")
+    ap.add_argument("--dpi", type=int, default=300)
+    ap.add_argument("--tex-call", action="store_true")
+    a = ap.parse_args(argv)
+    if a.backend != "tex":
+        ap.error("only --backend tex draws a comparison")
+    if a.tex_call:
+        print(single.compare_call(a.folder, a.compare, a.layout, not a.no_labels), end="")
+        return
+    single.draw_compared(a.folder, a.compare, parse_formats(a.formats or "pdf", single.TEX_FORMATS), a.out, a.dpi,
+                         a.layout, not a.no_labels)
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="irspec plot", description=__doc__, add_help=False,
@@ -131,7 +161,9 @@ def main(argv=None):
     if a.help:
         print(__doc__.strip())
         return
-    if any(w == "--only" or w.startswith("--only=") for w in argv):
+    if "--compare" in argv:
+        plot_compared(argv)
+    elif any(w == "--only" or w.startswith("--only=") for w in argv):
         plot_one(argv)
     elif a.backend == "tex":
         ap.error("--backend tex needs --only FILE; for the whole folder: irspec session DIR --build latex")

@@ -17,7 +17,9 @@ from .figure import Figure
 from .tex_link import STYLE
 
 
-def _block(f: Figure, esc=spa_tool.latex_escape) -> str:
+def _block(f, esc=spa_tool.latex_escape) -> str:
+    if not isinstance(f, Figure):          # a compare.Comparison
+        return f.tex_block(esc)
     kind = kinds.get(f.kind)
     if kind.tex_block:
         return kind.function("tex_block")(f)
