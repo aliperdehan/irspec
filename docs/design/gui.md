@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.14 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.15 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 

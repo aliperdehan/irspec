@@ -2,6 +2,13 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.15 — 2026-12-27
+
+Pre-edit state: commit `883e6bf6`.
+
+- `irspec.sty` names the same version as irspec again. In 0.8.14 it still said 0.8.13;
+  nothing else in it was different.
+
 ## v0.8.14 — 2026-12-27
 
 Pre-edit state: commit `96fc7f37`.
