@@ -13,7 +13,7 @@ None known.
 - [ ] `\irspectrum` reads `.SPA` and `.jdx` files itself, with ranges in the call [tex-package.md: Reading the instrument file]
 - [ ] `peaks=auto` in the call [tex-package.md: Automatic peaks in the call]
 - [ ] Upload to CTAN under the name `irspec`, in time for TeX Live 2027 [tex-package.md: The CTAN upload]
-- [ ] The window, later: the Windows shell, `peak_a`, dropped pictures, calibrations [gui.md: Later]
+- [ ] The window, later: `peak_a`, dropped pictures, calibrations [gui.md: Later]
 - [ ] Session kinds for MS and NMR spectra read from pictures, then TLC [plot-kinds.md: MS, NMR and TLC as session kinds]
 - [ ] A JCAMP-DX writer and a command that builds the release folder of a spectra collection [collection.md: A JCAMP-DX writer; The dataset command]
 - [ ] Preview: several spectra in one drawing, the real picture, gas files without a manifest entry [commands.md: Preview]

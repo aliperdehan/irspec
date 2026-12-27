@@ -2,6 +2,22 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.14 — 2026-12-27
+
+Pre-edit state: commit `96fc7f37`.
+
+- **An app for Windows**, in `gui/win/`: the page of `irspec gui` in a window of its own
+  for each folder, with menus, recent folders, and folders or spectra dropped on it.
+  Exported files open in their own program. It runs the irspec that your terminal runs.
+  Build it with `dotnet build -c Release`. It is not part of the Python package.
+- On Windows, the Figure tab of `irspec gui` works when the spectra are on another drive
+  than the temporary folder. Before, it said "path is on mount 'C:', start on mount 'D:'"
+  and showed no figure.
+- On Windows, a figure or an export that is stopped takes the TeX or R it started with
+  it. Before, that went on by itself.
+- On Windows, irspec no longer keeps a `.vspd` or `.vqud` file open after reading it, so
+  the file can be moved or deleted at once.
+
 ## v0.8.13a — 2026-12-27
 
 Pre-edit state: commit `aa1324b4`.

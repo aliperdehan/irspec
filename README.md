@@ -594,7 +594,7 @@ is read from where it lies.
 irspec gui my_lab_folder/
 ```
 
-This opens the folder in your browser, or use [the app for the Mac](gui/mac/README.md), which shows the same
+This opens the folder in your browser, or use the app [for the Mac](gui/mac/README.md) or [for Windows](gui/win/README.md), which shows the same
 page in a window of its own and is built from this repository with one command. The spectra stand on the left, sorted by kind. The chosen one
 is in the middle, and its title, range, corrections and peaks are on the right. It draws IR, UV-Vis
 and GC. A picture shows once `irspec session` has read it, and a calibration is listed without a plot.
@@ -945,8 +945,8 @@ Anything that depends on irspec before 1.0 should pin the minor version
   `irspec process` supports despiking, baseline correction and smoothing, and the manifest's `process`
   key puts the result in the figure. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
-- **A window** (`irspec gui`) shows, edits, compares and exports a folder's spectra in the browser. The app for
-  the Mac is in [`gui/mac`](gui/mac/README.md); one for Windows is still to come.
+- **A window** (`irspec gui`) shows, edits, compares and exports a folder's spectra in the browser. The apps for
+  the Mac and for Windows are in [`gui/mac`](gui/mac/README.md) and [`gui/win`](gui/win/README.md).
 
 What is open is listed in [`TODO.md`](TODO.md); the reasons and the design are in [`docs/design/`](docs/design/).
 

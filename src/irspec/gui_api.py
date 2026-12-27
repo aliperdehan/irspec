@@ -565,7 +565,10 @@ class Api:
 
     def _name(self, path):
         """A written file as seen from the folder; one in the temporary folder by its name alone."""
-        inside = os.path.relpath(os.path.realpath(path), os.path.realpath(self.folder))
+        try:
+            inside = os.path.relpath(os.path.realpath(path), os.path.realpath(self.folder))
+        except ValueError:                        # Windows: another drive, where the temporary folder can be
+            return os.path.basename(path)
         return os.path.basename(path) if inside.startswith(os.pardir) else inside.replace(os.sep, "/")
 
     def made(self, query):

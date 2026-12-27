@@ -109,8 +109,9 @@ class Job:
             process = self._process
         if process and process.poll() is None:
             try:
-                if os.name == "nt":
-                    process.terminate()
+                if os.name == "nt":                              # there, too, with the TeX or R it started
+                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True,
+                                   creationflags=subprocess.CREATE_NO_WINDOW)
                 else:
                     os.killpg(process.pid, signal.SIGTERM)       # and the TeX or R it started
             except ProcessLookupError:

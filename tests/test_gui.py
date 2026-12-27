@@ -644,7 +644,7 @@ class Exporting(Folder):
         api = self.api()
         before = tree(api.folder)
         first = self.post(api, "/api/figure", file="uv/uvvis.vspd", by="matplotlib")
-        self.assertEqual(first["command"], f"irspec plot {shlex.quote(api.given)} --only uv/uvvis.vspd --backend matplotlib")
+        self.assertEqual(first["command"], f"irspec plot {gui_api.command_line([api.given])} --only uv/uvvis.vspd --backend matplotlib")
         done = self.ended(api, first)
         self.assertEqual((done["state"], done["files"]), ("done", [{"name": "uvvis.svg", "opens": True}]))
         path = api.made({"id": done["id"], "n": "0"})
@@ -661,7 +661,7 @@ class Exporting(Folder):
 
     def test_the_commands_an_export_stands_for(self):
         api = self.api()
-        d, only = shlex.quote(api.given), "--only uv/uvvis.vspd"
+        d, only = gui_api.command_line([api.given]), "--only uv/uvvis.vspd"
         every = [{**x, "formats": [*gui_api.mpl.FORMATS, "source"]} for x in ({"id": "tex", "name": "TeX"}, {"id": "r", "name": "R"})]
         with mock.patch.object(api, "drawers", every):
             for asked, commands, into in (
@@ -677,6 +677,12 @@ class Exporting(Folder):
                     before = tree(api.folder)
                     self.assertEqual(self.export(api, only_say=True, **asked), {"commands": commands, "into": into})
                     self.assertEqual(tree(api.folder), before)
+
+    def test_a_file_on_another_drive_goes_by_its_name(self):
+        """On Windows the temporary folder can be on another drive than the spectra."""
+        api = self.api("uvvis.vspd")
+        with mock.patch.object(gui_api.os.path, "relpath", side_effect=ValueError("path is on mount 'C:', start on mount 'D:'")):
+            self.assertEqual(api._name(os.path.join(self.tmp, "uvvis.svg")), "uvvis.svg")
 
     def test_what_cannot_be_exported(self):
         api = self.with_tex(self.api("uvvis.vspd", "quant_510nm.vqud"))
@@ -822,7 +828,7 @@ class Exporting(Folder):
         self.addCleanup(jobs.close)
         job = jobs.start([["session", self.tmp]], hold=True)
         script = Path(self.tmp) / "slow.py"
-        script.write_text("import subprocess, sys\np = subprocess.Popen(['sleep', '60'])\nprint(p.pid, file=open(sys.argv[1], 'w'), flush=True)\np.wait()\n",
+        script.write_text("import subprocess, sys\np = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\nprint(p.pid, file=open(sys.argv[1], 'w'), flush=True)\np.wait()\n",
                           encoding="utf-8")
         note, popen = Path(self.tmp) / "pid", subprocess.Popen
         with mock.patch.object(gui_jobs.subprocess, "Popen", lambda words, **o: popen([sys.executable, str(script), str(note)], **o)):
@@ -835,8 +841,13 @@ class Exporting(Folder):
             job.thread.join(10)
         self.assertEqual((job.state, job.thread.is_alive()), ("stopped", False))
         time.sleep(0.2)
-        with self.assertRaises(ProcessLookupError):
-            os.kill(int(note.read_text()), 0)
+        left = int(note.read_text())
+        if os.name == "nt":                 # where os.kill(left, 0) would end it
+            told = subprocess.run(["tasklist", "/FI", f"PID eq {left}", "/NH", "/FO", "CSV"], capture_output=True).stdout
+            self.assertNotIn(f'"{left}"'.encode(), told)
+        else:
+            with self.assertRaises(ProcessLookupError):
+                os.kill(left, 0)
 
     def test_who_can_draw(self):
         def found(tools, matplotlib=False):

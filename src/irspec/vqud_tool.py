@@ -121,7 +121,7 @@ import csv
 import struct
 import sys
 
-import olefile
+from .vspd_tool import opened
 
 MARKER = b'\x01\x00\x00\x00\x03\x00\x00\x00'
 SENTINEL = 1.7976931348623157e+308
@@ -323,7 +323,7 @@ def lp_strings(b, minlen=4):
 
 
 def info(path):
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
     print(f'file: {path.rsplit("/", 1)[-1]}')
     txt = vqum_text(ole)
     if txt is not None:
@@ -364,7 +364,7 @@ def _main(argv=None):
     if len(argv) != 2:
         print(__doc__); sys.exit(1)
     path, prefix = argv
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
 
     std_rows, std_col = build_rows(ole, 'Standard Table')
     if std_rows:

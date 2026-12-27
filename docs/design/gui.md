@@ -1,11 +1,11 @@
 # The GUI
 
-True as of irspec 0.8.13 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.14 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
 - Built like Colophon, pdfmd's editor (decided 2026-11-25): Python serves a local web page, and a thin native shell
-  opens it (Swift on the Mac; .NET on Windows, not built yet). Without one it opens in the normal browser. It is meant for other people too.
+  opens it (Swift on the Mac; .NET Framework on Windows). Without one it opens in the normal browser. It is meant for other people too.
 - It invents nothing: it calls the same functions as the commands (commands.md, "Principles"). Every change is one that a
   command could make, saved in `manifest.json`; raw files are never changed. The matching command stands under the plot.
 - The look is the author's sketch A2 (2026-12-26). Left: the spectra by kind, each with a small trace. Middle: the plot, with
@@ -82,6 +82,12 @@ True as of irspec 0.8.13 (2026-12-27). How to use it: README.md, "In a window".
   be hundreds of megabytes. When none is found, the window says so and offers to name the command.
 - The page offers a shell two functions, `appCommand(name)` for its menus and `appSettled()` before it closes. A key goes to the page first and to
   the menu only when the page has no use for it, so Ctrl/Cmd+Z is one step, not two.
+- The shell for Windows (`gui/win/`, 0.8.14) does the same with .NET Framework 4.8, which is a part of Windows, and WebView2: 1.5 MB, where
+  .NET 10 would have brought 130 MB along (decided 2026-12-27). It takes no other package for that reason. It runs the command through `cmd.exe`, which finds what a
+  terminal finds, and gives it the folder in a variable, so that no sign in the folder's name means anything to `cmd`. A job object ends the
+  TeX or R of an export with the app. A second start hands its folders to the first, so a folder has one window there, too.
+- On Windows a file that is open cannot be moved or deleted, so a reader closes a spectrum as soon as it has read it. The temporary folder
+  can be on another drive than the spectra, and then there is no relative path between them.
 - A link to an exported file carries its name (`file=` in `/made`), so that the shell can open it in its own program. The server
   ignores the name; the shell opens only what lies in the folder.
 
@@ -94,6 +100,7 @@ True as of irspec 0.8.13 (2026-12-27). How to use it: README.md, "In a window".
 | `gui_api.py` | the calls, without HTTP |
 | `gui_jobs.py` | the commands that run beside the page |
 | `gui/mac/` | the app for the Mac, not part of the Python package: `Server.swift` runs irspec, `FolderWindow.swift` shows the page, `App.swift` has the menus, `Check.swift` tests it all without a window on the screen |
+| `gui/win/` | the app for Windows, not part of the Python package either: `Server.cs`, `FolderWindow.xaml.cs`, `FolderWindow.Menus.cs` and `Check.cs` do the same; `WindowFrame.cs` makes the title bar and `ChildJob.cs` the job object, both after Colophon's |
 | `data/gui/` | the page: `plot.js` draws, `compare.js` draws several, `figure.js` has the Figure tab and Export, `picture.js` makes the plot a picture, `app.js` does the rest |
 
 | Call | Answer |
@@ -134,8 +141,8 @@ True as of irspec 0.8.13 (2026-12-27). How to use it: README.md, "In a window".
 One version for each, and the author tries it before the next.
 
 ### Later
-Not built. `peak_a` for a QUANT-IR file, dropped pictures,
-calibrations in the plot, and the Windows shell. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
+Not built. `peak_a` for a QUANT-IR file, dropped pictures, and
+calibrations in the plot. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
 
 ## Known limits of handing it out
 

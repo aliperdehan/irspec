@@ -68,6 +68,7 @@ The spectrum lives in
 import argparse
 import csv
 import datetime
+import io
 import os
 import re
 import struct
@@ -76,6 +77,12 @@ import sys
 import olefile
 
 BASE = "DataStorage1/DataSetGroup/DataSet1/"
+
+
+def opened(path):
+    """The OLE file, read into memory: one that stays open cannot be moved or deleted on Windows."""
+    with open(path, "rb") as f:
+        return olefile.OleFileIO(io.BytesIO(f.read()))
 
 
 def read_stream(ole, path):
@@ -141,7 +148,7 @@ def picks(ole):
 
 
 def cmd_info(path):
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
     print(f"file: {os.path.basename(path)}")
     meta = ole.get_metadata()
     if meta.comments:
@@ -166,7 +173,7 @@ def cmd_info(path):
 
 
 def cmd_convert(path, out, decimals, keep_order):
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
     base = out or os.path.splitext(os.path.basename(path))[0] + ".csv"
     specs = spectra(ole)
     for n, xs, ys in specs:
@@ -183,7 +190,7 @@ def cmd_convert(path, out, decimals, keep_order):
 
 
 def cmd_peaks(path, xmin, xmax):
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
     _, xs, ys = spectra(ole)[0]
     lo = xmin if xmin is not None else min(xs)
     hi = xmax if xmax is not None else max(xs)
@@ -220,7 +227,7 @@ def read_export(path):
 
 
 def cmd_verify(path, txt):
-    ole = olefile.OleFileIO(path)
+    ole = opened(path)
     specs = spectra(ole)
     head, rows = read_export(txt)
     if len(specs) != 1:
