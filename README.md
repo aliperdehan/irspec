@@ -608,8 +608,8 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   grey unless you turn it off. A yellow note says in plain words what to check, and **Turn off** takes
   every correction out again.
 - **Title and range.** Type them on the right, or drag the red handles on the axes. A number also
-  changes when you drag it up or down, or click it and scroll or press ↑ ↓. **Reset** goes back to the
-  automatic range and shows all of it.
+  changes when you drag it up or down, or click it and scroll or press ↑ ↓. Or zoom to the part you want
+  and press **Use zoom**. **Reset** goes back to the automatic range and shows all of it.
 - **Undo and redo.** With the arrows at the top or Ctrl/Cmd+Z, for as long as `irspec gui` runs. They end
   when another program changes `manifest.json`, so that its change is not lost.
 - **Add files.** Drop them anywhere on the page. They are copied into the folder, never over another file.

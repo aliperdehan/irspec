@@ -334,6 +334,7 @@ function drawPanel(spectrum) {
 // Reset stands for whatever is not as it was at first: the zoom, the figure's range, or both.
 function showWaysBack(whole) {
   $("whole").hidden = whole;
+  $("range-zoom").hidden = whole;
   $("range-reset").hidden = whole && !Object.keys(plot.spectrum?.own_range || {}).length;
   if (!plot.hovered) showReading(null);
 }
@@ -616,7 +617,18 @@ for (const key of ["threshold", "prominence", "distance"]) {
 $("range-reset").addEventListener("click", () => {
   const own = Object.keys(plot.spectrum.own_range);
   plot.reset();
+  showWaysBack(true);                            // the plot is not drawn while the Figure tab is open
   if (own.length) change([state.file, "unset", ...own]);
+});
+// The figure then shows what the plot showed, so the zoom has done its work and the plot is whole again.
+$("range-zoom").addEventListener("click", async () => {
+  await settled();
+  const {file} = state, range = Object.entries(plot.viewAsRange(1 / STEPS));
+  if (!range.length) return;
+  await change([file, "set", ...range.map(([key, value]) => `${key}=${value}`)]);
+  if (state.file !== file || !range.every(([key, value]) => plot.spectrum?.own_range[key] === value)) return;     // not saved
+  plot.reset();
+  showWaysBack(true);
 });
 $("again").addEventListener("click", () => change([state.file, "peak", "auto"]));
 $("defaults").addEventListener("click", () => change([state.file, "peak", "auto",

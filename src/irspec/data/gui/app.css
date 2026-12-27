@@ -120,7 +120,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min
 #bubble > #bubble-y { padding-right: 6px; }
 #bubble-move button { padding: 4px 6px; }
 #command {
-  min-height: 48px; padding: 14px 28px; border-top: 1px solid var(--line);
+  min-height: 65px; padding: 14px 28px; border-top: 1px solid var(--line);     /* two lines, or a longer command makes the plot jump */
   color: var(--soft); font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all;
 }
 .plot text { font-family: var(--plot); font-size: 13px; fill: var(--soft); }
@@ -182,6 +182,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min
 #panel section:first-child { margin-top: 0; }
 #panel #cleanup, #panel section:last-child { padding-top: 22px; border-top: 1px solid var(--line); }
 #panel h2 { font-size: 14px; font-weight: 650; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: baseline; }
+#panel h2 #range-zoom { margin-left: auto; margin-right: 14px; }
 #panel h2 span { font-weight: 400; color: var(--soft); }
 .value { display: flex; align-items: center; gap: 6px; width: 100%; background: var(--field); border-radius: var(--soft-corner); padding: 9px 12px; }
 .value:focus-within, input.value:focus { outline: 2px solid var(--accent); outline-offset: 0; }

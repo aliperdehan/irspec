@@ -20,6 +20,15 @@ the transmittance side needs the same below the lowest labelled peak. The `gc` a
 `clip mode=individual`, which cuts only the trace; `ir` does not. An explicit `ymin` must keep winning, and figures whose
 labels fit today must not change.
 
+### Labels are lost when y is cropped
+Not fixed. `label_y` is kept in %T and labels of close bands are staggered by 5 %T each, both for the whole axis. When `ymin` and
+`ymax` leave a part of it, the stagger is as large as before in a smaller frame, so the last labels fall below it. Seen on
+2026-12-27 with the published phenacetin, `xmin=1138 xmax=2144 ymin=28.1 ymax=88.1`: 1411.6, 1446.4, 1480.1 and 1505.2 are
+missing, 1392.4 keeps only its line, and the label of 2018.1 stands under the upper axis although its band is above the
+frame. A crop of x alone loses nothing. The plot of `irspec gui` places its labels anew and shows them all. One way: gap
+and stagger as parts of the shown y range, worked out when the figure is drawn, and only for labels nobody placed by hand;
+figures without a y range must not change.
+
 ### One macro that draws the trace
 Not built. The line that adds the trace stands at four places in the style (the plot, the inset, the stacked panel, the
 overlay panel), followed by the kind's peak macro. It becomes one macro, in the `\expanded` form, because pgfplots builds a

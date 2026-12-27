@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.8 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.9 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -13,6 +13,10 @@ True as of irspec 0.8.8 (2026-12-27). How to use it: README.md, "In a window".
   not work yet is left out, not greyed.
 - No new dependencies, plain JavaScript, no build step.
 - Zooming moves the view only. The figure's range is a setting of its own, set by the handles on the axes or in its fields.
+  **Use zoom** copies the one to the other (the author's yes, 2026-12-27), after which the plot is whole again. The frame goes a
+  little beyond `ymin` and `ymax`, so the page takes that margin off first, or the figure would show more than the plot did.
+  An axis that shows its whole range is not set, so it stays automatic; except y in UV-Vis and GC, where an automatic y
+  follows x (`y_follows_x`) and the picture would change. The numbers are rounded to about a thousandth of what is shown.
 - Dragging draws a box and zooms to exactly that part, as Spectragryph does (the author's wish, 2026-12-26). So moving went to
   scrolling with two fingers, and to dragging with Shift; a pinch zooms both axes around the pointer. Safari has its own events
   for a pinch, the others send scrolling with Ctrl. The buttons keep the trace at its height, so it does not leave the view.

@@ -2,6 +2,15 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.9 — 2026-12-27
+
+Pre-edit state: commit `e7ab3983`.
+
+- **Use zoom**, beside Reset under Range, makes the part of the spectrum in view the range of the
+  figure, so a crop can be drawn with the mouse. It is an ordinary change of `xmin`, `xmax`, `ymin`
+  and `ymax`: Undo and Reset take it back. An axis that was not zoomed stays automatic.
+- The plot no longer shrinks a little when the command under it needs a second line.
+
 ## v0.8.8 — 2026-12-27
 
 Pre-edit state: commit `5dbf89e4`.
