@@ -22,6 +22,9 @@ Keys that `set` and `unset` accept:
     ymin, ymax, xmin, xmax              numbers (the axis limits)
     threshold, prominence, distance     numbers (peak-picking sensitivity)
     count                               a whole number (automatic picking keeps this many)
+    compounds, solvent                  GC: times and names, 2.84=Methanol,3.02 (`peak` edits compounds)
+    baseline, known                     GC: text, as in the README
+    min_prominence, window              GC: numbers (the least height in units of the noise, minutes)
     process.*                           IR corrections made before the peaks (docs/process.md)
 
 `process` (IR) goes by its parts: process.despike=on (.window, .threshold), process.baseline=
@@ -59,9 +62,11 @@ from its plain/ CSV (a .jdx without one from the .jdx); with none of them, exit 
 there, or none near an X to remove, changes nothing and is not an error.
 
 UV-Vis: add an exact wavelength (nm), labelled above the interpolated trace by 6% of the
-visible data span, rounded to four decimals; remove the nearest pick within 5 nm; clear stores
-an empty peaks list; auto deletes peaks to restore the file's stored picks on the next session.
-GC: add TIME=NAME or TIME to compounds; remove the nearest request within window (default
+visible data span, rounded to four decimals; remove the nearest pick within 5 nm; move puts it at
+the wavelength given with --to; clear stores an empty peaks list; auto deletes peaks to restore
+the file's stored picks on the next session.
+GC: add TIME=NAME or TIME to compounds, where TIME=NAME also names a request that is there (TIME=
+takes its name off), and a name cannot have a comma; remove the nearest request within window (default
 0.08 min); clear and auto delete compounds for automatic picking. Solvent stays unchanged.
 Added/removed GC requests use the same peak change records with [time, name] as the value;
 restoring automatic mode reports the removed manifest key.
@@ -121,10 +126,12 @@ import tempfile
 from . import kinds, processing
 from .figure import KIND
 
-NUMERIC_KEYS = ("ymin", "ymax", "xmin", "xmax", "threshold", "prominence", "distance", "count")
-TEXT_KEYS = ("title", "axis", "name")
+GC_REQUESTS = ("compounds", "solvent")
+GC_KEYS = (*GC_REQUESTS, "baseline", "known", "min_prominence", "window")
+NUMERIC_KEYS = ("ymin", "ymax", "xmin", "xmax", "threshold", "prominence", "distance", "count", "min_prominence", "window")
+TEXT_KEYS = ("title", "axis", "name", *GC_REQUESTS, "baseline", "known")
 ALLOWED_KEYS = ("title", "axis", "ymin", "ymax", "xmin", "xmax",
-                "threshold", "prominence", "distance", "count", "name")
+                "threshold", "prominence", "distance", "count", "name", *GC_KEYS)
 
 PICKER_KEYS = ("threshold", "prominence", "distance", "count")
 PICKER_FLAGS = "--threshold, --prominence, --distance and --count"
@@ -137,6 +144,7 @@ PROCESS_WHOLE = ("window", "order")   # whole numbers
 PEAK_ACTIONS = ("add", "remove", "move", "clear", "auto")
 REMOVED_DIR = "removed"  # where `remove` puts the spectrum; session never scans it
 PEAK_TOLERANCE = 15.0  # cm-1: the window find_peaks_manual snaps within, and `remove` matches within
+UVVIS_TOLERANCE = 5.0  # nm: the same for UV-Vis, whose peaks are not snapped
 
 _NUMBER = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 _INT = re.compile(r"^[+-]?\d+$")
@@ -208,6 +216,13 @@ def parse_value(key, text):
     check_key(key)
     if is_process(key):
         return parse_process_value(key, text)
+    if key in GC_REQUESTS:
+        from .gc_tool import parse_peak_spec
+        try:
+            parse_peak_spec(text)
+        except ValueError:
+            raise EditError(f"{key} needs times with or without a name, such as 2.84=Methanol,3.02 "
+                            f"(a name cannot have a comma), got {text!r}") from None
     if key in TEXT_KEYS:
         return text
     s = text.strip()
@@ -507,7 +522,9 @@ def parse_peak_args(items, named=False):
             value = float(s)
             if not math.isfinite(value):
                 raise EditError(f"peak {action} needs finite wavenumbers, got {text!r}")
-            xs.append((value, label.strip()) if named and action == "add" else value)
+            if "," in label:
+                raise EditError(f"a name cannot have a comma, because `compounds` is a list with commas: {label.strip()}")
+            xs.append((value, label.strip() if eq else None) if named and action == "add" else value)
         return action, xs
     if rest:
         raise EditError(f"peak {action} takes no wavenumbers")
@@ -678,10 +695,10 @@ def apply_uvvis_peaks(entry, folder, action, xs):
                 new.append([wanted, round(float(np.interp(wanted, x, y)) + offset, 4)])
         else:
             near = min(new, key=lambda p: abs(p[0] - wanted), default=None)
-            if near is not None and abs(near[0] - wanted) <= 5.0:
+            if near is not None and abs(near[0] - wanted) <= UVVIS_TOLERANCE:
                 new.remove(near)
             else:
-                print(f"irspec edit: no stored peak within 5 nm of {wanted:g}", file=sys.stderr)
+                print(f"irspec edit: no stored peak within {UVVIS_TOLERANCE:g} nm of {wanted:g}", file=sys.stderr)
     new.sort()
     # Exact wavelengths matter here (IR's comparison allows snapping tolerance).
     changes = [{"key": "peak", "old": p, "new": None} for p in current if p not in new]
@@ -691,8 +708,36 @@ def apply_uvvis_peaks(entry, folder, action, xs):
     return changes
 
 
+def move_uvvis_peak(entry, folder, x, to):
+    """Put the UV-Vis peak nearest `x` at `to`; the label keeps its distance from the trace."""
+    from . import uvvis
+    import numpy as np
+    xs, ys, _, _ = load_spectrum(folder, entry)
+    path = os.path.join(folder, entry_file(entry))
+    try:
+        current = entry.get("peaks") or uvvis.peaks_and_limits(entry, xs, ys, path if os.path.isfile(path) else None)["peaks"]
+    except (OSError, ValueError) as err:
+        raise EditError(str(err)) from err
+    near = min(current, key=lambda p: abs(p[0] - x), default=None)
+    if near is None or abs(near[0] - x) > UVVIS_TOLERANCE:
+        raise EditError(f"no stored peak within {UVVIS_TOLERANCE:g} nm of {x:g}")
+    if not xs[0] <= to <= xs[-1]:
+        raise EditError(f"{to:g} nm is outside the scan ({xs[0]:g} to {xs[-1]:g})")
+    if near[0] == to:
+        return []
+    others = [p for p in current if p is not near]
+    if any(p[0] == to for p in others):
+        raise EditError(f"there is a peak at {to:g} already")
+    heights = np.interp([near[0], to], xs, ys)
+    moved = [to, round(float(near[1] + heights[1] - heights[0]), 4)]
+    entry["peaks"] = sorted([*others, moved])
+    return [{"key": "peak", "old": near, "new": moved}]
+
+
 def apply_gc_peaks(entry, action, xs):
-    """Edit requests, without snapping, reading a trace, or changing solvent."""
+    """Edit requests, without snapping, reading a trace, or changing solvent. `add X=NAME` names the
+    request at X when there is one."""
+    from .gc import DEFAULTS
     from .gc_tool import parse_peak_spec
     if action in ("clear", "auto"):
         return apply_unset(entry, ["compounds"])
@@ -704,11 +749,14 @@ def apply_gc_peaks(entry, action, xs):
     for wanted in xs:
         if action == "add":
             x, name = wanted
-            if not any(p[0] == x for p in new):
-                new.append([x, name])
+            at = next((i for i, p in enumerate(new) if p[0] == x), None)
+            if at is None:
+                new.append([x, name or ""])
+            elif name is not None:                # a request that is there gets the name
+                new[at] = [x, name]
         else:
             near = min(new, key=lambda p: abs(p[0] - wanted), default=None)
-            window = entry.get("window", 0.08)
+            window = entry.get("window", DEFAULTS["window"])
             if near is not None and abs(near[0] - wanted) <= window:
                 new.remove(near)
             else:
@@ -873,12 +921,14 @@ def change_entry(folder, entry, verb, items, plan, picker=(), notes=None, to=Non
     can also try a change on a copy (the window does, while a slider moves)."""
     if picker and (verb != "peak" or entry.get("kind", KIND) != KIND):
         raise EditError(f"{PICKER_FLAGS} go with peak auto on an IR entry")
-    if to is not None and entry.get("kind", KIND) != KIND:
-        raise EditError("peak move is for IR peaks; elsewhere remove the peak and add it at its new place")
+    if to is not None and entry.get("kind", KIND) not in (KIND, "uvvis"):
+        raise EditError("peak move is for IR and UV-Vis peaks: a GC label always stands at its peak's top")
     if verb == "peak":
         kind = kinds.of(entry) if entry.get("kind", kinds.DEFAULT.name) in kinds.REGISTRY else None
         if kind is kinds.GC:
             changes = apply_gc_peaks(entry, *plan)
+        elif kind is kinds.UVVIS and to is not None:
+            changes = move_uvvis_peak(entry, folder, plan[1][0], to)
         elif kind is kinds.UVVIS:
             changes = apply_uvvis_peaks(entry, folder, *parse_peak_args(items))
         elif to is not None:
@@ -895,6 +945,9 @@ def change_entry(folder, entry, verb, items, plan, picker=(), notes=None, to=Non
         else:
             process = [k for k in plan if is_process(k)]
             changes = apply_unset(entry, [k for k in plan if not is_process(k)])
+        wrong = [k for k in (a[0] if verb == "set" else a for a in plan) if k in GC_KEYS]
+        if wrong and entry.get("kind") != "gc":
+            raise EditError(f"{wrong[0]} is for GC only")
         if process:
             if entry.get("kind", KIND) != KIND:
                 raise EditError("process is for IR spectra only")

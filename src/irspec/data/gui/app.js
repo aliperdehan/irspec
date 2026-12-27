@@ -1,7 +1,7 @@
 // The page of `irspec gui`: asks for the folder's list and its spectra, fills the three columns and
 // sends each change as the words of one `irspec edit` command.
 // Titles and names come from files, so they are only ever set as text, never as HTML.
-import {CLICK, FAST, Plot, ZOOM_PER_CLICK, isIR, make, number, peakText, round, roundStep, thumbnail} from "/gui/plot.js";
+import {CLICK, FAST, Plot, ZOOM_PER_CLICK, isIR, make, movable, number, peakText, round, roundStep, thumbnail} from "/gui/plot.js";
 import {Comparison} from "/gui/compare.js";
 import {figures} from "/gui/figure.js";
 
@@ -10,7 +10,7 @@ const THUMB = [54, 36];
 const CHIPS = 15;                 // peaks listed before "16 more"
 const MOVE_PAUSE = 700;           // ms without a key or scrolling until a moved peak or number is saved, as one change
 const STEPS = 1000;               // a number of the range slides in about this many steps over the whole range
-const PICKER_STEP = {threshold: 0.1, prominence: 0.1, distance: 0.5};
+const PICKER_STEP = {threshold: 0.1, prominence: 0.1, distance: 0.5}, GC_STEP = {min_prominence: 1, window: 0.01};
 const STIFFNESS = [2, 9];          // the slider's ends, as powers of ten
 const SMOOTHING = 31;             // its widest window in points, unless a wider one is stored
 const COMPARED = 6;               // spectra in one comparison: as many as there are colours (compare.py)
@@ -28,7 +28,7 @@ const plot = new Plot($("plot"), {
   view: showWaysBack,
   place: placeBubble, pointer: showReading,
   choose: i => choosePeak(i === plot.chosen ? null : i),
-  add: x => change([state.file, "peak", "add", x.toFixed(1)], x),
+  add: addPeak,
   nudge: peakNudged,
   range: (key, value) => change([state.file, "set", `${key}=${value}`]),
   points: placePoints,
@@ -189,7 +189,8 @@ function take({folder, spectrum, error, command, changes, file}, pick) {
   for (const s of folder.spectra) drawThumb(s.file);
   showChosen(true);
   if (pick === null || !spectrum) return;
-  const i = nearestPeak(spectrum, changes.find(c => c.key === "peak" && c.new)?.new[0] ?? pick);
+  const added = changes.filter(c => c.key === "peak" && c.new).map(c => c.new[0]).sort((a, b) => Math.abs(a - pick) - Math.abs(b - pick));
+  const i = nearestPeak(spectrum, added[0] ?? pick);
   if (i !== null) choosePeak(i);
 }
 
@@ -339,14 +340,19 @@ function drawPanel(spectrum) {
     const own = spectrum.own_range[plot.keyOf({axis, end})], pair = axis === "x" ? spectrum.xlim : spectrum.limits;
     fill($(id), own === undefined ? plain(pair[end], Math.abs(pair[1] - pair[0])) : String(own).replace("-", "−"));
   }
-  $("pair").classList.toggle("wide", ENDS.some(([id]) => $(id).value.length > 5));
+  $("pair").classList.toggle("wide", ENDS.some(([id]) => $(id).value.length > 4));
   showWaysBack(plot.isWhole());
   drawCleanup(spectrum);
-  $("again").hidden = $("settings-toggle").hidden = !ir;
+  const gc = spectrum.requests;
+  $("panel").dataset.kind = spectrum.kind;
+  $("settings-toggle").hidden = !ir && !gc;
+  $("again").hidden = gc ? gc.automatic : !ir && spectrum.peaks_from !== "manifest.json";
+  $("again").textContent = ir ? "Pick again" : gc ? "Automatic" : "As in the file";
+  $("again").title = ir ? "Pick automatically; replaces changes made by hand" : gc ? "Label every peak that is high enough; the names are lost" : "The peaks that the instrument's file has";
   $("peak-count").hidden = ir;
   $("peak-count").textContent = spectrum.peaks.length;
   $("picker").hidden = !ir || !picker.found.length;
-  $("settings").hidden = !ir || $("settings-toggle").getAttribute("aria-expanded") !== "true";
+  $("settings").hidden = !ir && !gc || $("settings-toggle").getAttribute("aria-expanded") !== "true";
   if (ir) {
     const many = $("many");
     many.max = picker.found.length;
@@ -355,9 +361,13 @@ function drawPanel(spectrum) {
     for (const key of ["threshold", "prominence", "distance"]) fill($(key), String(Number(picker[key].toPrecision(6))));
     $("defaults").hidden = !["threshold", "prominence", "distance"].some(k => picker.own.includes(k));
   }
-  $("peak-source").textContent = !spectrum.peaks.length ? (ir ? "No peaks are labelled. Click a band in the plot to add one." : "No peaks are labelled.")
+  if (gc) {
+    for (const key of Object.keys(GC_STEP)) fill($(key), String(gc[key]));
+    $("defaults").hidden = !gc.own.length;
+  }
+  $("peak-source").textContent = !spectrum.peaks.length ? "No peaks are labelled. Click a band in the plot to add one."
     : ir ? (picker.automatic ? "" : "These are not the automatic picks.")
-    : spectrum.peaks_from === "manifest.json" ? "" : spectrum.kind === "uvvis" ? "As stored in the file." : "Picked automatically.";
+    : gc ? (gc.automatic ? "Picked automatically. Click one to name it." : "") : spectrum.peaks_from === "manifest.json" ? "" : "As stored in the file.";
   drawChips(spectrum);
 }
 
@@ -565,10 +575,12 @@ function placeBubble(box) {
   const bubble = $("bubble"), {spectrum} = plot;
   bubble.hidden = !box;
   if (!box) return;
-  const [ofX, ofY] = unit[spectrum.kind], ir = isIR(spectrum);
-  $("bubble-x").textContent = (ir ? box.at.toFixed(1) : peakText(spectrum, plot.chosen).value) + ofX;
+  const [ofX, ofY] = unit[spectrum.kind];
+  $("bubble-x").textContent = plot.chosenText(box.at, plot.chosen).value + ofX;
   $("bubble-y").textContent = number(box.value, Math.abs(box.value) >= 10 ? 0 : 2) + ofY;
-  $("bubble-move").hidden = $("remove").hidden = !ir;
+  $("bubble-move").hidden = !movable(spectrum);
+  $("bubble-name").hidden = !spectrum.requests;
+  if (spectrum.requests) fill($("bubble-name"), peakText(spectrum, plot.chosen).name);
   const stage = $("stage").getBoundingClientRect(), {width, height} = bubble.getBoundingClientRect();
   const left = box.x - 24 - width;
   bubble.style.left = `${left > 8 ? left : Math.min(box.x + 24, stage.width - width - 8)}px`;
@@ -593,10 +605,50 @@ async function peakSettled() {
 
 async function removePeak() {
   await settled();
-  if (plot.chosen === null || !isIR(plot.spectrum)) return;
-  const x = plot.spectrum.peaks[plot.chosen][0];
+  if (plot.chosen === null) return;
+  const {spectrum} = plot, i = plot.chosen, words = spectrum.requests ? withoutPeak(spectrum, i) : ["peak", "remove", String(spectrum.peaks[i][0])];
+  if (!words) { notice("One label has to stay: a chromatogram without any requested peak is labelled automatically."); return; }
   choosePeak(null);
-  await change([state.file, "peak", "remove", String(x)]);
+  await change([state.file, ...words]);
+}
+
+function addPeak(x) {
+  const {spectrum} = plot;
+  if (isIR(spectrum)) { change([state.file, "peak", "add", x.toFixed(1)], x); return; }
+  const there = spectrum.peaks.findIndex(p => time(p[0]) === time(x));
+  if (there >= 0) choosePeak(there);
+  else change([state.file, "peak", "add", ...spectrum.requests ? shownToo(spectrum, x) : [time(x)]], x);
+}
+
+// ---- the names of GC peaks -----------------------------------------------------------------------------
+// GC labels are either picked automatically or asked for, never both. So the first change by hand asks for
+// all the ones that are shown, and nothing disappears.
+const time = x => String(Number(x.toFixed(2)));
+
+function shownToo({peaks, requests}, ...more) {
+  return [...requests.automatic ? peaks.map(p => time(p[0])).filter(t => !more.some(m => String(m).split("=")[0] === t)) : [],
+          ...more.map(m => typeof m === "number" ? time(m) : m)].sort((a, b) => parseFloat(a) - parseFloat(b));
+}
+
+// The request that a label comes from: {key, all, own}, `own` one of the pairs [time, name] in `all`.
+function requested({peaks, requests}, i) {
+  const pairs = ["compounds", "solvent"].flatMap(key => requests[key].map(own => ({key, all: requests[key], own})));
+  return pairs.reduce((best, p) => !best || Math.abs(p.own[0] - peaks[i][0]) < Math.abs(best.own[0] - peaks[i][0]) ? p : best, null);
+}
+
+const solvents = pairs => pairs.length ? ["set", `solvent=${pairs.map(([t, name]) => name ? `${t}=${name}` : t).join(",")}`] : ["unset", "solvent"];
+
+function withoutPeak(spectrum, i) {
+  if (spectrum.peaks.length < 2) return null;
+  if (spectrum.requests.automatic) return ["peak", "add", ...spectrum.peaks.filter((p, n) => n !== i).map(p => time(p[0]))];
+  const {key, all, own} = requested(spectrum, i);
+  return key === "solvent" ? solvents(all.filter(p => p !== own)) : ["peak", "remove", String(own[0])];
+}
+
+function namedPeak(spectrum, i, name) {
+  if (spectrum.requests.automatic) return ["peak", "add", ...shownToo(spectrum, `${time(spectrum.peaks[i][0])}=${name}`)];
+  const {key, all, own} = requested(spectrum, i);
+  return key === "solvent" ? solvents(all.map(p => p === own ? [own[0], name] : p)) : ["peak", "add", `${own[0]}=${name}`];
 }
 
 const BACK = "Right-click, or click with two fingers, to zoom back out.";
@@ -605,7 +657,7 @@ function showReading(at) {
   if (comparing()) return;
   const {spectrum} = plot, line = $("reading");
   if (!spectrum || !at) {
-    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : !plot.isWhole() ? BACK : `${isIR(spectrum) ? "Click a band to label it. " : ""}Drag a box to zoom in, scroll to move.`;
+    line.textContent = !spectrum ? "" : plot.placing ? "Click to add a point. Drag one to move it, click it to remove it." : !plot.isWhole() ? BACK : `Click a band to label it. Drag a box to zoom in, scroll to move.`;
     return;
   }
   const [ofX, ofY] = unit[spectrum.kind], digits = spectrum.kind === "gc" ? 2 : 1;
@@ -751,9 +803,15 @@ $("range-zoom").addEventListener("click", async () => {
   plot.reset();
   showWaysBack(true);
 });
-$("again").addEventListener("click", () => change([state.file, "peak", "auto"]));
-$("defaults").addEventListener("click", () => change([state.file, "peak", "auto",
-  ...["threshold", "prominence", "distance"].flatMap(key => [`--${key}`, "default"])]));
+for (const [key, step] of Object.entries(GC_STEP)) {
+  field(key, numeric(value => ["set", `${key}=${value}`], () => ["unset", key]), {
+    step: () => step, put: (value, by) => Math.max(0, round(value, by)),
+  });
+}
+field("bubble-name", text => plot.chosen === null ? null : namedPeak(plot.spectrum, plot.chosen, text));
+$("again").addEventListener("click", () => change([state.file, ...plot.spectrum.requests?.solvent.length ? ["unset", "compounds", "solvent"] : ["peak", "auto"]]));
+$("defaults").addEventListener("click", () => change([state.file, ...plot.spectrum.requests ? ["unset", ...plot.spectrum.requests.own]
+  : ["peak", "auto", ...["threshold", "prominence", "distance"].flatMap(key => [`--${key}`, "default"])]]));
 $("settings-toggle").addEventListener("click", () => {
   const open = $("settings-toggle").getAttribute("aria-expanded") !== "true";
   $("settings-toggle").setAttribute("aria-expanded", String(open));

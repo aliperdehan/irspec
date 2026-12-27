@@ -255,8 +255,9 @@ and baseline `none` after correction. A re-run keeps `integrate/` in place and r
 the tables; `session --json` lists their paths.
 
 `session --preview`, `preview FILE.RAW --json` and `--ascii` show the trace and its labels;
-`edit … set ymax=900000` and `unset ymax` edit limits. Edit named requests in `compounds`
-in the manifest; `edit … peak` is for IR. `irspec plot` draws GC figures with matplotlib or R,
+`edit … set ymax=900000` and `unset ymax` edit limits, and `edit … peak` the
+[requested peaks](#editing-the-manifest-irspec-edit). `set` and `unset` also take `solvent`, `compounds`,
+`baseline`, `known`, `min_prominence` and `window`. `irspec plot` draws GC figures with matplotlib or R,
 the crop's gap included.
 
 ### QUANT-IR gas-phase files
@@ -459,9 +460,13 @@ irspec edit my_lab_folder/ show PHENACETIN_CRUDE_LR1-2 --json
   from `plain/NAME.csv`, or from the `.jdx` before the first session); with no spectrum to read, exit 2.
 - **UV-Vis peaks.** `peak add 275.5` adds that exact wavelength in nm, without snapping.
   The label is the interpolated trace height plus 6% of the visible data's y span, rounded to
-  four decimals. `remove X` removes the nearest pick within 5 nm; `clear` stores `peaks: []`;
+  four decimals. `remove X` removes the nearest pick within 5 nm; `move X --to Y` puts it at Y, its
+  label at the same distance from the trace; `clear` stores `peaks: []`;
   `auto` deletes `peaks`, so the next session restores the file's stored picks.
-- **GC peaks.** `peak add 2.84=Methanol` (or `peak add 2.84`) adds a request to `compounds`.
+- **GC peaks.** `peak add 2.84=Methanol` (or `peak add 2.84`) adds a request to `compounds`. For a time
+  that is there already it sets the name, and `peak add 2.84=` takes the name off. A name cannot have a
+  comma. The first request ends automatic picking, so list every peak that is to keep its label:
+  `peak add 2.84=Methanol 3.02 5.30`. There is no `move`, because a label always stands at its peak's top.
   `remove X` removes the nearest request within `window` (default 0.08 min).
   `clear` and `auto` remove `compounds`, restoring automatic picking. `solvent` stays as it is.
   Added and removed requests print `peak` change records with `[time, name]` values;
@@ -598,9 +603,12 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   scroll with Ctrl (Cmd on a Mac) held. Scrolling with two fingers moves, as does dragging with Shift.
   `+` and `−` zoom around the chosen peak, or the middle. A right click (two fingers on a trackpad) or
   Backspace goes back one zoom. **Show all**, or `0`, shows the whole spectrum again.
-- **Peaks (IR).** Click a band to label it. Click a label to choose it: the arrow keys then move it
-  (with Shift faster), and Delete removes it. **How many** keeps the most prominent ones, or none, **Pick
+- **Peaks.** Click a band to label it. Click a label to choose it: the arrow keys then move it
+  (with Shift faster), and Delete removes it. For IR, **How many** keeps the most prominent ones, or none, **Pick
   again** starts over, and **Picker settings** has the limits for what counts as a peak.
+  For UV-Vis, **As in the file** brings back the peaks that the instrument stored. In a GC trace a chosen
+  peak has a field for its **Name**; the first change by hand asks for all the peaks that are labelled
+  then, and **Automatic** goes back to picking them.
 - **Clean up (IR).** Take a baseline away, smooth, or remove spikes, as [`process`](docs/process.md) does.
   **Flat** takes away one level, measured where nothing absorbs. **Points** draws a smooth curve through
   points that you place in the plot. **Auto** follows the background by itself, and its **Stiffness** says
@@ -632,7 +640,6 @@ and GC. A picture shows once `irspec session` has read it, and a calibration is 
   R are offered where they are installed and also write PDF and TIFF. A comparison is drawn by Window or TeX. With TeX, **The TeX for your own
   document** has the call to paste into a report.
   The commands are [`irspec plot --only`](#drawing-without-tex-matplotlib-and-r) and `irspec session`.
-  Changing the peaks of UV-Vis and GC comes later ([plan](docs/design/gui.md)).
 - **It stays on your computer.** No other computer can reach the page, and its address carries a key that
   is new each time. Close it with Ctrl-C in the terminal.
 
@@ -937,8 +944,8 @@ Anything that depends on irspec before 1.0 should pin the minor version
   `irspec process` supports despiking, baseline correction and smoothing, and the manifest's `process`
   key puts the result in the figure. Band areas remain open.
 - **1.0** when the command line, the manifest and the figure format have settled;
-- **A window** (`irspec gui`) shows a folder's spectra in the browser. Still to come: editing, live corrections,
-  the finished figure and export, and small native windows for Mac and Windows.
+- **A window** (`irspec gui`) shows, edits, compares and exports a folder's spectra in the browser. Still to come:
+  small native windows for Mac and Windows.
 
 What is open is listed in [`TODO.md`](TODO.md); the reasons and the design are in [`docs/design/`](docs/design/).
 

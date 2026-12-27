@@ -101,14 +101,14 @@ class Move(Session):
 class Elsewhere(Base):
     files = {"uvvis.vspd": "uvvis.vspd", "gc_lab4.RAW": "gc_lab4.RAW"}
 
-    def test_move_and_count_are_for_ir(self):
+    def test_count_is_for_ir_and_move_not_for_gc(self):
         self.ok("session", self.dir, "--setup")
-        for stem in ("uvvis", "gc_lab4"):
-            for words, said in ((("move", "3", "--to", "4"), "for IR peaks"), (("auto", "--count", "3"), "IR entry")):
-                with self.subTest(stem=stem, words=words):
-                    code, _, err = irspec("edit", self.dir, stem, "peak", *words)
-                    self.assertEqual(code, 2)
-                    self.assertIn(said, err)
+        for stem, words, said in (("uvvis", ("auto", "--count", "3"), "IR entry"), ("gc_lab4", ("auto", "--count", "3"), "IR entry"),
+                                  ("gc_lab4", ("move", "3", "--to", "4"), "for IR and UV-Vis peaks")):
+            with self.subTest(stem=stem, words=words):
+                code, _, err = irspec("edit", self.dir, stem, "peak", *words)
+                self.assertEqual(code, 2)
+                self.assertIn(said, err)
 
 
 class Count(Session):

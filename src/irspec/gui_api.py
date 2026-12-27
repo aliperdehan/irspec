@@ -26,7 +26,7 @@ import subprocess
 import sys
 import threading
 
-from . import __version__, compare, edit, export, gui_jobs, kinds, layout, mpl, preview, processing, session, single, spa_peaks
+from . import __version__, compare, edit, export, gc, gui_jobs, kinds, layout, mpl, preview, processing, session, single, spa_peaks
 from . import ir_organize as _io
 from . import ir_corr
 from .figure import FIGURES_NAME
@@ -678,6 +678,7 @@ class Api:
             "cleanup": self._cleanup(info, entry, picker) if picker else None,
             "own_range": {k: entry[k] for k in ("xmin", "xmax", "ymin", "ymax") if entry.get(k) is not None},
             "picker": picker,
+            "requests": gc.requests(entry) if kind is kinds.GC else None,
             # a picture has no preview of its own, so no command shows the same
             "command": None if self._picture(entry) else command_line(
                 ["irspec", "preview", os.path.normpath(os.path.join(self.given, now))]),

@@ -111,11 +111,16 @@ def pick(entry, x, y, axis, absorbance, path=None):
 
 
 def load_saved(folder, entry):
-    """(x, y, axis, absorbance) of a session's entry, from its plain/ CSV (irspec edit)."""
+    """(x, y, axis, absorbance) of a session's entry, from its plain/ CSV, or from the file itself before
+    the first session (irspec edit)."""
     from .edit import EditError
     from .session import read_plain
     stem = entry.get("name") or spa_tool.clean_stem(entry["file"])
     plain = os.path.join(folder, "plain", f"{stem}.csv")
+    source = os.path.join(folder, *entry["file"].split("/"))
+    if not os.path.exists(plain) and os.path.isfile(source):
+        x, y = read(source)
+        return x, y, entry.get("axis") or kinds.UVVIS.y_label, True
     if not os.path.exists(plain):
         raise EditError(f"no spectrum for {entry['file']}: plain/{stem}.csv does not exist "
                            f"(run `irspec session` on the folder first)")

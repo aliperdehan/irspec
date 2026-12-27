@@ -2,6 +2,28 @@
 
 irspec follows the rules in the README's "Versioning" section. Newest first.
 
+## v0.8.12 — 2026-12-27
+
+Pre-edit state: commit `19d4e1f4`.
+
+- **Peaks of UV-Vis and GC in `irspec gui`.** Click a band to label it, click a label to
+  choose it, Delete to remove it, as for IR. The arrow keys move a UV-Vis peak, and **As
+  in the file** brings back the ones the instrument stored. A chosen GC peak has a field
+  for its **Name**. The first change by hand in a chromatogram keeps all the labels that
+  are shown, and **Automatic** goes back to picking them. **Picker settings** has the
+  least height and the window for GC.
+- `irspec edit … peak move X --to Y` works for UV-Vis. For GC it is still refused, because
+  a label stands at the top of its peak.
+- `irspec edit … peak add 2.84=NAME` names a GC peak that is requested already, and
+  `2.84=` takes the name off. Before, both changed nothing.
+- `irspec edit … set` and `unset` take the GC keys `compounds`, `solvent`, `baseline`,
+  `known`, `min_prominence` and `window`.
+- A GC name with a comma is refused with the reason. Before, `1,2-dichlorobenzene` was
+  stored, and then the chromatogram could be neither drawn nor edited.
+- The peaks of a UV-Vis file can be edited before the first `irspec session`; it stopped
+  with "no spectrum" until now.
+- In the window, a limit of five characters such as −0.06 is no longer cut off.
+
 ## v0.8.11 — 2026-12-27
 
 Pre-edit state: commit `43b45125`.

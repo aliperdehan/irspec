@@ -123,6 +123,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min
 #bubble strong { color: var(--accent-text); font-size: 15px; }
 #bubble span { color: var(--soft); }
 #bubble-move { display: flex; border: solid var(--line); border-width: 0 1px; padding: 0 6px; }
+#bubble-name { width: 128px; padding: 4px 10px; border-radius: var(--soft-corner); background: var(--field); }
 #bubble button { padding: 5px 9px; border-radius: var(--round); color: var(--text); }
 #bubble button:hover { background: var(--field); }
 #bubble > #bubble-y { padding-right: 6px; }
@@ -252,6 +253,7 @@ input[type=range]::-moz-range-thumb { width: 17px; height: 17px; border-radius: 
 #settings-toggle { margin-left: auto; }
 #settings { margin-top: 10px; padding: 12px; border-radius: var(--soft-corner); background: var(--side); }
 #settings .row { margin-bottom: 8px; }
+#panel[data-kind="gc"] .ir, #panel:not([data-kind="gc"]) .gc { display: none; }
 #settings small { display: block; color: var(--soft); font-size: 12px; }
 input.slides { touch-action: none; }
 input.slides:not(:focus), .sliding, .sliding * { cursor: ns-resize !important; }

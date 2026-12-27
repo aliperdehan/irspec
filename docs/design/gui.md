@@ -1,6 +1,6 @@
 # The GUI
 
-True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
+True as of irspec 0.8.12 (2026-12-27). How to use it: README.md, "In a window".
 
 ## What holds
 
@@ -31,6 +31,12 @@ True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
   the range, because people call both a crop (the author, 2026-12-27). Undo is for what is saved, so it leaves the zoom alone.
 - A number can be dragged up or down, or scrolled once it is clicked; without the click the panel scrolls, so that no value
   changes by accident.
+- Peaks of UV-Vis and GC are changed with the same clicks. irspec looks for the band only in an IR spectrum, so elsewhere the
+  page takes the top of the band within 12 pixels of the click, or on a slope the sample under it.
+- A GC label comes either from automatic picking or from a request in `compounds` and `solvent`, never both. So the first change by
+  hand asks for all the labels that are shown, each by its time with two decimals; otherwise naming one peak would take the
+  names off all the others. The last label cannot be removed, because a chromatogram with no request is picked automatically.
+  A GC label cannot be moved: it stands at the top of its peak. A name cannot have a comma, since `compounds` is a list with commas.
 - The arrow keys move a peak freely: `peak move` does not snap, `peak add` does. "How many" keeps the N most prominent peaks
   (`peak auto --count N`). The window asks before it sorts loose files into folders. Files can be dropped on it. (The author
   said yes to these four on 2026-12-26.)
@@ -82,7 +88,7 @@ True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
 | Call | Answer |
 |---|---|
 | `GET /api/folder` | the list, from `session.plan_folder`, which `session --preview` uses too |
-| `GET /api/spectrum?file=` | the object of `irspec preview --json --points`, with title, axis names, limits and the command |
+| `GET /api/spectrum?file=` | the object of `irspec preview --json --points`, with title, axis names, limits and the command; for GC also `requests`: the times and names asked for, whether picking is `automatic`, and the picker's settings |
 | `POST /api/edit` | the `words` after `irspec edit DIR` (only `set`, `unset` and `peak`), the `revision`, and `file_first` when sorting the loose files was agreed; answers with the changes, the command, the list and the spectrum |
 | `POST /api/try` | the same `words`, only `set` and `unset` of `process`: the spectrum they would give, nothing written |
 | `POST /api/undo`, `/api/redo` | put back the manifest's text from before or after a change, and the files when that change sorted them; kept in memory while the command runs. `notice` says what could not be put back |
@@ -102,7 +108,7 @@ True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
   nothing but its own files, and text from a file is only ever set as text.
 - The page asks one thing at a time, so an answer from before a change cannot land after it. A peak moved with the arrows is
   saved as one change, 0.7 s after the last key or as soon as something else is done.
-- Constants of the page, not settings: the zoom speed, the 0.4 s without a step that end a pinch, the closest zoom, the label spacing, 4 pixels between a click and a
+- Constants of the page, not settings: the zoom speed, the 0.4 s without a step that end a pinch, the closest zoom, the label spacing, 12 pixels in which a click finds a band, 4 pixels between a click and a
   drag, 12 pixels below which a box counts as flat, ten steps for Shift with an arrow (`plot.js`); that 0.7 s, the 15 peaks
   listed before "more", the steps of a sliding number with the pixels for one step, and the ends of the sliders: stiffness 10² to
   10⁹, smoothing 5 to 31 points, further when a stored value is (`app.js`); 0.25 s between two questions about a running command, and
@@ -117,7 +123,7 @@ True as of irspec 0.8.11 (2026-12-27). How to use it: README.md, "In a window".
 One version for each, and the author tries it before the next.
 
 ### Later
-Not built. Controls for the peaks of UV-Vis and GC, `peak_a` for a QUANT-IR file, dropped pictures,
+Not built. `peak_a` for a QUANT-IR file, dropped pictures,
 calibrations in the plot, and the Mac and Windows shells. Not planned: library search, arithmetic between spectra, fitting of overlapping bands.
 
 ## Known limits of handing it out

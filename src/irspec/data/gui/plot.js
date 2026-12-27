@@ -12,6 +12,7 @@ const LEAST_PART = 0.002;         // and this part of the whole height
 export const CLICK = 4;                  // pixels the pointer may slip and it is still a click
 const THIN = 12;                  // a box thinner than this many pixels takes the whole of that axis
 export const FAST = 10;              // Shift with an arrow key moves a peak this many steps
+const SNAP = 12;                  // pixels around a click in which the top of a band is taken (UV-Vis, GC)
 const X_TICK_ROOM = 90, Y_TICK_ROOM = 60;   // pixels a labelled tick wants
 export const LABEL = {gap: 20, wide: 13, letter: 6.6, apart: 5};   // of the peak labels, in pixels
 export const EDGE = {left: 80, right: 28, top: 36, bottom: 84};
@@ -105,6 +106,8 @@ export function peakText(spectrum, i) {
   return {value, name: (spectrum.names || [])[i] || ""};
 }
 
+// A GC label stands at the top of its peak and nowhere else, the others can be moved.
+export const movable = spectrum => ["ir", "uvvis"].includes(spectrum?.kind);
 export const isIR = spectrum => spectrum?.kind === "ir";
 
 // How far a spectrum reaches with its data and its figure's frame, and how far apart its samples are.
@@ -212,7 +215,7 @@ export class Plot {
 
   // Move the chosen peak on the screen: `steps` samples, or pixels where the samples are closer.
   nudge(steps) {
-    if (this.chosen === null || !isIR(this.spectrum)) return;
+    if (this.chosen === null || !movable(this.spectrum)) return;
     const {x} = this.spectrum.trace, [left, right] = this.view.x, one = Math.max(this.step, Math.abs(right - left) / this.size.w);
     const to = this.places()[this.chosen] + Math.sign(right - left) * steps * one;
     this.shift = Math.round(Math.min(Math.max(x[0], x[x.length - 1]), Math.max(Math.min(x[0], x[x.length - 1]), to)) * 10) / 10;
@@ -408,8 +411,7 @@ export class Plot {
         if (this.placing) {
           if (at) this.on.points([...this.anchors(), this.anchorAt(event)], false);
         } else if (peak) this.on.choose(Number(peak.dataset.i));
-        else if (at && isIR(this.spectrum)) this.on.add(at.x);
-        else this.on.choose(null);
+        else if (at) this.on.add(this.bandAt(at.x));
       }
     });
     const letGo = () => {
@@ -430,7 +432,7 @@ export class Plot {
       if (!this.spectrum || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "Escape" && last) { event.stopImmediatePropagation(); letGo(); return; }
       const steps = {ArrowLeft: -1, ArrowRight: 1}[event.key];
-      if (steps && this.chosen !== null && isIR(this.spectrum)) {
+      if (steps && this.chosen !== null && movable(this.spectrum)) {
         event.preventDefault();
         this.nudge(steps * (event.shiftKey ? FAST : 1));
         return;
@@ -460,6 +462,25 @@ export class Plot {
     const box = this.svg.getBoundingClientRect(), {w, h} = this.size, {x, y} = this.view;
     const px = (event.clientX - box.left - this.edge.left) / w, py = (event.clientY - box.top - this.edge.top) / h;
     return px < 0 || px > 1 || py < 0 || py > 1 ? null : {x: x[0] + (x[1] - x[0]) * px, y: y[1] + (y[0] - y[1]) * py};
+  }
+
+  // What a click at `at` means. irspec itself looks for the band of an IR spectrum; elsewhere it is the top
+  // of the band under the pointer, or on a slope the sample there.
+  bandAt(at) {
+    if (isIR(this.spectrum)) return at;
+    const {x, raw} = this.spectrum.trace, near = SNAP * Math.abs(this.view.x[1] - this.view.x[0]) / this.size.w;
+    let top = null, closest = 0;
+    for (let i = 0; i < x.length; i++) {
+      if (Math.abs(x[i] - at) < Math.abs(x[closest] - at)) closest = i;
+      if (Math.abs(x[i] - at) <= near && raw[i] !== null && (top === null || raw[i] > raw[top])) top = i;
+    }
+    const peak = top > 0 && top < x.length - 1 && raw[top] >= raw[top - 1] && raw[top] >= raw[top + 1];
+    return x[peak ? top : closest];
+  }
+
+  // The label of the chosen peak, also while it is on its way.
+  chosenText(at, i) {
+    return isIR(this.spectrum) ? {value: at.toFixed(1), name: ""} : this.shift === null ? peakText(this.spectrum, i) : {value: String(at), name: ""};
   }
 
   // A handle follows the pointer, on round numbers.
@@ -622,7 +643,7 @@ export class Plot {
       const top = toY(nearest(x, y, at));
       if (top < this.edge.top - 0.5 || top > base + 0.5) return;
       const chosen = i === this.chosen && !trial;
-      const {value, name} = trial || chosen ? {value: at.toFixed(1), name: "", ...!isIR(s) && peakText(s, i)} : peakText(s, i), long = (name || value).length * LABEL.letter;
+      const {value, name} = trial || chosen ? this.chosenText(at, i) : peakText(s, i), long = (name || value).length * LABEL.letter;
       const label = freePlace(taken, px, top, long, up ? -1 : 1);
       const text = make("text", {transform: `translate(${px + 4.5},${label}) rotate(-90)`,
                                  "text-anchor": up ? "start" : "end"}, name || value);

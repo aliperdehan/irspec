@@ -15,6 +15,9 @@ from . import gc_tool as tool
 from . import kinds, spa_tool
 
 
+DEFAULTS = {'min_prominence': 20.0, 'window': 0.08}     # times the noise's sigma; minutes
+
+
 def validate(entry):
     if 'peaks' in entry:
         raise ValueError('name GC peaks in `compounds`, not `peaks`')
@@ -46,7 +49,7 @@ def retained(t, crop, ranges):
 def analyse(source, settings, no_requests=False):
     try:
         res = tool.analyse(str(source), settings.get('compounds', ''), settings.get('solvent', ''),
-                           settings.get('min_prominence', 20.0), settings.get('window', 0.08),
+                           *(settings.get(key, value) for key, value in DEFAULTS.items()),
                            settings.get('ymax'), settings.get('xmin'), settings.get('xmax'),
                            settings.get('baseline', 'auto'), tool.LANDSCAPE_PLOT_CM)
     except SystemExit as err:  # the tool's complaint about an unresolved requested peak
@@ -202,6 +205,15 @@ def pick(entry, x, y, axis, absorbance, path=None):
 
 def preview_plain(entry, stem):
     return stem + ('_plain.csv' if entry.get('full', True) else '_crop.csv')
+
+
+def requests(entry):
+    """How the labels come about: the requested peaks as [[time, name], ...] and the settings, `own` the
+    ones of the entry. `automatic`: nothing is requested, so every peak that is high enough is labelled."""
+    e = entry or {}
+    asked = {key: [[t, name] for t, name, _ in tool.parse_peak_spec(e.get(key, ''))] for key in ('compounds', 'solvent')}
+    return {**asked, 'automatic': not any(asked.values()), **{k: e.get(k, v) for k, v in DEFAULTS.items()},
+            'own': [k for k in DEFAULTS if k in e]}
 
 
 def load_saved(folder, entry):

@@ -54,6 +54,7 @@
     </div>
     <div id="bubble" role="group" aria-label="The chosen peak" hidden>
       <strong id="bubble-x"></strong><span id="bubble-y"></span>
+      <input id="bubble-name" type="text" autocomplete="off" placeholder="Name" aria-label="Name of the peak">
       <span id="bubble-move">
         <button id="left" type="button" aria-label="Move the peak left" title="Move left (←, with Shift faster)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6l6 6"/></svg></button>
         <button id="right" type="button" aria-label="Move the peak right" title="Move right (→, with Shift faster)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6l-6 6"/></svg></button>
@@ -104,7 +105,7 @@
     <ul id="warnings"></ul>
   </section>
   <section>
-    <h2>Peaks <button id="again" type="button" class="link" title="Pick automatically; replaces changes made by hand">Pick again</button><span id="peak-count"></span></h2>
+    <h2>Peaks <button id="again" type="button" class="link">Pick again</button><span id="peak-count"></span></h2>
     <div id="picker">
       <label class="row" for="many">How many <output id="many-value" for="many"></output></label>
       <input id="many" type="range" min="0" step="1">
@@ -116,9 +117,11 @@
       <button id="settings-toggle" type="button" class="link" aria-expanded="false" aria-controls="settings">Picker settings</button>
     </div>
     <div id="settings" hidden>
-      <label class="row" for="threshold"><span>Least depth <small>% of the trace's height</small></span><input id="threshold" type="text" inputmode="decimal" autocomplete="off"></label>
-      <label class="row" for="prominence"><span>Least prominence <small>in %T</small></span><input id="prominence" type="text" inputmode="decimal" autocomplete="off"></label>
-      <label class="row" for="distance"><span>Least distance <small>in cm⁻¹</small></span><input id="distance" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row gc" for="min_prominence"><span>Least height <small>times the noise</small></span><input id="min_prominence" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row gc" for="window"><span>A name finds its peak within <small>min</small></span><input id="window" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row ir" for="threshold"><span>Least depth <small>% of the trace's height</small></span><input id="threshold" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row ir" for="prominence"><span>Least prominence <small>in %T</small></span><input id="prominence" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label class="row ir" for="distance"><span>Least distance <small>in cm⁻¹</small></span><input id="distance" type="text" inputmode="decimal" autocomplete="off"></label>
       <button id="defaults" type="button" class="link">Back to the defaults</button>
     </div>
   </section>
